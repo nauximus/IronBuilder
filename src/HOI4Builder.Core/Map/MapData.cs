@@ -151,7 +151,7 @@ public sealed class MapData
         return null;
     }
 
-    private static Dictionary<string, string> ReadStateNames(IReadOnlyList<string> folders, List<string> warnings)
+    internal static Dictionary<string, string> ReadStateNames(IReadOnlyList<string> folders, List<string> warnings)
     {
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var folder in folders)
@@ -176,7 +176,7 @@ public sealed class MapData
         return result;
     }
 
-    private static void ReadCountries(string folder, Dictionary<string, Rgb> colors, Dictionary<string, string> names, List<string> warnings)
+    internal static void ReadCountries(string folder, Dictionary<string, Rgb> colors, Dictionary<string, string> names, List<string> warnings)
     {
         var tags = CountryImporter.ReadCountryTags(folder, warnings);
 

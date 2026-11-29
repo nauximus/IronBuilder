@@ -102,6 +102,9 @@ public partial class MainViewModel : ViewModelBase
             if (FindPage("overview")?.ViewModel is OverviewViewModel overview)
                 overview.NavigateRequested += NavigateTo;
 
+            if (FindPage("map-states")?.ViewModel is MapStatesViewModel states)
+                states.OpenOnMapRequested += id => NavigateTo(new HealthTarget(HealthArea.Map, StateId: id));
+
             SelectedPage = Modes
                 .SelectMany(m => m.Sections)
                 .SelectMany(s => s.Pages)

@@ -9,11 +9,6 @@
         <Style Selector="Grid.field">
             <Setter Property="Margin" Value="0,2" />
         </Style>
-        <Style Selector="TextBlock.badge">
-            <Setter Property="FontSize" Value="11" />
-            <Setter Property="Foreground" Value="#d29922" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-        </Style>
     </UserControl.Styles>
 
     <DockPanel>
@@ -79,87 +74,8 @@
                                IsVisible="{Binding !HasSelection}" />
 
                     <StackPanel Spacing="4" IsVisible="{Binding HasSelection}">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <TextBlock Text="{Binding StateTitle}" FontWeight="SemiBold" TextWrapping="Wrap" MaxWidth="200" />
-                            <TextBlock Classes="badge" Text="CHANGED" IsVisible="{Binding IsEdited}" VerticalAlignment="Center" />
-                        </StackPanel>
-                        <TextBlock Classes="hint" Text="{Binding StateDetails}" />
-
-                        <StackPanel Spacing="2" IsVisible="{Binding HasState}" Margin="0,4,0,0">
-                            <Grid Classes="field" ColumnDefinitions="72,*">
-                                <TextBlock Classes="form-label" Text="Owner" />
-                                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" IsTextSearchEnabled="True"
-                                          ItemsSource="{Binding Countries}" SelectedItem="{Binding PanelOwner}">
-                                    <ComboBox.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:CountryOption">
-                                            <TextBlock Text="{Binding Display}" />
-                                        </DataTemplate>
-                                    </ComboBox.ItemTemplate>
-                                </ComboBox>
-                            </Grid>
-                            <Grid Classes="field" ColumnDefinitions="72,*,4,Auto">
-                                <TextBlock Classes="form-label" Text="Controller" />
-                                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" IsTextSearchEnabled="True"
-                                          PlaceholderText="The owner"
-                                          ItemsSource="{Binding Countries}" SelectedItem="{Binding PanelController}">
-                                    <ComboBox.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:CountryOption">
-                                            <TextBlock Text="{Binding Display}" />
-                                        </DataTemplate>
-                                    </ComboBox.ItemTemplate>
-                                </ComboBox>
-                                <Button Grid.Column="3" Content="×" Command="{Binding ClearControllerCommand}"
-                                        ToolTip.Tip="Controlled by its owner" />
-                            </Grid>
-
-                            <TextBlock Classes="column-header" Text="Cores" Margin="0,6,0,0" />
-                            <ItemsControl ItemsSource="{Binding Cores}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:TagRow">
-                                        <Grid ColumnDefinitions="*,Auto" Margin="0,1">
-                                            <TextBlock Text="{Binding Display}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                            <Button Grid.Column="1" Content="×" Padding="6,0"
-                                                    Command="{Binding $parent[UserControl].((vm:MapEditorViewModel)DataContext).RemoveTagCommand}"
-                                                    CommandParameter="{Binding}" />
-                                        </Grid>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                            <ComboBox HorizontalAlignment="Stretch" IsTextSearchEnabled="True" PlaceholderText="Add a core..."
-                                      ItemsSource="{Binding Countries}" SelectedItem="{Binding CoreToAdd}">
-                                <ComboBox.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:CountryOption">
-                                        <TextBlock Text="{Binding Display}" />
-                                    </DataTemplate>
-                                </ComboBox.ItemTemplate>
-                            </ComboBox>
-
-                            <TextBlock Classes="column-header" Text="Claims" Margin="0,6,0,0" />
-                            <ItemsControl ItemsSource="{Binding Claims}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:TagRow">
-                                        <Grid ColumnDefinitions="*,Auto" Margin="0,1">
-                                            <TextBlock Text="{Binding Display}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                            <Button Grid.Column="1" Content="×" Padding="6,0"
-                                                    Command="{Binding $parent[UserControl].((vm:MapEditorViewModel)DataContext).RemoveTagCommand}"
-                                                    CommandParameter="{Binding}" />
-                                        </Grid>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                            <ComboBox HorizontalAlignment="Stretch" IsTextSearchEnabled="True" PlaceholderText="Add a claim..."
-                                      ItemsSource="{Binding Countries}" SelectedItem="{Binding ClaimToAdd}">
-                                <ComboBox.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:CountryOption">
-                                        <TextBlock Text="{Binding Display}" />
-                                    </DataTemplate>
-                                </ComboBox.ItemTemplate>
-                            </ComboBox>
-
-                            <Button Content="Revert to the game's ownership" Margin="0,8,0,0"
-                                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                                    Command="{Binding RevertStateCommand}" IsVisible="{Binding IsEdited}" />
-                        </StackPanel>
+                        <views:StateEditorPanel DataContext="{Binding Panel}" />
+                        <TextBlock Text="{Binding NoStateText}" FontWeight="SemiBold" IsVisible="{Binding NoStateText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
                         <Separator Margin="0,6" />
                         <TextBlock Classes="hint" Text="{Binding ProvinceText}" />

@@ -27,7 +27,10 @@ public static class NavigationCatalog
                     project is null || selection is null ? Placeholder("countries", "Countries", "Custom & base game")
                         : new NavPage("countries", "Countries", "Custom & base game",
                             new CountriesViewModel(project, selection)),
-                    Placeholder("map-states", "Map & states", "Map editor, state owners, cores"),
+                    project is null
+                        ? Placeholder("map-states", "Map & states", "State owners, cores & claims")
+                        : new NavPage("map-states", "Map & states", "State owners, cores & claims",
+                            new MapStatesViewModel(project)),
                     project is null
                         ? Placeholder("map-editor", "Map Editor", "Maps, state owners, cores")
                         : new NavPage("map-editor", "Map Editor", "Maps, state owners, cores",

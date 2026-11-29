@@ -127,6 +127,20 @@ public class MapCanvas : Control
         }
     }
 
+    // Centres the view on a rectangle of the map, zoomed so it fills about half the view.
+    public void ZoomTo(PixelBox box)
+    {
+        if (_bitmap is null || box.IsEmpty || Bounds.Width <= 0 || Bounds.Height <= 0)
+            return;
+
+        double w = box.MaxX - box.MinX + 1, h = box.MaxY - box.MinY + 1;
+        _zoom = Math.Clamp(Math.Min(Bounds.Width / w, Bounds.Height / h) * 0.5, 0.2, 32);
+        double cx = box.MinX + w / 2, cy = box.MinY + h / 2;
+        _pan = new Point(Bounds.Width / 2 - cx * _zoom, Bounds.Height / 2 - cy * _zoom);
+        _fitted = true;
+        InvalidateVisual();
+    }
+
     public void FitToView()
     {
         ApplyFit();

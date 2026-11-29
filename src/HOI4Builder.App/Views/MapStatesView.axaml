@@ -1,0 +1,108 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:HOI4Builder.App.ViewModels"
+             xmlns:views="using:HOI4Builder.App.Views"
+             x:Class="HOI4Builder.App.Views.MapStatesView"
+             x:DataType="vm:MapStatesViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="ListBoxItem">
+            <Setter Property="Padding" Value="6,2" />
+            <Setter Property="MinHeight" Value="0" />
+        </Style>
+        <Style Selector="TextBlock.cell">
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,8,0" />
+        </Style>
+        <Style Selector="TextBlock.badge">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="#d29922" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </UserControl.Styles>
+
+    <DockPanel>
+
+        <!-- title and filters -->
+        <Border DockPanel.Dock="Top" Padding="8,6">
+            <Grid ColumnDefinitions="Auto,12,220,8,200,8,Auto,8,Auto,8,Auto,12,*">
+                <TextBlock Grid.Column="0" Classes="page-title" Text="Map &amp; states" VerticalAlignment="Center" />
+                <TextBox Grid.Column="2" Text="{Binding SearchText}" PlaceholderText="Search id, name or tag" />
+                <ComboBox Grid.Column="4" HorizontalAlignment="Stretch" IsTextSearchEnabled="True"
+                          ItemsSource="{Binding OwnerFilters}" SelectedItem="{Binding OwnerFilter}">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:CountryOption">
+                            <TextBlock Text="{Binding Display}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <CheckBox Grid.Column="6" Content="Changed only" IsChecked="{Binding ChangedOnly}" />
+                <TextBlock Grid.Column="8" Classes="form-label" Text="Sort" />
+                <ComboBox Grid.Column="10" MinWidth="100" ItemsSource="{Binding Sorts}" SelectedItem="{Binding SelectedSort}">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:SortOption">
+                            <TextBlock Text="{Binding Title}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <TextBlock Grid.Column="12" Classes="hint" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+            </Grid>
+        </Border>
+
+        <!-- selected state -->
+        <Border DockPanel.Dock="Right" Width="290" Padding="10,4,10,8"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1,0,0,0">
+            <ScrollViewer>
+                <StackPanel Spacing="4">
+                    <TextBlock Classes="section-heading" Text="State" />
+                    <TextBlock Classes="hint" Text="Select a state in the list to edit its start ownership."
+                               IsVisible="{Binding !Panel.HasState}" />
+                    <views:StateEditorPanel DataContext="{Binding Panel}" />
+                    <Button Content="Show on map" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                            Margin="0,4,0,0" Command="{Binding ShowOnMapCommand}" IsVisible="{Binding HasSelection}" />
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+
+        <Grid Margin="8,0,8,8">
+            <DockPanel>
+                <!-- column headers, same widths as the rows -->
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="50,2*,60,70,1.5*,1.5*,90,100,64" Margin="7,0,0,2">
+                    <TextBlock Grid.Column="0" Classes="column-header" Text="Id" />
+                    <TextBlock Grid.Column="1" Classes="column-header" Text="Name" />
+                    <TextBlock Grid.Column="2" Classes="column-header" Text="Owner" />
+                    <TextBlock Grid.Column="3" Classes="column-header" Text="Controller" />
+                    <TextBlock Grid.Column="4" Classes="column-header" Text="Cores" />
+                    <TextBlock Grid.Column="5" Classes="column-header" Text="Claims" />
+                    <TextBlock Grid.Column="6" Classes="column-header" Text="Category" />
+                    <TextBlock Grid.Column="7" Classes="column-header" Text="Manpower" />
+                </Grid>
+
+                <ListBox ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:StateRow">
+                            <Grid ColumnDefinitions="50,2*,60,70,1.5*,1.5*,90,100,64">
+                                <TextBlock Grid.Column="0" Classes="cell" Text="{Binding Id}" Opacity="0.7" />
+                                <TextBlock Grid.Column="1" Classes="cell" Text="{Binding Name}" />
+                                <TextBlock Grid.Column="2" Classes="cell" Text="{Binding Owner}" FontWeight="SemiBold" />
+                                <TextBlock Grid.Column="3" Classes="cell" Text="{Binding Controller}" />
+                                <TextBlock Grid.Column="4" Classes="cell" Text="{Binding Cores}" />
+                                <TextBlock Grid.Column="5" Classes="cell" Text="{Binding Claims}" />
+                                <TextBlock Grid.Column="6" Classes="cell" Text="{Binding Category}" Opacity="0.7" />
+                                <TextBlock Grid.Column="7" Classes="cell" Text="{Binding Manpower}" Opacity="0.7" TextAlignment="Right" />
+                                <TextBlock Grid.Column="8" Classes="badge" Text="CHANGED" IsVisible="{Binding IsEdited}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+
+            <TextBlock Text="{Binding Summary}" IsVisible="{Binding IsLoading}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.7" />
+            <TextBlock Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" MaxWidth="420"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Grid>
+    </DockPanel>
+</UserControl>

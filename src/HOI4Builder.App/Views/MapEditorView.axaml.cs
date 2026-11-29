@@ -25,6 +25,7 @@ public partial class MapEditorView : UserControl
         if (_vm != null)
         {
             _vm.PixelsChanged -= OnPixelsChanged;
+            _vm.FocusRequested -= OnFocusRequested;
             _vm.PropertyChanged -= OnVmPropertyChanged;
         }
 
@@ -33,6 +34,7 @@ public partial class MapEditorView : UserControl
         if (_vm != null)
         {
             _vm.PixelsChanged += OnPixelsChanged;
+            _vm.FocusRequested += OnFocusRequested;
             _vm.PropertyChanged += OnVmPropertyChanged;
             Canvas.Provinces = _vm.Map?.Provinces;
             Canvas.IsPainting = _vm.IsPainting;
@@ -59,4 +61,8 @@ public partial class MapEditorView : UserControl
         Canvas.SetPixels(pixels, width, height, region);
 
     private void OnFit(object? sender, RoutedEventArgs e) => Canvas.FitToView();
+
+    // after a layout pass, so the canvas knows its size when the page has just opened
+    private void OnFocusRequested(HOI4Builder.Core.Map.PixelBox box) =>
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => Canvas.ZoomTo(box), Avalonia.Threading.DispatcherPriority.Background);
 }

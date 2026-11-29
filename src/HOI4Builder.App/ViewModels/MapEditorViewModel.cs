@@ -37,14 +37,6 @@ public enum MapTool
 
 public sealed record MapToolOption(MapTool Tool, string Title, string Hint);
 
-public sealed record CountryOption(string Tag, string Display)
-{
-    public override string ToString() => Display;
-}
-
-// a core or claim row in the selection panel
-public sealed record TagRow(string Tag, string Display, bool IsCore);
-
 public partial class MapEditorViewModel : ViewModelBase
 {
     private static readonly int SeaColor = MapRenderer.Argb(0x1f, 0x3b, 0x5c);
@@ -79,6 +71,7 @@ public partial class MapEditorViewModel : ViewModelBase
         _project = project;
         _selectedMode = Modes[0];
         _selectedTool = Tools[0];
+        Panel = new StateEditorViewModel(project, Countries, CountryName);
         project.History.Changed += OnHistoryChanged;
     }
 
@@ -148,26 +141,16 @@ public partial class MapEditorViewModel : ViewModelBase
     private int _selectedProvince;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasState))]
     private StateInfo? _selectedState;
 
     public bool HasSelection => SelectedProvince > 0;
-    public bool HasState => SelectedState is { Owner: not null };
+
+    [ObservableProperty] private string _noStateText = "";
 
     [ObservableProperty] private string _provinceText = "";
-    [ObservableProperty] private string _stateTitle = "";
-    [ObservableProperty] private string _stateDetails = "";
-    [ObservableProperty] private bool _isEdited;
 
-    public ObservableCollection<TagRow> Cores { get; } = new();
-    public ObservableCollection<TagRow> Claims { get; } = new();
-
-    private bool _syncingPanel;
-
-    [ObservableProperty] private CountryOption? _panelOwner;
-    [ObservableProperty] private CountryOption? _panelController;   // null = the owner
-    [ObservableProperty] private CountryOption? _coreToAdd;
-    [ObservableProperty] private CountryOption? _claimToAdd;
+    // owner, controller, cores and claims of the selected state
+    public StateEditorViewModel Panel { get; }
 
     // the rendered map: full pixels, its size, and the rectangle that changed (null = all)
     public event Action<int[], int, int, PixelBox?>? PixelsChanged;
@@ -254,23 +237,25 @@ public partial class MapEditorViewModel : ViewModelBase
         }
     }
 
+    // Selects a state and asks the view to bring it into sight.
     private void SelectState(int stateId)
     {
-        if (Map?.States.FirstOrDefault(s => s.Id == stateId) is { Provinces.Count: > 0 } state)
-            SelectProvince(state.Provinces[0]);
+        if (Map is not { } map || map.States.FirstOrDefault(s => s.Id == stateId) is not { Provinces.Count: > 0 } state)
+            return;
+
+        SelectProvince(state.Provinces[0]);
+        FocusRequested?.Invoke(map.BoundsOf(state));
     }
+
+    // the view zooms to this rectangle of the map
+    public event Action<PixelBox>? FocusRequested;
 
     private void SyncCountries()
     {
         if (Map is not { } map)
             return;
 
-        var wanted = map.CountryNames.Keys
-            .Concat(_project.Countries.Select(c => c.Tag))
-            .Distinct()
-            .OrderBy(t => t, StringComparer.Ordinal)
-            .Select(t => new CountryOption(t, $"{t} - {CountryName(t)}"))
-            .ToList();
+        var wanted = CountryOption.Build(map.CountryNames.Keys, _project, CountryName);
 
         if (wanted.SequenceEqual(Countries))
             return;
@@ -299,7 +284,12 @@ public partial class MapEditorViewModel : ViewModelBase
     }
 
     private void UpdateEditCount() =>
-        EditCountText = _project.StateEdits.Count == 0 ? "No states changed" : $"{_project.StateEdits.Count} states changed";
+        EditCountText = _project.StateEdits.Count switch
+        {
+            0 => "No states changed",
+            1 => "1 state changed",
+            var n => $"{n} states changed",
+        };
 
     // ---- interaction ----
 
@@ -319,57 +309,13 @@ public partial class MapEditorViewModel : ViewModelBase
             : $"Province {definition.Id}: {definition.Kind.ToString().ToLowerInvariant()}, {definition.Terrain}" +
               (definition.Coastal ? ", coastal" : "") + $", continent {definition.Continent}";
 
-        SyncPanel();
+        Panel.State = SelectedState;
+        Panel.Sync();
+        NoStateText = definition is not null && SelectedState is null ? "No state (sea or unassigned)" : "";
 
         if (redraw)
             Redraw();
     }
-
-    // Fills the selection panel from the selected state's effective ownership.
-    private void SyncPanel()
-    {
-        _syncingPanel = true;
-        try
-        {
-            Cores.Clear();
-            Claims.Clear();
-
-            if (SelectedState is { } state)
-            {
-                var o = StateEditing.Effective(_project, state);
-                IsEdited = _project.StateEdits.ContainsKey(state.Id);
-                StateTitle = $"{state.Name} (state {state.Id})";
-                StateDetails = $"{state.Category}, manpower {state.Manpower:N0}, {state.Provinces.Count} provinces" +
-                               (state.Impassable ? ", impassable" : "") + $"\n{state.FileName}";
-
-                PanelOwner = o is null ? null : Option(o.Owner);
-                PanelController = o?.Controller is { } c ? Option(c) : null;
-
-                foreach (var t in o?.Cores ?? Array.Empty<string>())
-                    Cores.Add(new TagRow(t, $"{t} - {CountryName(t)}", true));
-                foreach (var t in o?.Claims ?? Array.Empty<string>())
-                    Claims.Add(new TagRow(t, $"{t} - {CountryName(t)}", false));
-            }
-            else
-            {
-                IsEdited = false;
-                StateTitle = SelectedProvince > 0 ? "No state (sea or unassigned)" : "";
-                StateDetails = "";
-                PanelOwner = null;
-                PanelController = null;
-            }
-
-            CoreToAdd = null;
-            ClaimToAdd = null;
-        }
-        finally
-        {
-            _syncingPanel = false;
-        }
-    }
-
-    private CountryOption Option(string tag) =>
-        Countries.FirstOrDefault(c => c.Tag == tag) ?? new CountryOption(tag, $"{tag} - {CountryName(tag)}");
 
     public void Hover(int provinceId)
     {
@@ -391,63 +337,6 @@ public partial class MapEditorViewModel : ViewModelBase
         if (_project.FindCountry(tag) is { } country && country.Name != tag)
             return country.Name;
         return Map?.CountryNames.GetValueOrDefault(tag) ?? tag;
-    }
-
-    // ---- editing from the panel ----
-
-    private void Edit(Func<StateOwnership, StateOwnership> change, string description)
-    {
-        if (SelectedState is not { } state)
-            return;
-        if (StateEditing.Change(_project, state, change, description) is { } command)
-            _project.History.Execute(command);
-    }
-
-    partial void OnPanelOwnerChanged(CountryOption? value)
-    {
-        if (_syncingPanel || value is null || SelectedState is not { } s)
-            return;
-        Edit(o => o.WithOwner(value.Tag), $"Give {s.Name} to {value.Tag}");
-    }
-
-    partial void OnPanelControllerChanged(CountryOption? value)
-    {
-        if (_syncingPanel || SelectedState is not { } s)
-            return;
-        Edit(o => o.WithController(value?.Tag), value is null ? $"{s.Name} controlled by its owner" : $"{value.Tag} controls {s.Name}");
-    }
-
-    [RelayCommand]
-    private void ClearController() => PanelController = null;
-
-    partial void OnCoreToAddChanged(CountryOption? value)
-    {
-        if (_syncingPanel || value is null || SelectedState is not { } s)
-            return;
-        Edit(o => o.WithCore(value.Tag, true), $"Add {value.Tag} core on {s.Name}");
-    }
-
-    partial void OnClaimToAddChanged(CountryOption? value)
-    {
-        if (_syncingPanel || value is null || SelectedState is not { } s)
-            return;
-        Edit(o => o.WithClaim(value.Tag, true), $"Add {value.Tag} claim on {s.Name}");
-    }
-
-    [RelayCommand]
-    private void RemoveTag(TagRow row)
-    {
-        if (SelectedState is not { } s)
-            return;
-        Edit(o => row.IsCore ? o.WithCore(row.Tag, false) : o.WithClaim(row.Tag, false),
-            row.IsCore ? $"Remove {row.Tag} core on {s.Name}" : $"Remove {row.Tag} claim on {s.Name}");
-    }
-
-    [RelayCommand]
-    private void RevertState()
-    {
-        if (SelectedState is { } s && _project.StateEdits.ContainsKey(s.Id))
-            _project.History.Execute(new SetStateOwnershipCommand(_project, s.Id, null, $"Revert {s.Name} to the game's ownership"));
     }
 
     // ---- painting ----

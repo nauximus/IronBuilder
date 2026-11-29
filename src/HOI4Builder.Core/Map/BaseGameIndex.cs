@@ -9,12 +9,20 @@ public sealed class BaseGameIndex
     private static readonly object CacheLock = new();
     private static readonly Dictionary<string, BaseGameIndex> Cache = new(StringComparer.Ordinal);
 
-    private BaseGameIndex(IReadOnlyDictionary<int, StateInfo> states, IReadOnlySet<string> tags, IReadOnlyList<string> warnings)
+    private BaseGameIndex(
+        IReadOnlyDictionary<int, StateInfo> states,
+        IReadOnlySet<string> tags,
+        IReadOnlyDictionary<string, string> countryNames,
+        IReadOnlyList<string> warnings)
     {
         States = states;
         Tags = tags;
+        CountryNames = countryNames;
         Warnings = warnings;
     }
+
+    // tag -> the game's name for it (e.g. GER -> Germany)
+    public IReadOnlyDictionary<string, string> CountryNames { get; }
 
     public IReadOnlyDictionary<int, StateInfo> States { get; }
 
@@ -65,10 +73,20 @@ public sealed class BaseGameIndex
                 tags.Add(tag);
         }
 
+        var stateNames = MapData.ReadStateNames(folders, warnings);
         var states = new Dictionary<int, StateInfo>();
         foreach (var state in byFile.Values)
+        {
+            if (stateNames.TryGetValue(state.NameKey, out var name) && !string.IsNullOrWhiteSpace(name))
+                state.Name = name;
             states[state.Id] = state;
+        }
 
-        return new BaseGameIndex(states, tags, warnings);
+        var colors = new Dictionary<string, Rgb>(StringComparer.Ordinal);
+        var countryNames = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var folder in folders.Where(Directory.Exists))
+            MapData.ReadCountries(folder, colors, countryNames, warnings);
+
+        return new BaseGameIndex(states, tags, countryNames, warnings);
     }
 }
