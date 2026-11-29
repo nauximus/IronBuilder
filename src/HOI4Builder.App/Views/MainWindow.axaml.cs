@@ -126,11 +126,11 @@ public partial class MainWindow : Window
             vm.Project = result.Project;
 
             int trees = result.Project.FocusTrees.Count;
+            int countries = result.Project.Countries.Count;
             int unassigned = result.Project.UnassignedTrees().Count;
-            string note = unassigned > 0 ? $"{unassigned} not assigned to a country" : "";
-            vm.StatusText = result.Warnings.Count == 0
-                ? $"Imported {trees} focus trees{note}"
-                : $"Imported {trees} focus trees{note}, {result.Warnings.Count} warnings";
+            string note = unassigned > 0 ? $" ({unassigned} not assigned to a country)" : "";
+            vm.StatusText = $"Imported {countries} countries and {trees} focus trees{note}"
+                + (result.Warnings.Count == 0 ? "" : $", {result.Warnings.Count} warnings");
             if (result.Warnings.Count > 0)
             {
                 await new MessageDialog("Import warnings", string.Join("\n\n", result.Warnings)).ShowDialog(this);
