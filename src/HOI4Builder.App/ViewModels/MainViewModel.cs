@@ -180,6 +180,7 @@ public partial class MainViewModel : ViewModelBase
         {
             HealthArea.Country => "countries",
             HealthArea.FocusTree => "focus-tree",
+            HealthArea.Ideology => "ideologies",
             _ => "overview",
         };
 
@@ -189,6 +190,9 @@ public partial class MainViewModel : ViewModelBase
         // choose the mode first: changing it re-selects that mode's last page
         SelectedMode = Modes.First(m => m.Sections.Any(s => s.Pages.Contains(page)));
         SelectedPage = page;
+
+        if (target.IdeologyId is { } ideologyId && page.ViewModel is IdeologiesViewModel ideologies)
+            ideologies.Select(ideologyId);
 
         if (target.TreeId is { } treeId
             && page.ViewModel is FocusEditorViewModel editor

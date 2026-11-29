@@ -88,6 +88,13 @@ public static class ModExporter
 
         RetireStaleCountryFiles(project, modFolder, countryFiles, warnings);
 
+        var gameIdeologies = GameIdeologies.Load(project.GameInstallFolder, warnings);
+        var ideologyFiles = IdeologyExporter.BuildFiles(project, gameIdeologies, warnings);
+        foreach (var file in ideologyFiles)
+            Write(SafeCombine(modFolder, file.RelativePath), file.Text, file.Utf8Bom ? WithBom : NoBom);
+
+        RetireStaleIdeologyFiles(project, modFolder, ideologyFiles, warnings);
+
         // flags are images, copied as they are
         foreach (var copy in CountryExporter.FlagCopies(project, existingTags, warnings))
         {
@@ -149,7 +156,33 @@ public static class ModExporter
         }
     }
 
-    private static string DefaultFocusPath(FocusTree tree) => 
+    // Ideology files this exporter wrote before but not this time (e.g. the mod stopped changing
+    // a base-game ideology). 00_ideologies.txt has the game's own name, so it is only retired
+    // when it carries the generated marker; a hand-written copy is left alone.
+    private static void RetireStaleIdeologyFiles(
+        ModProject project, string modFolder, IReadOnlyList<ExportFile> current, List<string> warnings)
+    {
+        var keep = current.Select(f => f.RelativePath).ToHashSet(StringComparer.Ordinal);
+
+        foreach (var relative in IdeologyExporter.PossibleFiles(project).Where(p => !keep.Contains(p)))
+        {
+            var file = SafeCombine(modFolder, relative);
+            if (!File.Exists(file))
+                continue;
+
+            if (relative.EndsWith(IdeologyExporter.GameFileName, StringComparison.Ordinal))
+            {
+                using var reader = new StreamReader(file);
+                if (reader.ReadLine() != CountryExporter.GeneratedMarker)
+                    continue;
+            }
+
+            File.Move(file, file + ".bak", overwrite: true);
+            warnings.Add($"Retired {relative} (no longer needed); kept as .bak.");
+        }
+    }
+
+    private static string DefaultFocusPath(FocusTree tree) =>
         $"common/national_focus/{ModIdRules.FromName(tree.Id)}.txt";
 
     // the launcher accepts mod/<id> when the export folder is the game's mod folder

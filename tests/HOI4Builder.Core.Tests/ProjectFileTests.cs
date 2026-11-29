@@ -132,7 +132,7 @@ public sealed class ProjectFileTests : IDisposable
         var project = Sample();
         project.Ideologies.Clear();
         var group = new IdeologyGroup("monarchism");
-        group.SubIdeologies.Add("absolutism");
+        group.SubIdeologies.Add(new SubIdeology("absolutism"));
         project.Ideologies.Add(group);
 
         var country = project.FindCountry("TST")!;
@@ -168,7 +168,7 @@ public sealed class ProjectFileTests : IDisposable
 
         var ideology = Assert.Single(loaded.Ideologies);
         Assert.Equal("monarchism", ideology.Id);
-        Assert.Equal("absolutism", Assert.Single(ideology.SubIdeologies));
+        Assert.Equal("absolutism", Assert.Single(ideology.SubIdeologies).Id);
 
         var c = loaded.FindCountry("TST")!;
         Assert.Equal("the Republic of Testland", c.DefinitieName);

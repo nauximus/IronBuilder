@@ -19,7 +19,12 @@ public sealed record HealthIssueItem(HealthIssue Issue)
 
     // settings issues are fixed on the Overview page itself, so they need no link
     public bool CanGoTo => Issue.Target.Area != HealthArea.Settings;
-    public string GoToText => Issue.Target.Area == HealthArea.Country ? "Open country" : "Open focus tree";
+    public string GoToText => Issue.Target.Area switch
+    {
+        HealthArea.Country => "Open country",
+        HealthArea.Ideology => "Open ideology",
+        _ => "Open focus tree",
+    };
 }
 
 public sealed record WorldModeOption(WorldMode Mode, string Title, string Description);

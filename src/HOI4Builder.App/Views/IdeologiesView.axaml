@@ -1,0 +1,263 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:HOI4Builder.App.ViewModels"
+             xmlns:core="using:HOI4Builder.Core.Projects"
+             x:Class="HOI4Builder.App.Views.IdeologiesView"
+             x:DataType="vm:IdeologiesViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="Grid.field">
+            <Setter Property="Margin" Value="0,2" />
+        </Style>
+        <Style Selector="StackPanel.section">
+            <Setter Property="Spacing" Value="2" />
+            <Setter Property="Margin" Value="0,0,0,12" />
+        </Style>
+        <Style Selector="ItemsControl.table TextBox">
+            <Setter Property="Margin" Value="0,0,4,0" />
+        </Style>
+        <Style Selector="Border.swatch">
+            <Setter Property="Width" Value="12" />
+            <Setter Property="Height" Value="12" />
+            <Setter Property="CornerRadius" Value="2" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </UserControl.Styles>
+
+    <Grid ColumnDefinitions="220,*">
+
+        <!-- Ideology list -->
+        <DockPanel Grid.Column="0" Margin="8">
+            <TextBlock DockPanel.Dock="Top" Classes="page-title" Text="Ideologies" Margin="0,0,0,6" />
+
+            <StackPanel DockPanel.Dock="Bottom" Spacing="4" Margin="0,8,0,0">
+                <TextBlock Classes="section-heading" Text="Add ideology" />
+                <Grid ColumnDefinitions="*,4,Auto">
+                    <TextBox Grid.Column="0" Text="{Binding NewId}" PlaceholderText="id, e.g. monarchism">
+                        <TextBox.KeyBindings>
+                            <KeyBinding Gesture="Enter" Command="{Binding AddIdeologyCommand}" />
+                        </TextBox.KeyBindings>
+                    </TextBox>
+                    <Button Grid.Column="2" Content="Add" Command="{Binding AddIdeologyCommand}" />
+                </Grid>
+
+                <Button Content="Remove selected ideology"
+                        Command="{Binding RemoveIdeologyCommand}"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center"
+                        Margin="0,6,0,0" />
+                <Button Content="Load from game"
+                        ToolTip.Tip="Fill the base-game ideologies in from the HOI4 install folder"
+                        Click="OnLoadFromGame"
+                        IsEnabled="{Binding CanLoadFromGame}"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center" />
+
+                <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" />
+                <TextBlock Classes="hint" Text="{Binding Notice}" />
+            </StackPanel>
+
+            <ListBox ItemsSource="{Binding All}" SelectedItem="{Binding Selected}">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="core:IdeologyGroup">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <TextBlock Text="{Binding Id}" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding Name}" Opacity="0.6" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+
+        <!-- Editor -->
+        <Grid Grid.Column="1" Margin="0,8,8,8">
+            <ScrollViewer IsVisible="{Binding HasSelection}">
+                <StackPanel DataContext="{Binding Editor}"
+                            x:DataType="vm:IdeologyEditorViewModel"
+                            Margin="8,0">
+
+                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,2">
+                        <Border Classes="swatch" Background="{Binding ColorBrush}" Width="16" Height="16" />
+                        <TextBlock Classes="page-title" Text="{Binding Id}" />
+                    </StackPanel>
+                    <TextBlock Classes="hint" Text="{Binding OriginText}" Margin="0,0,0,8" />
+
+                    <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" Margin="0,0,0,6" />
+
+                    <!-- Identity and behaviour share a row -->
+                    <Grid ColumnDefinitions="*,24,*">
+                        <StackPanel Grid.Column="0" Classes="section">
+                            <TextBlock Classes="section-heading" Text="Identity" />
+                            <Grid Classes="field" ColumnDefinitions="110,*">
+                                <TextBlock Classes="form-label" Text="Name" />
+                                <TextBox Grid.Column="1" Text="{Binding Name, UpdateSourceTrigger=LostFocus}"
+                                         PlaceholderText="e.g. Democratic" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="110,*">
+                                <TextBlock Classes="form-label" Text="Noun" />
+                                <TextBox Grid.Column="1" Text="{Binding Noun, UpdateSourceTrigger=LostFocus}"
+                                         PlaceholderText="e.g. Democracy" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="110,*">
+                                <TextBlock Classes="form-label" Text="Description" />
+                                <TextBox Grid.Column="1" Text="{Binding Description, UpdateSourceTrigger=LostFocus}"
+                                         PlaceholderText="e.g. Democratic State" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="110,50,4,50,4,50,8,Auto">
+                                <TextBlock Classes="form-label" Text="Colour (RGB)" />
+                                <TextBox Grid.Column="1" Text="{Binding ColorR, UpdateSourceTrigger=LostFocus}" />
+                                <TextBox Grid.Column="3" Text="{Binding ColorG, UpdateSourceTrigger=LostFocus}" />
+                                <TextBox Grid.Column="5" Text="{Binding ColorB, UpdateSourceTrigger=LostFocus}" />
+                                <Border Grid.Column="7" Classes="swatch" Width="24" Height="24"
+                                        Background="{Binding ColorBrush}" />
+                            </Grid>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2" Classes="section">
+                            <TextBlock Classes="section-heading" Text="Behaviour" />
+                            <Grid Classes="field" ColumnDefinitions="170,*">
+                                <TextBlock Classes="form-label" Text="AI behaviour" />
+                                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                                          ItemsSource="{Binding AiOptions}"
+                                          SelectedItem="{Binding SelectedAi}">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:AiBehaviourOption">
+                                            <TextBlock Text="{Binding Display}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="170,*">
+                                <TextBlock Classes="form-label" Text="Government in exile" />
+                                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                                          ItemsSource="{Binding TriStates}"
+                                          SelectedItem="{Binding HostGovernmentInExile}">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:TriStateOption">
+                                            <TextBlock Text="{Binding Display}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="170,*">
+                                <TextBlock Classes="form-label" Text="Can collaborate" />
+                                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                                          ItemsSource="{Binding TriStates}"
+                                          SelectedItem="{Binding CanCollaborate}">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:TriStateOption">
+                                            <TextBlock Text="{Binding Display}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="170,*">
+                                <TextBlock Classes="form-label" Text="War impact on tension" />
+                                <TextBox Grid.Column="1" Text="{Binding WarImpact, UpdateSourceTrigger=LostFocus}"
+                                         PlaceholderText="game default" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="170,*">
+                                <TextBlock Classes="form-label" Text="Faction impact on tension" />
+                                <TextBox Grid.Column="1" Text="{Binding FactionImpact, UpdateSourceTrigger=LostFocus}"
+                                         PlaceholderText="game default" />
+                            </Grid>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Rules, two columns -->
+                    <StackPanel Classes="section">
+                        <TextBlock Classes="section-heading" Text="Rules" />
+                        <ItemsControl ItemsSource="{Binding Rules}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="2" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:RuleRowViewModel">
+                                    <Grid ColumnDefinitions="*,110" Margin="0,1,24,1">
+                                        <TextBlock Classes="form-label" Text="{Binding Display}" ToolTip.Tip="{Binding Key}" />
+                                        <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                                                  ItemsSource="{Binding Options}"
+                                                  SelectedItem="{Binding Selected}">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:TriStateOption">
+                                                    <TextBlock Text="{Binding Display}" />
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
+                    <!-- Sub-ideologies -->
+                    <StackPanel Classes="section">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Classes="section-heading" Text="Sub-ideologies" />
+                            <TextBlock Classes="hint" Text="Leader types within this ideology. Random: may be given to randomly generated leaders." />
+                        </StackPanel>
+
+                        <Grid ColumnDefinitions="160,*,2*,70,70">
+                            <TextBlock Grid.Column="0" Classes="column-header" Text="Id" />
+                            <TextBlock Grid.Column="1" Classes="column-header" Text="Name" />
+                            <TextBlock Grid.Column="2" Classes="column-header" Text="Description" />
+                            <TextBlock Grid.Column="3" Classes="column-header" Text="Random" />
+                        </Grid>
+
+                        <ItemsControl Classes="table" ItemsSource="{Binding SubRows}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:SubIdeologyRowViewModel">
+                                    <Grid ColumnDefinitions="160,*,2*,70,70" Margin="0,1">
+                                        <TextBlock Grid.Column="0" Text="{Binding Id}" VerticalAlignment="Center" />
+                                        <TextBox Grid.Column="1" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" />
+                                        <TextBox Grid.Column="2" Text="{Binding Description, UpdateSourceTrigger=LostFocus}" />
+                                        <CheckBox Grid.Column="3" IsChecked="{Binding CanBeRandomlySelected}" />
+                                        <Button Grid.Column="4" Content="Remove"
+                                                HorizontalAlignment="Stretch"
+                                                HorizontalContentAlignment="Center"
+                                                Command="{Binding RemoveCommand}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock Classes="hint" Text="No sub-ideologies yet; the game needs at least one." IsVisible="{Binding HasNoSubs}" />
+
+                        <Grid ColumnDefinitions="160,4,Auto" Margin="0,4,0,0">
+                            <TextBox Grid.Column="0" Text="{Binding NewSubId}" PlaceholderText="new id, e.g. absolutism">
+                                <TextBox.KeyBindings>
+                                    <KeyBinding Gesture="Enter" Command="{Binding AddSubCommand}" />
+                                </TextBox.KeyBindings>
+                            </TextBox>
+                            <Button Grid.Column="2" Content="Add sub-ideology" Command="{Binding AddSubCommand}" />
+                        </Grid>
+                    </StackPanel>
+
+                    <!-- Everything else -->
+                    <StackPanel Classes="section">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Classes="section-heading" Text="Advanced script" />
+                            <TextBlock Classes="hint" Text="Other entries of this ideology (modifiers, faction names, AI factors), written as they are." />
+                        </StackPanel>
+                        <TextBox Text="{Binding ExtraScript, UpdateSourceTrigger=LostFocus}"
+                                 AcceptsReturn="True"
+                                 AcceptsTab="True"
+                                 TextWrapping="NoWrap"
+                                 FontFamily="monospace"
+                                 FontSize="12"
+                                 MinHeight="120"
+                                 MaxHeight="320" />
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+
+            <TextBlock Text="Add or select an ideology to edit it."
+                       IsVisible="{Binding !HasSelection}"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
+                       Opacity="0.6" />
+        </Grid>
+    </Grid>
+</UserControl>

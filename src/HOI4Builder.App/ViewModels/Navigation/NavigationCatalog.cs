@@ -34,7 +34,9 @@ public static class NavigationCatalog
                 }),
                 new NavSection("Politics", new[]
                 {
-                    Placeholder("ideologies", "Ideologies", "Groups & subtypes"),
+                    project is null
+                        ? Placeholder("ideologies", "Ideologies", "Groups & subtypes")
+                        : new NavPage("ideologies", "Ideologies", "Groups & subtypes", new IdeologiesViewModel(project)),
                     Placeholder("factions", "Factions", "Political factions & goals"),
                     Placeholder("balance-of-power", "Balance of power", "Sides, decisions"),
                     Placeholder("custom-laws", "Custom laws", "Law groups, benefits & costs"),

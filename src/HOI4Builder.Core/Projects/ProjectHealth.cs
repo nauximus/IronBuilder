@@ -13,10 +13,11 @@ public enum HealthArea
     Settings,   // Project > Overview
     Country,    // World Setup > Countries
     FocusTree,  // Country > Focus tree
+    Ideology,   // Politics > Ideologies
 }
 
 // Where an issue can be fixed. CountryTag / TreeId narrow it down when the area has a list.
-public sealed record HealthTarget(HealthArea Area, string? CountryTag = null, string? TreeId = null);
+public sealed record HealthTarget(HealthArea Area, string? CountryTag = null, string? TreeId = null, string? IdeologyId = null);
 
 public sealed record HealthIssue(HealthSeverity Severity, string Message, HealthTarget Target);
 
@@ -38,6 +39,7 @@ public static class ProjectHealth
         CheckSettings(project, issues);
         CheckCountries(project, issues);
         CheckFocusTrees(project, issues);
+        CheckIdeologies(project, issues);
 
         int authored = project.Countries.Count
             + project.FocusTrees.Count
@@ -302,6 +304,67 @@ public static class ProjectHealth
             issues.Add(new HealthIssue(HealthSeverity.Warning,
                 $"The focus id {focusId} is used in {string.Join(", ", owners.Select(t => t.Id))}; focus ids must be unique across trees.",
                 new HealthTarget(HealthArea.FocusTree, first.CountryTag, first.Id)));
+        }
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex ScriptId =
+        new("^[a-z][a-z0-9_]*$", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    private static void CheckIdeologies(ModProject project, List<HealthIssue> issues)
+    {
+        foreach (var group in project.Ideologies.GroupBy(g => g.Id).Where(g => g.Count() > 1))
+        {
+            issues.Add(new HealthIssue(HealthSeverity.Error,
+                $"The ideology id {group.Key} is used {group.Count()} times.",
+                new HealthTarget(HealthArea.Ideology, IdeologyId: group.Key)));
+        }
+
+        var ideologyIds = project.Ideologies.Select(g => g.Id).ToHashSet();
+        var subOwners = new Dictionary<string, List<string>>();
+
+        foreach (var g in project.Ideologies)
+        {
+            var target = new HealthTarget(HealthArea.Ideology, IdeologyId: g.Id);
+            void Error(string m) => issues.Add(new HealthIssue(HealthSeverity.Error, m, target));
+            void Warning(string m) => issues.Add(new HealthIssue(HealthSeverity.Warning, m, target));
+
+            if (!ScriptId.IsMatch(g.Id))
+                Error($"The ideology id '{g.Id}' should use only lowercase letters, digits and underscores.");
+
+            // base-game ideologies the project only knows by id are taken from the game as they are
+            if (!g.IsVanilla)
+            {
+                if (g.SubIdeologies.Count == 0)
+                    Error($"The ideology {g.Id} has no sub-ideologies; the game needs at least one.");
+                if (string.IsNullOrWhiteSpace(g.Name))
+                    Warning($"The ideology {g.Id} has no name, so the game shows its id.");
+                if (g.AiBehaviour.Length == 0)
+                    Warning($"The ideology {g.Id} has no AI behaviour, so AI countries ruled by it don't know how to act.");
+            }
+
+            if (!IdeologyMapper.TryParseScript(g.ExtraScript, out var error))
+                Error($"The advanced script of {g.Id} does not parse: {error}");
+
+            foreach (var s in g.SubIdeologies)
+            {
+                if (!ScriptId.IsMatch(s.Id))
+                    Error($"The sub-ideology id '{s.Id}' in {g.Id} should use only lowercase letters, digits and underscores.");
+                if (ideologyIds.Contains(s.Id))
+                    Error($"The sub-ideology {s.Id} has the same id as an ideology; their names would clash.");
+                if (!IdeologyMapper.TryParseScript(s.ExtraScript, out var subError))
+                    Error($"The script of sub-ideology {s.Id} does not parse: {subError}");
+
+                if (!subOwners.TryGetValue(s.Id, out var owners))
+                    subOwners[s.Id] = owners = new List<string>();
+                owners.Add(g.Id);
+            }
+        }
+
+        foreach (var (subId, owners) in subOwners.Where(kv => kv.Value.Count > 1))
+        {
+            issues.Add(new HealthIssue(HealthSeverity.Error,
+                $"The sub-ideology {subId} appears {owners.Count} times ({string.Join(", ", owners.Distinct())}); sub-ideology ids must be unique.",
+                new HealthTarget(HealthArea.Ideology, IdeologyId: owners[0])));
         }
     }
 

@@ -27,7 +27,7 @@ public sealed class ModProject
 
     public IdeologyGroup? FindIdeology(string id) => Ideologies.FirstOrDefault(i => i.Id == id);
 
-    public IEnumerable<string> AllSubIdeologies() => Ideologies.SelectMany(i => i.SubIdeologies);
+    public IEnumerable<string> AllSubIdeologies() => Ideologies.SelectMany(i => i.SubIdeologyIds);
     
     public Country? FindCountry(string tag) => Countries.FirstOrDefault(c => c.Tag == tag);
 

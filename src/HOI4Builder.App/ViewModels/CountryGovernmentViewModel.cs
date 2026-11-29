@@ -46,7 +46,7 @@ public sealed class CountryGovernmentViewModel : CountryTabViewModel
             // A leader sub-ideology from another group no longer fits, so it is cleared in the same step.
             var sub = Country.InitialLeaderSubIdeology;
             var group = _project.FindIdeology(value.Id);
-            if (sub.Length > 0 && group is { SubIdeologies.Count: > 0 } && !group.SubIdeologies.Contains(sub))
+            if (sub.Length > 0 && group is { SubIdeologies.Count: > 0 } && !group.SubIdeologyIds.Contains(sub))
             {
                 commands.Add(new PropertyChangeCommand<string>($"Clear leader sub-ideology of {Country.Tag}",
                     () => Country.InitialLeaderSubIdeology, x => Country.InitialLeaderSubIdeology = x, ""));
@@ -65,9 +65,9 @@ public sealed class CountryGovernmentViewModel : CountryTabViewModel
             value = value?.Trim() ?? "";
             var group = _project.FindIdeology(Country.RulingIdeology);
 
-            if (value.Length > 0 && group is { SubIdeologies.Count: > 0 } && !group.SubIdeologies.Contains(value))
+            if (value.Length > 0 && group is { SubIdeologies.Count: > 0 } && !group.SubIdeologyIds.Contains(value))
             {
-                Error = $"'{value}' is not a sub-ideology of {group.Id}. Choose one of: {string.Join(", ", group.SubIdeologies)}.";
+                Error = $"'{value}' is not a sub-ideology of {group.Id}. Choose one of: {string.Join(", ", group.SubIdeologyIds)}.";
                 OnPropertyChanged();   // puts the old value back in the box
                 return;
             }
@@ -87,7 +87,7 @@ public sealed class CountryGovernmentViewModel : CountryTabViewModel
                 return "Choose a ruling ideology first.";
 
             return group.SubIdeologies.Count > 0
-                ? $"Available for {group.Id}: {string.Join(", ", group.SubIdeologies)}"
+                ? $"Available for {group.Id}: {string.Join(", ", group.SubIdeologyIds)}"
                 : $"No sub-ideologies are defined for {group.Id} yet, so any id is accepted.";
         }
     }

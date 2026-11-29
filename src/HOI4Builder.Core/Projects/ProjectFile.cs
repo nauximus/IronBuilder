@@ -90,7 +90,31 @@ internal sealed class CountryDto
 internal sealed class IdeologyDto
 {
     public string Id { get; set; } = "";
+    public string? Name { get; set; }
+    public string? Noun { get; set; }
+    public string? Description { get; set; }
+    public Rgb? Color { get; set; }
+
+    // older project files stored subtypes as plain ids; newer ones use Types
     public List<string>? SubIdeologies { get; set; }
+    public List<SubIdeologyDto>? Types { get; set; }
+
+    public Dictionary<string, bool>? Rules { get; set; }
+    public bool? CanHostGovernmentInExile { get; set; }
+    public bool? CanCollaborate { get; set; }
+    public string? AiBehaviour { get; set; }
+    public double? WarImpactOnWorldTension { get; set; }
+    public double? FactionImpactOnWorldTension { get; set; }
+    public string? ExtraScript { get; set; }
+}
+
+internal sealed class SubIdeologyDto
+{
+    public string Id { get; set; } = "";
+    public string? Name { get; set; }
+    public string? Description { get; set; }
+    public bool CanBeRandomlySelected { get; set; } = true;
+    public string? ExtraScript { get; set; }
 }
 
 internal sealed class FocusTextDto
@@ -122,7 +146,7 @@ public static class ProjectFile
             isSubmod = project.isSubmod,
             WorldMode = project.WorldMode,
             Tags = new List<string>(project.Tags),
-            Ideologies = project.Ideologies.Select(i => new IdeologyDto { Id = i.Id, SubIdeologies = new List<string>(i.SubIdeologies) }).ToList(),
+            Ideologies = project.Ideologies.Select(ToDto).ToList(),
             Countries = project.Countries.Select(ToDto).ToList(),
             FocusTrees = new List<TreeDto>(),
             ProtectedFiles = project.ProtectedFiles.OrderBy(f => f, StringComparer.Ordinal).ToList(),
@@ -184,12 +208,8 @@ public static class ProjectFile
         if (dto.Ideologies is not null)
         {
             project.Ideologies.Clear();
-            foreach (var IdeologDto in dto.Ideologies)
-            {
-                var group = new IdeologyGroup(IdeologDto.Id);
-                group.SubIdeologies.AddRange(IdeologDto.SubIdeologies ?? new List<string>());
-                project.Ideologies.Add(group);
-            }
+            foreach (var ideologyDto in dto.Ideologies)
+                project.Ideologies.Add(FromDto(ideologyDto));
         }
 
         foreach (var treeDto in dto.FocusTrees ?? new List<TreeDto>())
@@ -226,6 +246,74 @@ public static class ProjectFile
 
         return project;
     }
+
+    private static IdeologyDto ToDto(IdeologyGroup g) => new()
+    {
+        Id = g.Id,
+        Name = NullIfEmpty(g.Name),
+        Noun = NullIfEmpty(g.Noun),
+        Description = NullIfEmpty(g.Description),
+        Color = g.Color,
+        Types = g.SubIdeologies.Select(s => new SubIdeologyDto
+        {
+            Id = s.Id,
+            Name = NullIfEmpty(s.Name),
+            Description = NullIfEmpty(s.Description),
+            CanBeRandomlySelected = s.CanBeRandomlySelected,
+            ExtraScript = NullIfEmpty(s.ExtraScript),
+        }).ToList(),
+        Rules = g.Rules.Count == 0 ? null : new Dictionary<string, bool>(g.Rules),
+        CanHostGovernmentInExile = g.CanHostGovernmentInExile,
+        CanCollaborate = g.CanCollaborate,
+        AiBehaviour = NullIfEmpty(g.AiBehaviour),
+        WarImpactOnWorldTension = g.WarImpactOnWorldTension,
+        FactionImpactOnWorldTension = g.FactionImpactOnWorldTension,
+        ExtraScript = NullIfEmpty(g.ExtraScript),
+    };
+
+    private static IdeologyGroup FromDto(IdeologyDto dto)
+    {
+        var g = new IdeologyGroup(dto.Id)
+        {
+            Name = dto.Name ?? "",
+            Noun = dto.Noun ?? "",
+            Description = dto.Description ?? "",
+            CanHostGovernmentInExile = dto.CanHostGovernmentInExile,
+            CanCollaborate = dto.CanCollaborate,
+            AiBehaviour = dto.AiBehaviour ?? "",
+            WarImpactOnWorldTension = dto.WarImpactOnWorldTension,
+            FactionImpactOnWorldTension = dto.FactionImpactOnWorldTension,
+            ExtraScript = dto.ExtraScript ?? "",
+        };
+        if (dto.Color is { } color)
+            g.Color = color;
+
+        if (dto.Types is { } types)
+        {
+            foreach (var t in types)
+            {
+                g.SubIdeologies.Add(new SubIdeology(t.Id)
+                {
+                    Name = t.Name ?? "",
+                    Description = t.Description ?? "",
+                    CanBeRandomlySelected = t.CanBeRandomlySelected,
+                    ExtraScript = t.ExtraScript ?? "",
+                });
+            }
+        }
+        else
+        {
+            foreach (var id in dto.SubIdeologies ?? new List<string>())
+                g.SubIdeologies.Add(new SubIdeology(id));
+        }
+
+        foreach (var pair in dto.Rules ?? new Dictionary<string, bool>())
+            g.Rules[pair.Key] = pair.Value;
+
+        return g;
+    }
+
+    private static string? NullIfEmpty(string? text) => string.IsNullOrEmpty(text) ? null : text;
 
     private static CountryDto ToDto(Country c) => new()
     {
