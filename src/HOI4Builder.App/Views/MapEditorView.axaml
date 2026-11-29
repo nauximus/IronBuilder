@@ -1,0 +1,74 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:HOI4Builder.App.ViewModels"
+             xmlns:views="using:HOI4Builder.App.Views"
+             x:Class="HOI4Builder.App.Views.MapEditorView"
+             x:DataType="vm:MapEditorViewModel">
+
+    <DockPanel>
+
+        <!-- toolbar -->
+        <Border DockPanel.Dock="Top" Padding="8,6">
+            <Grid ColumnDefinitions="Auto,12,Auto,8,Auto,8,Auto,12,*">
+                <TextBlock Grid.Column="0" Classes="page-title" Text="Map Editor" VerticalAlignment="Center" />
+                <ComboBox Grid.Column="2"
+                          MinWidth="130"
+                          ItemsSource="{Binding Modes}"
+                          SelectedItem="{Binding SelectedMode}"
+                          IsEnabled="{Binding HasMap}">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:MapModeOption">
+                            <TextBlock Text="{Binding Title}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <Button Grid.Column="4" Content="Fit map" Click="OnFit" IsEnabled="{Binding HasMap}" />
+                <Button Grid.Column="6" Content="Reload" Command="{Binding ReloadCommand}" IsEnabled="{Binding !IsLoading}" />
+                <TextBlock Grid.Column="8" Classes="hint" Text="{Binding StatusText}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+            </Grid>
+        </Border>
+
+        <!-- hover line -->
+        <Border DockPanel.Dock="Bottom" Padding="8,3">
+            <TextBlock Classes="hint" Text="{Binding HoverText}" />
+        </Border>
+
+        <!-- selection details -->
+        <Border DockPanel.Dock="Right" Width="270" Padding="10,4,10,8"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1,0,0,0">
+            <StackPanel Spacing="4">
+                <TextBlock Classes="section-heading" Text="Selection" />
+                <TextBlock Classes="hint"
+                           Text="Click a province to select it and its state. Drag or use the right mouse button to pan, the wheel to zoom."
+                           IsVisible="{Binding !HasSelection}" />
+
+                <StackPanel Spacing="4" IsVisible="{Binding HasSelection}">
+                    <TextBlock Text="{Binding StateTitle}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock Classes="hint" Text="{Binding StateDetails}" />
+                    <TextBlock Text="{Binding OwnershipText}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                    <Separator Margin="0,4" />
+                    <TextBlock Classes="hint" Text="{Binding ProvinceText}" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <Grid>
+            <views:MapCanvas x:Name="Canvas" />
+
+            <TextBlock Text="{Binding StatusText}"
+                       IsVisible="{Binding IsLoading}"
+                       Foreground="White"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center" />
+
+            <StackPanel IsVisible="{Binding HasError}"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        MaxWidth="460"
+                        Spacing="8">
+                <TextBlock Text="The map could not be loaded." Foreground="White" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding Error}" Foreground="White" TextWrapping="Wrap" />
+            </StackPanel>
+        </Grid>
+    </DockPanel>
+</UserControl>

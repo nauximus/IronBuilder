@@ -72,7 +72,7 @@ public static class CountryImporter
     // ---- country_tags ----
 
     // tag -> "countries/X.txt" (null when the entry has no usable path), in file order
-    private static Dictionary<string, string?> ReadCountryTags(string folder, List<string> warnings)
+    internal static Dictionary<string, string?> ReadCountryTags(string folder, List<string> warnings)
     {
         var result = new Dictionary<string, string?>(StringComparer.Ordinal);
         var dir = Path.Combine(folder, "common", "country_tags");
@@ -133,7 +133,7 @@ public static class CountryImporter
     }
 
     // common/countries/colors.txt: TAG = { color = rgb { r g b } color_ui = ... }
-    private static Dictionary<string, Rgb> ReadColorsFile(string folder, List<string> warnings)
+    internal static Dictionary<string, Rgb> ReadColorsFile(string folder, List<string> warnings)
     {
         var result = new Dictionary<string, Rgb>(StringComparer.Ordinal);
         var file = Path.Combine(folder, "common", "countries", "colors.txt");

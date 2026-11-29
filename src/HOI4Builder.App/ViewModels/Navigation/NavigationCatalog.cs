@@ -28,7 +28,10 @@ public static class NavigationCatalog
                         : new NavPage("countries", "Countries", "Custom & base game",
                             new CountriesViewModel(project, selection)),
                     Placeholder("map-states", "Map & states", "Map editor, state owners, cores"),
-                    Placeholder("map-editor", "Map Editor", "Maps, state owners, cores"),
+                    project is null
+                        ? Placeholder("map-editor", "Map Editor", "Maps, state owners, cores")
+                        : new NavPage("map-editor", "Map Editor", "Maps, state owners, cores",
+                            new MapEditorViewModel(project)),
                     Placeholder("game-setup", "Game setup", "Scenarios & featured countries"),
                     Placeholder("generic-content", "Generic content", "Fallback names & countries")
                 }),
