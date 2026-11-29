@@ -14,15 +14,20 @@ public static class StateExporter
 
     private static readonly string[] OwnershipKeys = { "owner", "controller", "add_core_of", "add_claim_by" };
 
-    public static IReadOnlyList<ExportFile> BuildFiles(ModProject project, BaseGameIndex index, List<string> warnings)
+    // provinceLists: states whose provinces the map edits changed (state id -> new list)
+    public static IReadOnlyList<ExportFile> BuildFiles(
+        ModProject project, BaseGameIndex index, List<string> warnings, IReadOnlyDictionary<int, List<int>>? provinceLists = null)
     {
         var files = new List<ExportFile>();
-        if (project.StateEdits.Count == 0)
+        provinceLists ??= new Dictionary<int, List<int>>();
+
+        var ids = project.StateEdits.Keys.Concat(provinceLists.Keys).Distinct().OrderBy(id => id).ToList();
+        if (ids.Count == 0)
             return files;
 
         var missing = new List<int>();
 
-        foreach (var (id, ownership) in project.StateEdits.OrderBy(e => e.Key))
+        foreach (var id in ids)
         {
             if (!index.States.TryGetValue(id, out var state))
             {
@@ -33,8 +38,12 @@ public static class StateExporter
             var path = Path.Combine(state.SourceFolder, "history", "states", state.FileName);
             try
             {
-                var text = Rewrite(File.ReadAllText(path), ownership);
+                var provinces = provinceLists.GetValueOrDefault(id);
+                var text = Rewrite(File.ReadAllText(path), project.StateEdits.GetValueOrDefault(id), provinces);
                 files.Add(new ExportFile($"history/states/{state.FileName}", text, false));
+
+                if (provinces != null)
+                    WarnAboutLeftBehind(state, File.ReadAllText(path), provinces, warnings);
             }
             catch (Exception ex) when (ex is PdxParseException or IOException or UnauthorizedAccessException or InvalidDataException)
             {
@@ -52,12 +61,53 @@ public static class StateExporter
         return files;
     }
 
-    // The state file text with its start ownership replaced.
-    public static string Rewrite(string original, StateOwnership ownership)
+    // Victory points and province buildings that name a province the state no longer has.
+    private static void WarnAboutLeftBehind(StateInfo state, string original, List<int> provinces, List<string> warnings)
+    {
+        var history = PdxParser.Parse(original).GetBlock("state")?.GetBlock("history");
+        if (history is null)
+            return;
+
+        var have = provinces.ToHashSet();
+        var lost = new SortedSet<int>();
+
+        foreach (var vp in history.FindAll("victory_points").Select(e => e.Value).OfType<PdxBlock>())
+        {
+            if (vp.BareScalars().FirstOrDefault() is { } first && int.TryParse(first, out var p) && !have.Contains(p))
+                lost.Add(p);
+        }
+
+        if (history.GetBlock("buildings") is { } buildings)
+        {
+            foreach (var entry in buildings.Entries)
+            {
+                if (entry.Key is { } key && int.TryParse(key, out var p) && !have.Contains(p))
+                    lost.Add(p);
+            }
+        }
+
+        if (lost.Count > 0)
+        {
+            warnings.Add(
+                $"{state.Name} ({state.FileName}) still has victory points or buildings in province {string.Join(", ", lost)}, " +
+                "which is no longer part of it. Move them by hand in the exported file.");
+        }
+    }
+
+    public static string Rewrite(string original, StateOwnership ownership) => Rewrite(original, ownership, null);
+
+    // The state file text with its start ownership and/or provinces list replaced.
+    public static string Rewrite(string original, StateOwnership? ownership, IReadOnlyList<int>? provinces)
     {
         var root = PdxParser.Parse(original);
         if (root.GetBlock("state") is not { } state)
             throw new InvalidDataException("the file has no state block.");
+
+        if (provinces != null)
+            StrategicRegions.ReplaceProvinces(state, provinces);
+
+        if (ownership is null)
+            return GeneratedMarker + "\n" + PdxWriter.Write(root);
 
         var history = state.GetBlock("history");
         if (history is null)

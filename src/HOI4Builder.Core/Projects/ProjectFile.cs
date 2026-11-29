@@ -40,6 +40,16 @@ internal sealed class ProjectDto
     public List<TreeDto>? FocusTrees { get; set; }
     public List<string>? ProtectedFiles { get; set; }
     public List<StateEditDto>? StateEdits { get; set; }
+    public MapEditsDto? MapEdits { get; set; }
+}
+
+internal sealed class MapEditsDto
+{
+    public Dictionary<int, string>? ProvinceTiles { get; set; }
+    public Dictionary<int, string>? TerrainTiles { get; set; }
+    public List<string>? Definitions { get; set; }   // definition.csv rows
+    public Dictionary<int, int>? ProvinceState { get; set; }
+    public Dictionary<int, int>? ProvinceRegion { get; set; }
 }
 
 internal sealed class StateEditDto
@@ -161,6 +171,7 @@ public static class ProjectFile
             Countries = project.Countries.Select(ToDto).ToList(),
             FocusTrees = new List<TreeDto>(),
             ProtectedFiles = project.ProtectedFiles.OrderBy(f => f, StringComparer.Ordinal).ToList(),
+            MapEdits = project.MapEdits.IsEmpty ? null : ToDto(project.MapEdits),
             StateEdits = project.StateEdits.OrderBy(e => e.Key).Select(e => new StateEditDto
             {
                 Id = e.Key,
@@ -262,6 +273,9 @@ public static class ProjectFile
         foreach (var file in dto.ProtectedFiles ?? new List<string>())
             project.ProtectedFiles.Add(file);
 
+        if (dto.MapEdits is { } mapEdits)
+            ReadMapEdits(mapEdits, project.MapEdits);
+
         foreach (var edit in dto.StateEdits ?? new List<StateEditDto>())
         {
             if (edit.Id > 0 && !string.IsNullOrWhiteSpace(edit.Owner))
@@ -270,6 +284,40 @@ public static class ProjectFile
         project.EnsureCountriesForTrees();
 
         return project;
+    }
+
+    private const int TilePixels = MapEdits.TileSize * MapEdits.TileSize;
+
+    private static MapEditsDto ToDto(MapEdits e) => new()
+    {
+        ProvinceTiles = e.ProvinceTiles.OrderBy(t => t.Key).ToDictionary(t => t.Key, t => MapEdits.Pack(t.Value)),
+        TerrainTiles = e.TerrainTiles.OrderBy(t => t.Key).ToDictionary(t => t.Key, t => MapEdits.Pack(t.Value)),
+        Definitions = e.Definitions.OrderBy(d => d.Key).Select(d => ProvinceDefinitions.Format(d.Value)).ToList(),
+        ProvinceState = new Dictionary<int, int>(e.ProvinceState),
+        ProvinceRegion = new Dictionary<int, int>(e.ProvinceRegion),
+    };
+
+    private static void ReadMapEdits(MapEditsDto dto, MapEdits target)
+    {
+        try
+        {
+            foreach (var (key, text) in dto.ProvinceTiles ?? new())
+                target.ProvinceTiles[key] = MapEdits.Unpack<ushort>(text, TilePixels);
+            foreach (var (key, text) in dto.TerrainTiles ?? new())
+                target.TerrainTiles[key] = MapEdits.Unpack<byte>(text, TilePixels);
+        }
+        catch (Exception ex) when (ex is FormatException or InvalidDataException)
+        {
+            throw new ProjectFileException("The map changes in the project file are damaged: " + ex.Message, ex);
+        }
+
+        var warnings = new List<string>();
+        foreach (var d in ProvinceDefinitions.Parse(string.Join("\n", dto.Definitions ?? new()), warnings))
+            target.Definitions[d.Id] = d;
+        foreach (var (k, v) in dto.ProvinceState ?? new())
+            target.ProvinceState[k] = v;
+        foreach (var (k, v) in dto.ProvinceRegion ?? new())
+            target.ProvinceRegion[k] = v;
     }
 
     private static IdeologyDto ToDto(IdeologyGroup g) => new()

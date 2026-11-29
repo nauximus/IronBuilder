@@ -14,7 +14,7 @@ public partial class MapEditorView : UserControl
         InitializeComponent();
         Canvas.ProvinceClicked += id => _vm?.SelectProvince(id);
         Canvas.ProvinceHovered += id => _vm?.Hover(id);
-        Canvas.ProvincePainted += id => _vm?.Paint(id);
+        Canvas.Painted += (x, y, id) => _vm?.Paint(x, y, id);
         Canvas.PaintEnded += () => _vm?.EndStroke();
     }
 

@@ -25,6 +25,10 @@ public sealed record ProvinceDefinition(
 
 public static class ProvinceDefinitions
 {
+    // one definition.csv row, in the game's own format
+    public static string Format(ProvinceDefinition d) =>
+        $"{d.Id};{d.R};{d.G};{d.B};{d.Kind.ToString().ToLowerInvariant()};{(d.Coastal ? "true" : "false")};{d.Terrain};{d.Continent}";
+
     // Rows that can't be read are reported and skipped. Province 0 is the game's
     // placeholder row and is kept out of the result.
     public static List<ProvinceDefinition> Parse(string text, List<string> warnings)

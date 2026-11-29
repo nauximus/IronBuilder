@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:HOI4Builder.App.ViewModels"
              xmlns:views="using:HOI4Builder.App.Views"
+             xmlns:core="using:HOI4Builder.Core.Map"
              x:Class="HOI4Builder.App.Views.MapEditorView"
              x:DataType="vm:MapEditorViewModel">
 
@@ -9,16 +10,31 @@
         <Style Selector="Grid.field">
             <Setter Property="Margin" Value="0,2" />
         </Style>
+        <!-- the tool strip: compact, with group colours on the left edge -->
+        <Style Selector="ListBox.tools ListBoxItem">
+            <Setter Property="Padding" Value="8,3" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Margin" Value="0,0,2,0" />
+            <Setter Property="CornerRadius" Value="3" />
+        </Style>
+        <Style Selector="ListBox.tools TextBlock.ownership">
+            <Setter Property="Foreground" Value="#c0392b" />
+        </Style>
+        <Style Selector="ListBox.tools TextBlock.shape">
+            <Setter Property="Foreground" Value="#2e86c1" />
+        </Style>
+        <Style Selector="ListBox.tools TextBlock.terrain">
+            <Setter Property="Foreground" Value="#27ae60" />
+        </Style>
     </UserControl.Styles>
 
     <DockPanel>
 
-        <!-- toolbar -->
-        <Border DockPanel.Dock="Top" Padding="8,6">
-            <Grid ColumnDefinitions="Auto,12,Auto,6,Auto,12,Auto,6,Auto,6,Auto,6,Auto,12,*">
+        <!-- page bar -->
+        <Border DockPanel.Dock="Top" Padding="8,6,8,2">
+            <Grid ColumnDefinitions="Auto,12,Auto,6,Auto,6,Auto,12,Auto,12,*">
                 <TextBlock Grid.Column="0" Classes="page-title" Text="Map Editor" VerticalAlignment="Center" />
-
-                <ComboBox Grid.Column="2" MinWidth="110"
+                <ComboBox Grid.Column="2" MinWidth="120"
                           ItemsSource="{Binding Modes}" SelectedItem="{Binding SelectedMode}"
                           IsEnabled="{Binding HasMap}" ToolTip.Tip="Map mode">
                     <ComboBox.ItemTemplate>
@@ -28,31 +44,88 @@
                     </ComboBox.ItemTemplate>
                 </ComboBox>
                 <Button Grid.Column="4" Content="Fit" Click="OnFit" IsEnabled="{Binding HasMap}" />
+                <Button Grid.Column="6" Content="Reload" Command="{Binding ReloadCommand}" IsEnabled="{Binding !IsLoading}"
+                        ToolTip.Tip="Read the map and state files from disk again" />
+                <TextBlock Grid.Column="8" Classes="hint" Text="{Binding EditCountText}" />
+                <TextBlock Grid.Column="10" Classes="hint" Text="{Binding StatusText}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+            </Grid>
+        </Border>
 
-                <ComboBox Grid.Column="6" MinWidth="130"
-                          ItemsSource="{Binding Tools}" SelectedItem="{Binding SelectedTool}"
-                          IsEnabled="{Binding HasMap}" ToolTip.Tip="{Binding ToolHint}">
-                    <ComboBox.ItemTemplate>
+        <!-- editing toolbar: tools, then the options of the chosen tool -->
+        <Border DockPanel.Dock="Top" Padding="8,2,8,6" IsEnabled="{Binding HasMap}">
+            <WrapPanel>
+                <ListBox Classes="tools" ItemsSource="{Binding Tools}" SelectedItem="{Binding SelectedTool}"
+                         Background="Transparent" Margin="0,0,10,0">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="vm:MapToolOption">
-                            <TextBlock Text="{Binding Title}" />
+                            <TextBlock Text="{Binding Title}" ToolTip.Tip="{Binding Hint}"
+                                       Classes.ownership="{Binding IsOwnership}"
+                                       Classes.shape="{Binding IsShape}"
+                                       Classes.terrain="{Binding IsTerrain}" />
                         </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                </ComboBox>
-                <ComboBox Grid.Column="8" Width="210"
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <!-- ownership: the country -->
+                <ComboBox Width="210" IsVisible="{Binding ShowCountryPicker}" VerticalAlignment="Center"
                           ItemsSource="{Binding Countries}" SelectedItem="{Binding BrushCountry}"
-                          IsEnabled="{Binding HasMap}" IsVisible="{Binding IsPainting}"
-                          IsTextSearchEnabled="True" ToolTip.Tip="The country the brush paints for (type a tag to jump)">
+                          IsTextSearchEnabled="True" ToolTip.Tip="The country the tool paints for (type a tag to jump)">
                     <ComboBox.ItemTemplate>
                         <DataTemplate x:DataType="vm:CountryOption">
                             <TextBlock Text="{Binding Display}" />
                         </DataTemplate>
                     </ComboBox.ItemTemplate>
                 </ComboBox>
-                <Button Grid.Column="10" Content="Reload" Command="{Binding ReloadCommand}" IsEnabled="{Binding !IsLoading}"
-                        ToolTip.Tip="Read the map and state files from disk again" />
-                <TextBlock Grid.Column="12" Classes="hint" Text="{Binding EditCountText}" />
-                <TextBlock Grid.Column="14" Classes="hint" Text="{Binding StatusText}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-            </Grid>
+
+                <!-- shapes: the province the brush paints with, or a new one -->
+                <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding ShowProvinceOptions}" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding BrushProvinceText}" VerticalAlignment="Center" FontWeight="SemiBold" />
+                    <Button Content="Use selected" Command="{Binding UseSelectedProvinceCommand}"
+                            ToolTip.Tip="Paint with the province selected on the map" />
+                    <TextBlock Classes="hint" Text="or" />
+                    <ComboBox MinWidth="70" ItemsSource="{Binding Kinds}" SelectedItem="{Binding NewKind}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:KindOption">
+                                <TextBlock Text="{Binding Title}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <Button Content="New province" Command="{Binding NewProvinceCommand}"
+                            ToolTip.Tip="Define a new province in the selected province's state and region, then paint it" />
+                </StackPanel>
+
+                <!-- brush size -->
+                <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding ShowBrushSize}" VerticalAlignment="Center" Margin="10,0,0,0">
+                    <TextBlock Classes="form-label" Text="Size" />
+                    <Slider Width="110" Minimum="0" Maximum="30" Value="{Binding BrushSize}" IsSnapToTickEnabled="True" TickFrequency="1" />
+                    <TextBlock Text="{Binding BrushSize}" VerticalAlignment="Center" MinWidth="18" />
+                </StackPanel>
+
+                <!-- terrain type of provinces -->
+                <ComboBox MinWidth="140" IsVisible="{Binding ShowCategoryPicker}" VerticalAlignment="Center"
+                          ItemsSource="{Binding TerrainCategories}" SelectedItem="{Binding SelectedCategory}"
+                          ToolTip.Tip="The terrain type clicked provinces get" />
+
+                <!-- terrain.bmp texture -->
+                <ComboBox MinWidth="200" IsVisible="{Binding ShowTexturePicker}" VerticalAlignment="Center"
+                          ItemsSource="{Binding TerrainTextures}" SelectedItem="{Binding SelectedTexture}"
+                          ToolTip.Tip="The terrain.bmp texture the tool paints">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="core:TerrainTexture">
+                            <TextBlock>
+                                <Run Text="{Binding Index}" />
+                                <Run Text="{Binding Name}" />
+                                <Run Text="{Binding Category}" Foreground="Gray" />
+                            </TextBlock>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+            </WrapPanel>
         </Border>
 
         <!-- hover line -->

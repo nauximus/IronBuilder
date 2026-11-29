@@ -38,8 +38,8 @@ public class MapCanvas : Control
     public event Action<int>? ProvinceClicked;
     public event Action<int>? ProvinceHovered;
 
-    // paint mode: a left press and drag reports every province passed over, then the end
-    public event Action<int>? ProvincePainted;
+    // paint mode: a left press and drag reports every map pixel passed over (x, y, province), then the end
+    public event Action<int, int, int>? Painted;
     public event Action? PaintEnded;
 
     private bool _paintStroke;
@@ -160,6 +160,17 @@ public class MapCanvas : Control
 
     // ---- pointer ----
 
+    private void PaintAt(Point screen)
+    {
+        if (_provinces is null)
+            return;
+        int x = (int)Math.Floor((screen.X - _pan.X) / _zoom);
+        int y = (int)Math.Floor((screen.Y - _pan.Y) / _zoom);
+        if (x < 0 || y < 0 || x >= _provinces.Width || y >= _provinces.Height)
+            return;
+        Painted?.Invoke(x, y, _provinces.IdAt(x, y));
+    }
+
     private int ProvinceAt(Point screen)
     {
         if (_provinces is null)
@@ -184,7 +195,7 @@ public class MapCanvas : Control
         if (left && IsPainting)
         {
             _paintStroke = true;
-            ProvincePainted?.Invoke(ProvinceAt(_pressPoint));
+            PaintAt(_pressPoint);
         }
     }
 
@@ -195,11 +206,11 @@ public class MapCanvas : Control
 
         if (_pointerDown && _paintStroke)
         {
-            // sample along the way so a fast drag does not skip small states
+            // sample every map pixel along the way, so brush strokes have no gaps when zoomed out
             var from = _lastPaintPoint;
-            int steps = Math.Max(1, (int)(Distance(from, point) / 3));
+            int steps = Math.Max(1, (int)Math.Ceiling(Distance(from, point) / Math.Min(3, _zoom)));
             for (int i = 1; i <= steps; i++)
-                ProvincePainted?.Invoke(ProvinceAt(from + (point - from) * ((double)i / steps)));
+                PaintAt(from + (point - from) * ((double)i / steps));
             _lastPaintPoint = point;
             ProvinceHovered?.Invoke(ProvinceAt(point));
             return;

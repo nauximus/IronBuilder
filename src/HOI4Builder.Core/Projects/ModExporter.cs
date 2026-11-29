@@ -118,15 +118,103 @@ public static class ModExporter
             written.Add(Path.GetRelativePath(root, target).Replace('\\', '/'));
         }
 
-        var stateFiles = project.StateEdits.Count == 0
+        // map edits need the whole map loaded with the edits applied
+        MapExport? mapExport = null;
+        if (!project.MapEdits.IsEmpty)
+        {
+            var folders = MapData.SourceFolders(project);
+            try
+            {
+                var map = MapData.Load(folders, warnings);
+                map.ApplyEdits(project.MapEdits);
+                mapExport = MapExporter.Build(project, map, folders, warnings);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or InvalidDataException or IOException)
+            {
+                warnings.Add("The map changes were not exported: " + ex.Message);
+            }
+        }
+
+        var stateProvinces = mapExport?.StateProvinces ?? new Dictionary<int, List<int>>();
+        var stateFiles = project.StateEdits.Count == 0 && stateProvinces.Count == 0
             ? Array.Empty<ExportFile>()
-            : StateExporter.BuildFiles(project, BaseGameIndex.For(project), warnings);
+            : StateExporter.BuildFiles(project, BaseGameIndex.For(project), warnings, stateProvinces);
         foreach (var file in stateFiles)
             Write(SafeCombine(modFolder, file.RelativePath), file.Text, NoBom);
 
         RetireStaleStateFiles(modFolder, stateFiles, warnings);
 
+        if (mapExport != null)
+        {
+            foreach (var file in mapExport.TextFiles)
+                Write(SafeCombine(modFolder, file.RelativePath), file.Text, NoBom);
+
+            foreach (var (relative, writeTo) in mapExport.BinaryFiles)
+            {
+                var path = SafeCombine(modFolder, relative);
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                using var buffer = new MemoryStream();
+                writeTo(buffer);
+                var bytes = buffer.ToArray();
+
+                if (File.Exists(path))
+                {
+                    if (FilesEqual(path, bytes))
+                    {
+                        unchanged++;
+                        continue;
+                    }
+                    // keep a copy of a file this tool did not write (e.g. a hand-made map)
+                    if (!ReadMapManifest(modFolder).Contains(relative))
+                        File.Copy(path, path + ".bak", overwrite: true);
+                }
+
+                File.WriteAllBytes(path, bytes);
+                written.Add(Path.GetRelativePath(root, path).Replace('\\', '/'));
+            }
+        }
+
+        RetireStaleMapFiles(modFolder, mapExport?.AllPaths.ToList() ?? new List<string>(), warnings);
+
         return new ExportResult(modFolder, written, unchanged, warnings);
+    }
+
+    // The map files this exporter wrote last time are listed in the mod folder, so files that
+    // are no longer needed (all map edits undone) can be retired, and a file not on the list
+    // is backed up before it is first replaced.
+    private const string MapManifest = "ironbuilder_map_files.txt";
+
+    private static HashSet<string> ReadMapManifest(string modFolder)
+    {
+        var path = Path.Combine(modFolder, MapManifest);
+        return File.Exists(path)
+            ? File.ReadAllLines(path).Where(l => l.Length > 0).ToHashSet(StringComparer.Ordinal)
+            : new HashSet<string>(StringComparer.Ordinal);
+    }
+
+    private static void RetireStaleMapFiles(string modFolder, List<string> current, List<string> warnings)
+    {
+        var previous = ReadMapManifest(modFolder);
+        foreach (var relative in previous.Except(current))
+        {
+            var file = SafeCombine(modFolder, relative);
+            if (!File.Exists(file))
+                continue;
+            File.Move(file, file + ".bak", overwrite: true);
+            warnings.Add($"Retired {relative} (the map no longer changes it); kept as .bak.");
+        }
+
+        var manifest = Path.Combine(modFolder, MapManifest);
+        if (current.Count == 0)
+            File.Delete(manifest);
+        else
+            File.WriteAllLines(manifest, current.OrderBy(p => p, StringComparer.Ordinal));
+    }
+
+    private static bool FilesEqual(string path, byte[] bytes)
+    {
+        var info = new FileInfo(path);
+        return info.Length == bytes.Length && File.ReadAllBytes(path).AsSpan().SequenceEqual(bytes);
     }
 
     // A state the project no longer changes keeps its old override in the mod, which would

@@ -19,6 +19,7 @@ public enum MapMode
     States,
     Provinces,
     Terrain,
+    TerrainTexture,
 }
 
 public sealed record MapModeOption(MapMode Mode, string Title);
@@ -33,9 +34,27 @@ public enum MapTool
     AddClaim,
     RemoveClaim,
     Controller,
+
+    // shapes
+    ProvinceBrush,
+    ProvinceFill,
+    Merge,
+    MoveToState,
+
+    // terrain
+    TerrainType,
+    TerrainBrush,
+    TerrainFill,
 }
 
-public sealed record MapToolOption(MapTool Tool, string Title, string Hint);
+public sealed record MapToolOption(MapTool Tool, string Title, string Hint, string Group)
+{
+    public bool IsOwnership => Group == "Ownership";
+    public bool IsShape => Group == "Shape";
+    public bool IsTerrain => Group == "Terrain";
+}
+
+public sealed record KindOption(ProvinceKind Kind, string Title);
 
 public partial class MapEditorViewModel : ViewModelBase
 {
@@ -62,15 +81,21 @@ public partial class MapEditorViewModel : ViewModelBase
     private int[]? _pixels;
     private int? _pendingState;
 
-    // the brush stroke in progress: one command per state, pushed to the history as one step
+    // the brush stroke in progress: commands (one per state or province) and pixel changes,
+    // pushed to the history as one step when the stroke ends
     private readonly List<IEditCommand> _stroke = new();
     private readonly HashSet<int> _strokeStates = new();
+    private PixelStroke? _pixelStroke;
+    private bool _strokeStarted;
+    private int _appliedRevision = -1;
+    private readonly Random _random = new();
 
     public MapEditorViewModel(ModProject project)
     {
         _project = project;
         _selectedMode = Modes[0];
         _selectedTool = Tools[0];
+        _newKind = Kinds[0];
         Panel = new StateEditorViewModel(project, Countries, CountryName);
         project.History.Changed += OnHistoryChanged;
     }
@@ -81,24 +106,68 @@ public partial class MapEditorViewModel : ViewModelBase
         new MapModeOption(MapMode.States, "States"),
         new MapModeOption(MapMode.Provinces, "Provinces"),
         new MapModeOption(MapMode.Terrain, "Terrain"),
+        new MapModeOption(MapMode.TerrainTexture, "Terrain texture"),
     };
 
     public IReadOnlyList<MapToolOption> Tools { get; } = new[]
     {
-        new MapToolOption(MapTool.Select, "Select", "Click a province to select its state."),
-        new MapToolOption(MapTool.Owner, "Paint owner", "Click or drag over states to give them to the country."),
-        new MapToolOption(MapTool.AddCore, "Add core", "Click or drag to make the states cores of the country."),
-        new MapToolOption(MapTool.RemoveCore, "Remove core", "Click or drag to remove the country's cores."),
-        new MapToolOption(MapTool.AddClaim, "Add claim", "Click or drag to give the country claims on the states."),
-        new MapToolOption(MapTool.RemoveClaim, "Remove claim", "Click or drag to remove the country's claims."),
-        new MapToolOption(MapTool.Controller, "Paint controller", "Click or drag to have the country occupy the states at the start."),
+        new MapToolOption(MapTool.Select, "Select", "Click a province to select it and its state.", "Select"),
+
+        new MapToolOption(MapTool.Owner, "Owner", "Click or drag over states to give them to the country.", "Ownership"),
+        new MapToolOption(MapTool.AddCore, "Core +", "Click or drag to make the states cores of the country.", "Ownership"),
+        new MapToolOption(MapTool.RemoveCore, "Core −", "Click or drag to remove the country's cores.", "Ownership"),
+        new MapToolOption(MapTool.AddClaim, "Claim +", "Click or drag to give the country claims on the states.", "Ownership"),
+        new MapToolOption(MapTool.RemoveClaim, "Claim −", "Click or drag to remove the country's claims.", "Ownership"),
+        new MapToolOption(MapTool.Controller, "Controller", "Click or drag to have the country occupy the states at the start.", "Ownership"),
+
+        new MapToolOption(MapTool.ProvinceBrush, "Brush", "Paint pixels with the brush province, moving province borders.", "Shape"),
+        new MapToolOption(MapTool.ProvinceFill, "Fill", "Click to fill a connected area with the brush province.", "Shape"),
+        new MapToolOption(MapTool.Merge, "Merge", "Click provinces to merge them into the selected province; their ids become free.", "Shape"),
+        new MapToolOption(MapTool.MoveToState, "Move to state", "Click provinces to move them into the selected province's state.", "Shape"),
+
+        new MapToolOption(MapTool.TerrainType, "Terrain type", "Click provinces to give them the chosen terrain type.", "Terrain"),
+        new MapToolOption(MapTool.TerrainBrush, "Texture brush", "Paint terrain.bmp, the ground the game draws.", "Terrain"),
+        new MapToolOption(MapTool.TerrainFill, "Texture fill", "Click to fill a connected area of terrain.bmp.", "Terrain"),
     };
+
+    public IReadOnlyList<KindOption> Kinds { get; } = new[]
+    {
+        new KindOption(ProvinceKind.Land, "Land"),
+        new KindOption(ProvinceKind.Sea, "Sea"),
+        new KindOption(ProvinceKind.Lake, "Lake"),
+    };
+
+    // terrain categories for province types, and terrain.bmp textures, from the game's files
+    public ObservableCollection<string> TerrainCategories { get; } = new();
+    public ObservableCollection<TerrainTexture> TerrainTextures { get; } = new();
+
+    [ObservableProperty] private string? _selectedCategory;
+    [ObservableProperty] private TerrainTexture? _selectedTexture;
+    [ObservableProperty] private KindOption _newKind = null!;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BrushProvinceText))]
+    private int _brushProvince;
+
+    [ObservableProperty] private int _brushSize = 2;
+
+    public string BrushProvinceText =>
+        Map is null || BrushProvince <= 0 ? "No province picked"
+        : Map.StateOfProvince(BrushProvince) is { } s ? $"Province {BrushProvince} ({s.Name})"
+        : $"Province {BrushProvince}";
+
+    public bool ShowCountryPicker => SelectedTool?.IsOwnership == true;
+    public bool ShowProvinceOptions => SelectedTool?.Tool is MapTool.ProvinceBrush or MapTool.ProvinceFill;
+    public bool ShowBrushSize => SelectedTool?.Tool is MapTool.ProvinceBrush or MapTool.TerrainBrush;
+    public bool ShowCategoryPicker => SelectedTool?.Tool is MapTool.TerrainType;
+    public bool ShowTexturePicker => SelectedTool?.Tool is MapTool.TerrainBrush or MapTool.TerrainFill;
 
     [ObservableProperty]
     private MapModeOption _selectedMode = null!;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsPainting), nameof(ToolHint))]
+    [NotifyPropertyChangedFor(nameof(IsPainting), nameof(ToolHint), nameof(ShowCountryPicker), nameof(ShowProvinceOptions),
+        nameof(ShowBrushSize), nameof(ShowCategoryPicker), nameof(ShowTexturePicker))]
     private MapToolOption _selectedTool = null!;
 
     public bool IsPainting => SelectedTool is { Tool: not MapTool.Select };
@@ -189,8 +258,19 @@ public partial class MapEditorViewModel : ViewModelBase
             var map = await Task.Run(() => MapData.Load(folders, warnings,
                 text => Avalonia.Threading.Dispatcher.UIThread.Post(() => StatusText = text)));
 
+            map.ApplyEdits(_project.MapEdits);
+            _appliedRevision = _project.MapEdits.Revision;
             Map = map;
             _pixels = new int[map.Provinces.Width * map.Provinces.Height];
+
+            TerrainCategories.Clear();
+            foreach (var c in map.TerrainTypes.Categories.Where(c => !c.IsWater && c.Name != "unknown"))
+                TerrainCategories.Add(c.Name);
+            SelectedCategory ??= TerrainCategories.FirstOrDefault();
+            TerrainTextures.Clear();
+            foreach (var t in map.TerrainTypes.Textures)
+                TerrainTextures.Add(t);
+            SelectedTexture ??= TerrainTextures.FirstOrDefault();
             SelectedMode ??= Modes[0];
             SelectedTool ??= Tools[0];
             SyncCountries();
@@ -274,8 +354,16 @@ public partial class MapEditorViewModel : ViewModelBase
 
     private void OnHistoryChanged()
     {
-        if (Map is null)
+        if (Map is not { } map)
             return;
+
+        // map edits changed (an edit, undo or redo): bring the live map in line
+        if (_appliedRevision != _project.MapEdits.Revision)
+        {
+            map.ApplyEdits(_project.MapEdits);
+            _appliedRevision = _project.MapEdits.Revision;
+            OnPropertyChanged(nameof(BrushProvinceText));
+        }
 
         SyncCountries();
         SelectProvince(SelectedProvince, redraw: false);
@@ -283,13 +371,16 @@ public partial class MapEditorViewModel : ViewModelBase
         Redraw();
     }
 
-    private void UpdateEditCount() =>
-        EditCountText = _project.StateEdits.Count switch
+    private void UpdateEditCount()
+    {
+        var states = _project.StateEdits.Count switch
         {
             0 => "No states changed",
             1 => "1 state changed",
             var n => $"{n} states changed",
         };
+        EditCountText = _project.MapEdits.IsEmpty ? states : states + " · map edited";
+    }
 
     // ---- interaction ----
 
@@ -341,16 +432,95 @@ public partial class MapEditorViewModel : ViewModelBase
 
     // ---- painting ----
 
-    // Called for every province the pointer passes over during a paint stroke.
-    public void Paint(int provinceId)
+    [RelayCommand]
+    private void UseSelectedProvince()
     {
-        if (Map is not { } map || !IsPainting || BrushCountry is not { } brush)
+        if (SelectedProvince > 0)
+            BrushProvince = SelectedProvince;
+    }
+
+    // Defines a new province in the selected province's state and region, then picks it for the brush.
+    [RelayCommand]
+    private void NewProvince()
+    {
+        if (Map is not { } map)
+            return;
+
+        int stateId = SelectedState?.Id ?? 0;
+        int regionId = map.RegionOfProvince(SelectedProvince)?.Id ?? 0;
+        string terrain = NewKind.Kind switch
+        {
+            ProvinceKind.Sea => "ocean",
+            ProvinceKind.Lake => "lakes",
+            _ => SelectedCategory ?? "plains",
+        };
+
+        var (id, command) = MapOperations.NewProvince(_project, map, NewKind.Kind, terrain, 1, stateId, regionId, _random);
+        _project.History.Execute(command);
+        BrushProvince = id;
+        SelectedTool = Tools.First(t => t.Tool == MapTool.ProvinceBrush);
+        StatusText = regionId == 0
+            ? $"Province {id} created. Select a province first next time so it gets that province's state and region."
+            : $"Province {id} created; paint it with the brush or fill.";
+    }
+
+    // Called for every point the pointer passes over during a stroke (x, y in map pixels).
+    public void Paint(int x, int y, int provinceId)
+    {
+        if (Map is not { } map || !IsPainting)
+            return;
+
+        bool first = !_strokeStarted;
+        _strokeStarted = true;
+        var tool = SelectedTool.Tool;
+
+        switch (tool)
+        {
+            case MapTool.Owner or MapTool.AddCore or MapTool.RemoveCore or MapTool.AddClaim or MapTool.RemoveClaim or MapTool.Controller:
+                PaintOwnership(map, provinceId, tool);
+                break;
+
+            case MapTool.ProvinceBrush when BrushProvince > 0:
+                PixelDab(map, terrain: false, s => s.Brush(x, y, BrushSize, BrushProvince));
+                break;
+
+            case MapTool.ProvinceFill when first && BrushProvince > 0:
+                PixelDab(map, terrain: false, s => s.Fill(x, y, BrushProvince));
+                break;
+
+            case MapTool.Merge when provinceId > 0 && SelectedProvince > 0 && provinceId != SelectedProvince && _strokeStates.Add(provinceId):
+                PixelDab(map, terrain: false, s => s.Replace(provinceId, SelectedProvince));
+                break;
+
+            case MapTool.MoveToState when provinceId > 0 && SelectedState is { } target && _strokeStates.Add(provinceId):
+                ApplyNow(map, MapOperations.OverrideCommands(map, _project.MapEdits, provinceId, target.Id, null), provinceId);
+                break;
+
+            case MapTool.TerrainType when provinceId > 0 && SelectedCategory is { } category && _strokeStates.Add(provinceId)
+                                          && map.DefinitionById[provinceId] is { Kind: ProvinceKind.Land } d:
+                if (MapOperations.SetDefinition(map, _project.MapEdits, d with { Terrain = category }, "Terrain type") is { } c)
+                    ApplyNow(map, new[] { c }, provinceId);
+                break;
+
+            case MapTool.TerrainBrush when SelectedTexture is { } texture && map.Terrain != null:
+                PixelDab(map, terrain: true, s => s.Brush(x, y, BrushSize, texture.Index));
+                break;
+
+            case MapTool.TerrainFill when first && SelectedTexture is { } texture && map.Terrain != null:
+                PixelDab(map, terrain: true, s => s.Fill(x, y, texture.Index));
+                break;
+        }
+    }
+
+    private void PaintOwnership(MapData map, int provinceId, MapTool tool)
+    {
+        if (BrushCountry is not { } brush)
             return;
         if (map.StateOfProvince(provinceId) is not { } state || !_strokeStates.Add(state.Id))
             return;
 
         var tag = brush.Tag;
-        Func<StateOwnership, StateOwnership> change = SelectedTool.Tool switch
+        Func<StateOwnership, StateOwnership> change = tool switch
         {
             MapTool.Owner => o => o.WithOwner(tag),
             MapTool.AddCore => o => o.WithCore(tag, true),
@@ -370,18 +540,55 @@ public partial class MapEditorViewModel : ViewModelBase
         Redraw(map.BoundsOf(state).Grow(1, map.Provinces.Width, map.Provinces.Height));
     }
 
+    // pixel changes go straight to the live map; only the changed area is redrawn
+    private void PixelDab(MapData map, bool terrain, Action<PixelStroke> action)
+    {
+        _pixelStroke ??= new PixelStroke(map, _project.MapEdits, terrain);
+        var before = _pixelStroke.Changed;
+        action(_pixelStroke);
+        if (_pixelStroke.Changed != before)
+            Redraw(_pixelStroke.Changed.Grow(2, map.Provinces.Width, map.Provinces.Height));
+    }
+
+    // province-level edits (state, terrain type) are applied at once and kept for the stroke
+    private void ApplyNow(MapData map, IEnumerable<IEditCommand> commands, int provinceId)
+    {
+        bool any = false;
+        foreach (var command in commands)
+        {
+            command.Do();
+            _stroke.Add(command);
+            any = true;
+        }
+        if (!any)
+            return;
+
+        map.ApplyEdits(_project.MapEdits);
+        _appliedRevision = _project.MapEdits.Revision;
+        Redraw();
+    }
+
     public void EndStroke()
     {
         _strokeStates.Clear();
-        if (_stroke.Count == 0)
-            return;
+        _strokeStarted = false;
 
-        var description = $"{SelectedTool.Title} {BrushCountry?.Tag}: {_stroke.Count} state{(_stroke.Count == 1 ? "" : "s")}";
-        var combined = StateEditing.Combine(_stroke, description)!;
+        var commands = new List<IEditCommand>(_stroke);
         _stroke.Clear();
 
+        if (_pixelStroke?.Finish(SelectedTool.Title) is { } pixels)
+            commands.Add(pixels);
+        _pixelStroke = null;
+
+        if (commands.Count == 0)
+            return;
+
+        var description = SelectedTool.IsOwnership
+            ? $"{SelectedTool.Title} {BrushCountry?.Tag}: {commands.Count} state{(commands.Count == 1 ? "" : "s")}"
+            : SelectedTool.Title;
+
         // doing it again is harmless: each command stores a value rather than toggling one
-        _project.History.Execute(combined);
+        _project.History.Execute(StateEditing.Combine(commands, description)!);
     }
 
     // ---- drawing ----
@@ -398,18 +605,24 @@ public partial class MapEditorViewModel : ViewModelBase
         if (Map is not { } map || _pixels is null || SelectedMode is null)
             return;
 
-        var style = BuildStyle(map, SelectedMode.Mode);
-        if (region is { } box)
-            MapRenderer.Render(map.Provinces, style, _pixels, box);
+        var full = new PixelBox(0, 0, map.Provinces.Width - 1, map.Provinces.Height - 1);
+
+        if (SelectedMode.Mode == MapMode.TerrainTexture && map.Terrain is { } terrain)
+        {
+            MapRenderer.RenderIndexed(map.Provinces, terrain.Indexes, TextureColors(map), _pixels, region ?? full);
+        }
         else
-            MapRenderer.Render(map.Provinces, style, _pixels);
+        {
+            var style = BuildStyle(map, SelectedMode.Mode);
+            MapRenderer.Render(map.Provinces, style, _pixels, region ?? full);
+        }
 
         PixelsChanged?.Invoke(_pixels, map.Provinces.Width, map.Provinces.Height, region);
     }
 
     private MapStyle BuildStyle(MapData map, MapMode mode)
     {
-        int count = map.Provinces.MaxId + 1;
+        int count = map.TableSize;
         var colors = new int[count];
         colors[0] = UnknownColor;
 
@@ -458,7 +671,7 @@ public partial class MapEditorViewModel : ViewModelBase
                         : UnownedColor,
                     MapMode.States => state is null ? UnownedColor : MapRenderer.ColorFor(state.Id),
                     MapMode.Provinces => MapRenderer.Argb(d.R, d.G, d.B),
-                    MapMode.Terrain => TerrainColors.GetValueOrDefault(d.Terrain, UnownedColor),
+                    MapMode.Terrain => map.TerrainTypes.Find(d.Terrain)?.Color ?? TerrainColors.GetValueOrDefault(d.Terrain, UnownedColor),
                     _ => UnownedColor,
                 },
             };
@@ -468,7 +681,7 @@ public partial class MapEditorViewModel : ViewModelBase
         if (SelectedState is { } selected)
         {
             highlight = new bool[count];
-            foreach (var p in selected.Provinces)
+            foreach (var p in map.ProvincesOf(selected))
             {
                 if (p > 0 && p < count)
                     highlight[p] = true;
@@ -487,6 +700,18 @@ public partial class MapEditorViewModel : ViewModelBase
             MapMode.Provinces => new MapStyle(colors) { Highlight = highlight },
             _ => new MapStyle(colors) { MajorGroup = stateGroup, DrawMinorBorders = false, Highlight = highlight },
         };
+    }
+
+    // each terrain.bmp index drawn in its category's colour (or the file's palette colour)
+    private static int[] TextureColors(MapData map)
+    {
+        var colors = (int[])map.Terrain!.Palette.Clone();
+        foreach (var t in map.TerrainTypes.Textures)
+        {
+            if (map.TerrainTypes.Find(t.Category) is { } c)
+                colors[t.Index] = c.Color;
+        }
+        return colors;
     }
 
     // a country the project defines (or has re-coloured) uses the project's colour

@@ -94,6 +94,27 @@ public static class MapRenderer
         }
     }
 
+    // Draws an 8-bit image (terrain.bmp) through a colour table, with province borders shaded
+    // so the shapes stay readable.
+    public static void RenderIndexed(ProvinceMap map, byte[] indexes, int[] colors, int[] target, PixelBox region)
+    {
+        int width = map.Width, height = map.Height;
+        var ids = map.Ids;
+        for (int y = region.MinY; y <= region.MaxY; y++)
+        {
+            int row = y * width;
+            for (int x = region.MinX; x <= region.MaxX; x++)
+            {
+                int i = row + x;
+                int color = colors[indexes[i]];
+                int id = ids[i];
+                if ((x < width - 1 && ids[i + 1] != id) || (y < height - 1 && ids[i + width] != id))
+                    color = Shade(color, 0.7);
+                target[i] = color;
+            }
+        }
+    }
+
     public static int Argb(byte r, byte g, byte b) => unchecked((int)(0xFF000000u | ((uint)r << 16) | ((uint)g << 8) | b));
 
     public static int Shade(int argb, double factor)

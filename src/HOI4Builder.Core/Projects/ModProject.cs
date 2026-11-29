@@ -41,6 +41,9 @@ public sealed class ModProject
     // start-of-game ownership the project changes, by state id; states not listed keep the game's
     public Dictionary<int, StateOwnership> StateEdits { get; } = new();
 
+    // changes to the map itself: province shapes, new provinces, terrain
+    public MapEdits MapEdits { get; } = new();
+
     public UndoStack History { get; } = new();
 
     public static ModProject CreateNew(string name, string modId, string gameVersion, string? exportFolder)
