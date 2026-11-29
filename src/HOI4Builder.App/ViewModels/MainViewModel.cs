@@ -99,6 +99,9 @@ public partial class MainViewModel : ViewModelBase
             Modes = NavigationCatalog.Build(newValue, Selection);
             SelectedMode = Modes[0];
 
+            if (FindPage("overview")?.ViewModel is OverviewViewModel overview)
+                overview.NavigateRequested += NavigateTo;
+
             SelectedPage = Modes
                 .SelectMany(m => m.Sections)
                 .SelectMany(s => s.Pages)
@@ -156,6 +159,46 @@ public partial class MainViewModel : ViewModelBase
 
             if (SelectedMode != null)
                 _lastPageByMode[SelectedMode] = newValue;
+        }
+    }
+
+    private NavPage? FindPage(string id) => Modes
+        .SelectMany(m => m.Sections)
+        .SelectMany(s => s.Pages)
+        .FirstOrDefault(p => p.Id == id);
+
+    // Opens the page where a validation issue can be fixed, with its country and tree selected.
+    public void NavigateTo(HealthTarget target)
+    {
+        if (Project is null)
+            return;
+
+        if (target.CountryTag is { } tag && Project.FindCountry(tag) is { } country && Selection != null)
+            Selection.Selected = country;
+
+        var pageId = target.Area switch
+        {
+            HealthArea.Country => "countries",
+            HealthArea.FocusTree => "focus-tree",
+            _ => "overview",
+        };
+
+        if (FindPage(pageId) is not { IsEnabled: true } page)
+            return;
+
+        // choose the mode first: changing it re-selects that mode's last page
+        SelectedMode = Modes.First(m => m.Sections.Any(s => s.Pages.Contains(page)));
+        SelectedPage = page;
+
+        if (target.TreeId is { } treeId
+            && page.ViewModel is FocusEditorViewModel editor
+            && Project.FocusTrees.FirstOrDefault(t => t.Id == treeId) is { } tree)
+        {
+            if (tree.CountryTag is null)
+                editor.ShowUnassigned = true;
+
+            if (editor.Trees.Contains(tree))
+                editor.SelectedTree = tree;
         }
     }
 

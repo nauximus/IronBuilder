@@ -11,6 +11,18 @@ namespace HOI4Builder.App.ViewModels;
 
 public sealed record CounterItem(string Label, int Count);
 
+public sealed record HealthIssueItem(HealthIssue Issue)
+{
+    public bool IsError => Issue.Severity == HealthSeverity.Error;
+    public string SeverityText => IsError ? "Error" : "Warning";
+    public string Message => Issue.Message;
+
+    // settings issues are fixed on the Overview page itself, so they need no link
+    public bool CanGoTo => Issue.Target.Area != HealthArea.Settings;
+    public string GoToText => Issue.Target.Area == HealthArea.Country ? "Open country" : "Open focus tree";
+}
+
+
 public sealed record WorldModeOption(WorldMode Mode, string Title, string Description);
 
 public partial class OverviewViewModel : ViewModelBase
@@ -138,16 +150,28 @@ public partial class OverviewViewModel : ViewModelBase
     [ObservableProperty] private bool _isBlocked;
     [ObservableProperty] private int _warningCount;
     [ObservableProperty] private int _authoredItemCount;
-    [ObservableProperty] private bool _showIssues;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ReviewButtonText))]
+    private bool _showIssues;
 
-    public ObservableCollection<string> Issues { get; } = new();
+    public string ReviewButtonText => ShowIssues ? "Hide validation" : "Review validation";
+
+    public ObservableCollection<HealthIssueItem> Issues { get; } = new();
+
+    public bool HasNoIssues => Issues.Count == 0;
+
+    // Raised when an issue's "Go to" is clicked; MainViewModel opens the page that fixes it.
+    public event Action<HealthTarget>? NavigateRequested;
 
     [RelayCommand]
     private void ReviewValidation()
     {
         Refresh();
-        ShowIssues = true;
+        ShowIssues = !ShowIssues;
     }
+
+    [RelayCommand]
+    private void GoToIssue(HealthIssueItem item) => NavigateRequested?.Invoke(item.Issue.Target);
 
     [RelayCommand]
     private void ResetAdvancedMetadata()
@@ -199,8 +223,8 @@ public partial class OverviewViewModel : ViewModelBase
                    : "Ready to export";
 
         Issues.Clear();
-        foreach (var e in report.Errors) Issues.Add("Error: " + e);
-        foreach (var w in report.Warnings) Issues.Add("Warning: " + w);
-        if (Issues.Count == 0) Issues.Add("No issues found.");
+        foreach (var issue in report.Issues)
+            Issues.Add(new HealthIssueItem(issue));
+        OnPropertyChanged(nameof(HasNoIssues));
     }
 }

@@ -28,6 +28,17 @@
         <Style Selector="Border.status.warnings">
             <Setter Property="Background" Value="#b26a00" />
         </Style>
+        <Style Selector="Border.issue">
+            <Setter Property="Padding" Value="8,6" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="BorderThickness" Value="3,0,0,0" />
+            <Setter Property="BorderBrush" Value="#d29922" />
+            <Setter Property="Background" Value="#1Ad29922" />
+        </Style>
+        <Style Selector="Border.issue.error">
+            <Setter Property="BorderBrush" Value="#e5534b" />
+            <Setter Property="Background" Value="#1Ae5534b" />
+        </Style>
         <Style Selector="Border.status.blocked">
             <Setter Property="Background" Value="#b3261e" />
         </Style>
@@ -159,18 +170,41 @@
                             </StackPanel>
                         </Grid>
 
-                        <Button Content="Review validation"
+                        <Button Content="{Binding ReviewButtonText}"
                                 Command="{Binding ReviewValidationCommand}"
                                 HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Center" />
 
-                        <ItemsControl ItemsSource="{Binding Issues}" IsVisible="{Binding ShowIssues}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="x:String">
-                                    <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,4" />
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                        <StackPanel Spacing="6" IsVisible="{Binding ShowIssues}">
+                            <TextBlock Text="No issues found."
+                                       Opacity="0.7"
+                                       IsVisible="{Binding HasNoIssues}" />
+                            <ItemsControl ItemsSource="{Binding Issues}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:HealthIssueItem">
+                                        <Border Classes="issue"
+                                                Classes.error="{Binding IsError}"
+                                                Margin="0,0,0,6">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <StackPanel Grid.Column="0" Spacing="2">
+                                                    <TextBlock Text="{Binding SeverityText}"
+                                                               FontWeight="Bold"
+                                                               FontSize="12" />
+                                                    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+                                                </StackPanel>
+                                                <Button Grid.Column="1"
+                                                        Content="{Binding GoToText}"
+                                                        IsVisible="{Binding CanGoTo}"
+                                                        VerticalAlignment="Center"
+                                                        Margin="8,0,0,0"
+                                                        Command="{Binding $parent[ItemsControl].((vm:OverviewViewModel)DataContext).GoToIssueCommand}"
+                                                        CommandParameter="{Binding}" />
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
 
                         <Button Content="Project checkpoints"
                                 Tag="Project checkpoints"
