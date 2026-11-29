@@ -6,7 +6,7 @@
         SizeToContent="Height"
         CanResize="False"
         WindowStartupLocation="CenterOwner">
-    <StackPanel Margin="20" Spacing="16">
+    <StackPanel Margin="14" Spacing="12">
         <TextBlock x:Name="Message" TextWrapping="Wrap" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
             <Button Content="Don't Save" Click="OnDiscard" />

@@ -9,7 +9,7 @@
         CanResize="False"
         WindowStartupLocation="CenterOwner">
 
-    <StackPanel Margin="20" Spacing="14">
+    <StackPanel Margin="14" Spacing="10">
 
         <StackPanel Spacing="4">
             <TextBlock Text="Mod name" />

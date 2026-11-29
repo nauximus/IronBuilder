@@ -2,10 +2,10 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     x:Class="HOI4Builder.App.Views.MessageDialog"
     Title="Message"
-    Width="640" Height="420"
+    Width="520" Height="320"
     WindowStartupLocation="CenterOwner">
 
-    <DockPanel Margin="16">
+    <DockPanel Margin="14">
         <Button DockPanel.Dock="Bottom"
                 Content="OK"
                 IsDefault="True"

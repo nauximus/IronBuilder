@@ -8,9 +8,9 @@
         MinWidth="460" MinHeight="360"
         WindowStartupLocation="CenterOwner">
 
-    <DockPanel Margin="20">
+    <DockPanel Margin="14">
 
-        <StackPanel DockPanel.Dock="Top" Spacing="10" Margin="0,0,0,12">
+        <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,8">
             <TextBlock Text="A checkpoint is a full snapshot of the project, including unsaved changes. Restoring one first saves a &quot;Before restore&quot; checkpoint of what is open now."
                        Opacity="0.7"
                        TextWrapping="Wrap" />
@@ -26,7 +26,7 @@
             </Grid>
         </StackPanel>
 
-        <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,12,0,0">
+        <StackPanel DockPanel.Dock="Bottom" Spacing="6" Margin="0,8,0,0">
             <TextBlock Text="{Binding ErrorText}"
                        IsVisible="{Binding HasError}"
                        Foreground="#e5534b"
