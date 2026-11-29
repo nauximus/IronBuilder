@@ -43,6 +43,19 @@ public partial class StateEditorViewModel : ViewModelBase
 
     public ObservableCollection<CountryOption> Countries { get; }
 
+    // state categories for new states; the host fills it from the game
+    public ObservableCollection<string> Categories { get; } = new();
+
+    public void SetCategories(IEnumerable<string> categories)
+    {
+        if (categories.SequenceEqual(Categories))
+            return;
+        Categories.Clear();
+        foreach (var c in categories)
+            Categories.Add(c);
+        Sync();
+    }
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasState), nameof(CanEdit))]
     private StateInfo? _state;
@@ -55,6 +68,12 @@ public partial class StateEditorViewModel : ViewModelBase
     [ObservableProperty] private string _title = "";
     [ObservableProperty] private string _details = "";
     [ObservableProperty] private bool _isEdited;
+
+    // a state the project adds: its name, category and manpower can be edited, and it can be deleted
+    [ObservableProperty] private bool _isNewState;
+    [ObservableProperty] private string _stateName = "";
+    [ObservableProperty] private string? _stateCategory;
+    [ObservableProperty] private decimal? _stateManpower;
 
     public ObservableCollection<TagRow> Cores { get; } = new();
     public ObservableCollection<TagRow> Claims { get; } = new();
@@ -79,9 +98,18 @@ public partial class StateEditorViewModel : ViewModelBase
             {
                 var o = StateEditing.Effective(_project, state);
                 IsEdited = _project.StateEdits.ContainsKey(state.Id);
+                IsNewState = state.IsNew && _project.MapEdits.NewStates.ContainsKey(state.Id);
                 Title = $"{state.Name} (state {state.Id})";
-                Details = $"{state.Category}, manpower {state.Manpower:N0}, {state.Provinces.Count} provinces" +
-                          (state.Impassable ? ", impassable" : "") + $"\n{state.FileName}";
+                Details = state.IsNew
+                    ? $"Added by this project\n{state.FileName}"
+                    : $"{state.Category}, manpower {state.Manpower:N0}, {state.Provinces.Count} provinces" +
+                      (state.Impassable ? ", impassable" : "") + $"\n{state.FileName}";
+
+                if (IsNewState && !Categories.Contains(state.Category))
+                    Categories.Add(state.Category);
+                StateName = state.Name;
+                StateCategory = state.Category;
+                StateManpower = state.Manpower;
 
                 Owner = o is null ? null : Option(o.Owner);
                 Controller = o?.Controller is { } c ? Option(c) : null;
@@ -94,6 +122,10 @@ public partial class StateEditorViewModel : ViewModelBase
             else
             {
                 IsEdited = false;
+                IsNewState = false;
+                StateName = "";
+                StateCategory = null;
+                StateManpower = null;
                 Title = "";
                 Details = "";
                 Owner = null;
@@ -158,6 +190,40 @@ public partial class StateEditorViewModel : ViewModelBase
             return;
         Edit(o => row.IsCore ? o.WithCore(row.Tag, false) : o.WithClaim(row.Tag, false),
             row.IsCore ? $"Remove {row.Tag} core on {s.Name}" : $"Remove {row.Tag} claim on {s.Name}");
+    }
+
+    private void EditNewState(Func<NewState, NewState> change, string description)
+    {
+        if (_syncing || State is not { IsNew: true } s || !_project.MapEdits.NewStates.TryGetValue(s.Id, out var current))
+            return;
+        if (StateOperations.Update(_project, change(current), description) is { } command)
+            _project.History.Execute(command);
+    }
+
+    partial void OnStateNameChanged(string value)
+    {
+        var name = value.Trim();
+        if (name.Length > 0)
+            EditNewState(s => s with { Name = name }, $"Rename state to {name}");
+    }
+
+    partial void OnStateCategoryChanged(string? value)
+    {
+        if (!string.IsNullOrWhiteSpace(value))
+            EditNewState(s => s with { Category = value }, $"Make state {value}");
+    }
+
+    partial void OnStateManpowerChanged(decimal? value)
+    {
+        if (value is { } v && v >= 0)
+            EditNewState(s => s with { Manpower = (long)v }, $"Set state manpower to {(long)v:N0}");
+    }
+
+    [RelayCommand]
+    private void DeleteState()
+    {
+        if (State is { IsNew: true } s && StateOperations.Delete(_project, s.Id) is { } command)
+            _project.History.Execute(command);
     }
 
     [RelayCommand]

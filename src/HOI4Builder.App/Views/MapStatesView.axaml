@@ -92,7 +92,7 @@
                                 <TextBlock Grid.Column="5" Classes="cell" Text="{Binding Claims}" />
                                 <TextBlock Grid.Column="6" Classes="cell" Text="{Binding Category}" Opacity="0.7" />
                                 <TextBlock Grid.Column="7" Classes="cell" Text="{Binding Manpower}" Opacity="0.7" TextAlignment="Right" />
-                                <TextBlock Grid.Column="8" Classes="badge" Text="CHANGED" IsVisible="{Binding IsEdited}" />
+                                <TextBlock Grid.Column="8" Classes="badge" Text="{Binding Badge}" IsVisible="{Binding IsEdited}" />
                             </Grid>
                         </DataTemplate>
                     </ListBox.ItemTemplate>

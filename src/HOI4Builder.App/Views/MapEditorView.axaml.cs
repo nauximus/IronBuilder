@@ -16,6 +16,7 @@ public partial class MapEditorView : UserControl
         Canvas.ProvinceHovered += id => _vm?.Hover(id);
         Canvas.Painted += (x, y, id) => _vm?.Paint(x, y, id);
         Canvas.PaintEnded += () => _vm?.EndStroke();
+        Canvas.LassoDrawn += outline => _vm?.DrawShape(outline);
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -37,7 +38,7 @@ public partial class MapEditorView : UserControl
             _vm.FocusRequested += OnFocusRequested;
             _vm.PropertyChanged += OnVmPropertyChanged;
             Canvas.Provinces = _vm.Map?.Provinces;
-            Canvas.IsPainting = _vm.IsPainting;
+            SyncTool();
             _vm.RepaintIfLoaded();
         }
     }
@@ -53,8 +54,15 @@ public partial class MapEditorView : UserControl
     {
         if (e.PropertyName == nameof(MapEditorViewModel.Map))
             Canvas.Provinces = _vm?.Map?.Provinces;
-        else if (e.PropertyName == nameof(MapEditorViewModel.IsPainting))
-            Canvas.IsPainting = _vm?.IsPainting == true;
+        else if (e.PropertyName is nameof(MapEditorViewModel.IsPainting) or nameof(MapEditorViewModel.BrushOutline))
+            SyncTool();
+    }
+
+    private void SyncTool()
+    {
+        Canvas.IsPainting = _vm?.IsPainting == true;
+        Canvas.IsLasso = _vm?.IsLassoTool == true;
+        Canvas.BrushRadius = _vm?.BrushOutline ?? -1;
     }
 
     private void OnPixelsChanged(int[] pixels, int width, int height, HOI4Builder.Core.Map.PixelBox? region) =>

@@ -50,6 +50,16 @@ internal sealed class MapEditsDto
     public List<string>? Definitions { get; set; }   // definition.csv rows
     public Dictionary<int, int>? ProvinceState { get; set; }
     public Dictionary<int, int>? ProvinceRegion { get; set; }
+    public List<NewStateDto>? NewStates { get; set; }
+}
+
+internal sealed class NewStateDto
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public string Category { get; set; } = "";
+    public long Manpower { get; set; }
+    public string Owner { get; set; } = "";
 }
 
 internal sealed class StateEditDto
@@ -295,6 +305,9 @@ public static class ProjectFile
         Definitions = e.Definitions.OrderBy(d => d.Key).Select(d => ProvinceDefinitions.Format(d.Value)).ToList(),
         ProvinceState = new Dictionary<int, int>(e.ProvinceState),
         ProvinceRegion = new Dictionary<int, int>(e.ProvinceRegion),
+        NewStates = e.NewStates.Count == 0 ? null : e.NewStates.Values.OrderBy(s => s.Id)
+            .Select(s => new NewStateDto { Id = s.Id, Name = s.Name, Category = s.Category, Manpower = s.Manpower, Owner = s.Owner })
+            .ToList(),
     };
 
     private static void ReadMapEdits(MapEditsDto dto, MapEdits target)
@@ -318,6 +331,14 @@ public static class ProjectFile
             target.ProvinceState[k] = v;
         foreach (var (k, v) in dto.ProvinceRegion ?? new())
             target.ProvinceRegion[k] = v;
+        foreach (var s in dto.NewStates ?? new())
+        {
+            if (s.Id > 0 && !string.IsNullOrWhiteSpace(s.Owner))
+            {
+                target.NewStates[s.Id] = new NewState(
+                    s.Id, s.Name, string.IsNullOrWhiteSpace(s.Category) ? StateOperations.DefaultCategory : s.Category, s.Manpower, s.Owner);
+            }
+        }
     }
 
     private static IdeologyDto ToDto(IdeologyGroup g) => new()

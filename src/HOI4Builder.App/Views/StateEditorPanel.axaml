@@ -19,9 +19,31 @@
     <StackPanel Spacing="4" IsVisible="{Binding HasState}">
         <StackPanel Orientation="Horizontal" Spacing="6">
             <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" MaxWidth="210" />
+            <TextBlock Classes="badge" Text="NEW" IsVisible="{Binding IsNewState}" VerticalAlignment="Center" />
             <TextBlock Classes="badge" Text="CHANGED" IsVisible="{Binding IsEdited}" VerticalAlignment="Center" />
         </StackPanel>
         <TextBlock Classes="hint" Text="{Binding Details}" />
+
+        <!-- a state the project adds -->
+        <StackPanel Spacing="2" IsVisible="{Binding IsNewState}" Margin="0,4,0,0">
+            <Grid Classes="field" ColumnDefinitions="72,*">
+                <TextBlock Classes="form-label" Text="Name" />
+                <TextBox Grid.Column="1" Text="{Binding StateName, UpdateSourceTrigger=LostFocus}" />
+            </Grid>
+            <Grid Classes="field" ColumnDefinitions="72,*">
+                <TextBlock Classes="form-label" Text="Category" />
+                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                          ItemsSource="{Binding Categories}" SelectedItem="{Binding StateCategory}" />
+            </Grid>
+            <Grid Classes="field" ColumnDefinitions="72,*">
+                <TextBlock Classes="form-label" Text="Manpower" />
+                <NumericUpDown Grid.Column="1" Minimum="0" Maximum="100000000" Increment="1000" FormatString="N0"
+                               Value="{Binding StateManpower}" />
+            </Grid>
+            <Button Content="Delete state" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                    Command="{Binding DeleteStateCommand}"
+                    ToolTip.Tip="Its provinces go back to the states the game has them in" />
+        </StackPanel>
 
         <StackPanel Spacing="2" IsVisible="{Binding CanEdit}" Margin="0,4,0,0">
             <Grid Classes="field" ColumnDefinitions="72,*">

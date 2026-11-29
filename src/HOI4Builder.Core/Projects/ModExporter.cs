@@ -136,13 +136,21 @@ public static class ModExporter
         }
 
         var stateProvinces = mapExport?.StateProvinces ?? new Dictionary<int, List<int>>();
-        var stateFiles = project.StateEdits.Count == 0 && stateProvinces.Count == 0
+        var stateFiles = project.StateEdits.Count == 0 && stateProvinces.Count == 0 && project.MapEdits.NewStates.Count == 0
             ? Array.Empty<ExportFile>()
             : StateExporter.BuildFiles(project, BaseGameIndex.For(project), warnings, stateProvinces);
         foreach (var file in stateFiles)
-            Write(SafeCombine(modFolder, file.RelativePath), file.Text, NoBom);
+            Write(SafeCombine(modFolder, file.RelativePath), file.Text, file.Utf8Bom ? WithBom : NoBom);
 
         RetireStaleStateFiles(modFolder, stateFiles, warnings);
+
+        // the new states' names file has a fixed name; it goes when no new states are left
+        var stateNames = SafeCombine(modFolder, StateExporter.NameFilePath(project));
+        if (project.MapEdits.NewStates.Count == 0 && File.Exists(stateNames))
+        {
+            File.Move(stateNames, stateNames + ".bak", overwrite: true);
+            warnings.Add($"Retired {StateExporter.NameFilePath(project)} (the project has no new states); kept as .bak.");
+        }
 
         if (mapExport != null)
         {
@@ -240,7 +248,7 @@ public static class ModExporter
                 continue;
 
             File.Move(file, file + ".bak", overwrite: true);
-            warnings.Add($"Retired history/states/{Path.GetFileName(file)} (the state is back to the game's ownership); kept as .bak.");
+            warnings.Add($"Retired history/states/{Path.GetFileName(file)} (the state is back to the game's version, renamed or deleted); kept as .bak.");
         }
     }
 

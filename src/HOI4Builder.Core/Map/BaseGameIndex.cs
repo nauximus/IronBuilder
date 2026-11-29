@@ -13,8 +13,10 @@ public sealed class BaseGameIndex
         IReadOnlyDictionary<int, StateInfo> states,
         IReadOnlySet<string> tags,
         IReadOnlyDictionary<string, string> countryNames,
+        IReadOnlyList<string> categories,
         IReadOnlyList<string> warnings)
     {
+        Categories = categories;
         States = states;
         Tags = tags;
         CountryNames = countryNames;
@@ -28,6 +30,9 @@ public sealed class BaseGameIndex
 
     // every tag defined in common/country_tags of the folders
     public IReadOnlySet<string> Tags { get; }
+
+    // state categories from common/state_category (rural, town, city, ...)
+    public IReadOnlyList<string> Categories { get; }
 
     public IReadOnlyList<string> Warnings { get; }
 
@@ -87,6 +92,37 @@ public sealed class BaseGameIndex
         foreach (var folder in folders.Where(Directory.Exists))
             MapData.ReadCountries(folder, colors, countryNames, warnings);
 
-        return new BaseGameIndex(states, tags, countryNames, warnings);
+        return new BaseGameIndex(states, tags, countryNames, ReadCategories(folders, warnings), warnings);
+    }
+
+    internal static List<string> ReadCategories(IReadOnlyList<string> folders, List<string> warnings)
+    {
+        var result = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var folder in folders)
+        {
+            var dir = Path.Combine(folder, "common", "state_category");
+            if (!Directory.Exists(dir))
+                continue;
+
+            foreach (var file in Directory.EnumerateFiles(dir, "*.txt"))
+            {
+                try
+                {
+                    if (Script.PdxParser.Parse(File.ReadAllText(file)).GetBlock("state_categories") is { } block)
+                    {
+                        foreach (var entry in block.Entries)
+                        {
+                            if (entry.Key is { } key && entry.Value is Script.PdxBlock)
+                                result.Add(key);
+                        }
+                    }
+                }
+                catch (Exception ex) when (ex is Script.PdxParseException or IOException or UnauthorizedAccessException)
+                {
+                    warnings.Add($"common/state_category/{Path.GetFileName(file)}: {ex.Message}");
+                }
+            }
+        }
+        return result.ToList();
     }
 }

@@ -21,7 +21,8 @@ public static class StateExporter
         var files = new List<ExportFile>();
         provinceLists ??= new Dictionary<int, List<int>>();
 
-        var ids = project.StateEdits.Keys.Concat(provinceLists.Keys).Distinct().OrderBy(id => id).ToList();
+        var newStates = project.MapEdits.NewStates;
+        var ids = project.StateEdits.Keys.Concat(provinceLists.Keys).Concat(newStates.Keys).Distinct().OrderBy(id => id).ToList();
         if (ids.Count == 0)
             return files;
 
@@ -29,6 +30,12 @@ public static class StateExporter
 
         foreach (var id in ids)
         {
+            if (newStates.TryGetValue(id, out var added) && !index.States.ContainsKey(id))
+            {
+                files.Add(NewStateFile(project, added, provinceLists.GetValueOrDefault(id) ?? new List<int>(), warnings));
+                continue;
+            }
+
             if (!index.States.TryGetValue(id, out var state))
             {
                 missing.Add(id);
@@ -51,6 +58,9 @@ public static class StateExporter
             }
         }
 
+        if (newStates.Count > 0)
+            files.Add(NameFile(project));
+
         if (missing.Count > 0)
         {
             warnings.Add(
@@ -59,6 +69,37 @@ public static class StateExporter
         }
 
         return files;
+    }
+
+    // The relative path of the localisation file holding new states' names.
+    public static string NameFilePath(ModProject project) => $"localisation/english/{project.ModId}_states_l_english.yml";
+
+    private static ExportFile NewStateFile(ModProject project, NewState state, List<int> provinces, List<string> warnings)
+    {
+        if (provinces.Count == 0)
+            warnings.Add($"New state {state.Id} ({state.Name}) has no provinces; the game needs at least one in every state.");
+
+        var template =
+            "state={\n" +
+            $"\tid={state.Id}\n" +
+            $"\tname=\"{state.NameKey}\"\n" +
+            $"\tmanpower={state.Manpower}\n" +
+            $"\tstate_category={state.Category}\n" +
+            "\thistory={\n\t}\n" +
+            "\tprovinces={\n\t}\n" +
+            "\tlocal_supplies=0.0\n" +
+            "}\n";
+
+        var ownership = StateEditing.Effective(project, StateCatalog.InfoFor(state))!;
+        return new ExportFile($"history/states/{state.FileName}", Rewrite(template, ownership, provinces), false);
+    }
+
+    private static ExportFile NameFile(ModProject project)
+    {
+        var lines = new List<string> { "l_english:" };
+        foreach (var s in project.MapEdits.NewStates.Values.OrderBy(s => s.Id))
+            lines.Add($" {s.NameKey}:0 \"{s.Name.Replace("\"", "'")}\"");
+        return new ExportFile(NameFilePath(project), string.Join("\n", lines) + "\n", true);
     }
 
     // Victory points and province buildings that name a province the state no longer has.

@@ -75,6 +75,14 @@ public static class MapExporter
                 export.StateProvinces[state.Id] = now;
         }
 
+        var emptied = map.States.Where(s => !s.IsNew && s.Provinces.Count > 0 && export.StateProvinces.TryGetValue(s.Id, out var p) && p.Count == 0).ToList();
+        if (emptied.Count > 0)
+        {
+            warnings.Add(
+                $"{string.Join(", ", emptied.Take(10).Select(s => $"{s.Name} ({s.Id})"))} no longer have any provinces; " +
+                "the game needs at least one in every state.");
+        }
+
         foreach (var region in map.Regions)
         {
             var now = map.ProvincesOf(region);

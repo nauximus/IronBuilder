@@ -101,6 +101,14 @@ public sealed class PixelStroke
         return filled;
     }
 
+    // every pixel inside a closed outline (map pixel coordinates)
+    public void FillPolygon(IReadOnlyList<(double X, double Y)> outline, int value) =>
+        Polygon.Scan(outline, Width, Height, (y, x0, x1) =>
+        {
+            for (int x = x0; x <= x1; x++)
+                Set(x, y, value);
+        });
+
     // every pixel of one province becomes another province
     public void Replace(int fromId, int toId)
     {
@@ -212,6 +220,56 @@ public static class MapOperations
         commands.AddRange(OverrideCommands(map, edits, id, kind == ProvinceKind.Land ? stateId : 0, regionId));
 
         return (id, new CompositeCommand($"New province {id}", commands));
+    }
+
+    // A new province made of every pixel inside the outline, cut out of the provinces there.
+    // It joins the strategic region (which the game needs) that most of those pixels were in,
+    // but no state, and takes their terrain and continent (land) or the kind's water terrain. Returns null when the outline
+    // covers no pixel. Covered lists provinces left with no pixels (their ids become free).
+    public static (int Id, IEditCommand Command, List<int> Covered)? DrawProvince(
+        ModProject project, MapData map, IReadOnlyList<(double X, double Y)> outline, ProvinceKind kind, Random random)
+    {
+        int w = map.Provinces.Width;
+        var ids = map.Provinces.Ids;
+        var taken = new Dictionary<int, int>();
+        Polygon.Scan(outline, w, map.Provinces.Height, (y, x0, x1) =>
+        {
+            for (int x = x0; x <= x1; x++)
+            {
+                int old = ids[y * w + x];
+                taken[old] = taken.GetValueOrDefault(old) + 1;
+            }
+        });
+        if (taken.Count == 0)
+            return null;
+
+        int Majority(Func<int, int> of) => taken
+            .Select(t => (Key: of(t.Key), t.Value)).Where(t => t.Key > 0)
+            .GroupBy(t => t.Key).OrderByDescending(g => g.Sum(t => t.Value)).Select(g => g.Key).FirstOrDefault();
+
+        int regionId = Majority(id => map.RegionOfProvince(id)?.Id ?? 0);
+        var mainDef = taken.OrderByDescending(t => t.Value)
+            .Select(t => t.Key > 0 && t.Key < map.TableSize ? map.DefinitionById[t.Key] : null)
+            .FirstOrDefault(d => d != null && d.Kind == kind);
+
+        string terrain = kind switch
+        {
+            ProvinceKind.Sea => "ocean",
+            ProvinceKind.Lake => "lakes",
+            _ => mainDef?.Terrain ?? "plains",
+        };
+        int continent = kind == ProvinceKind.Land ? mainDef?.Continent ?? 1 : 0;
+
+        // no state: the user puts it in one with Move to state or Draw state, or leaves it out
+        var (id, define) = NewProvince(project, map, kind, terrain, continent, 0, regionId, random);
+        var stroke = new PixelStroke(map, project.MapEdits, terrain: false);
+        stroke.FillPolygon(outline, id);
+        if (stroke.Finish($"Draw province {id}") is not { } pixels)
+            return null;
+
+        var counts = map.Provinces.PixelCounts;
+        var covered = taken.Where(t => t.Key > 0 && t.Key < counts.Length && counts[t.Key] == t.Value).Select(t => t.Key).OrderBy(k => k).ToList();
+        return (id, new CompositeCommand($"Draw province {id}", new[] { define, pixels }), covered);
     }
 
     // Moves a province to another state (0 = none) and/or region, storing only differences

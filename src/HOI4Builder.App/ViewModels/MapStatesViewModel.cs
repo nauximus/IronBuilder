@@ -20,7 +20,10 @@ public sealed record StateRow(
     string Claims,
     string Category,
     string Manpower,
-    bool IsEdited);
+    bool IsEdited)
+{
+    public string Badge => State.IsNew ? "NEW" : "CHANGED";
+}
 
 public sealed record SortOption(string Title, Func<IEnumerable<StateRow>, IEnumerable<StateRow>> Apply);
 
@@ -115,6 +118,7 @@ public partial class MapStatesViewModel : ViewModelBase
         }
 
         _index = index;
+        Panel.SetCategories(index.Categories);
         SyncCountries();
         Refresh();
     }
@@ -175,11 +179,12 @@ public partial class MapStatesViewModel : ViewModelBase
         var ownerTag = OwnerFilter?.Tag ?? "";
         var selectedId = SelectedRow?.State.Id;
 
+        var states = StateCatalog.All(_project, _index);
         var rows = new List<StateRow>();
-        foreach (var state in _index.States.Values)
+        foreach (var state in states.Values)
         {
             var o = StateEditing.Effective(_project, state);
-            bool edited = _project.StateEdits.ContainsKey(state.Id);
+            bool edited = state.IsNew || _project.StateEdits.ContainsKey(state.Id);
 
             if (ChangedOnly && !edited)
                 continue;
@@ -206,10 +211,11 @@ public partial class MapStatesViewModel : ViewModelBase
             Rows.Add(row);
 
         SelectedRow = selectedId is { } id ? Rows.FirstOrDefault(r => r.State.Id == id) : null;
-        if (SelectedRow is null && selectedId is { } keep && _index.States.TryGetValue(keep, out var kept))
-            Panel.State = kept;   // still editable even when a filter hides it
+        if (SelectedRow is null)
+            Panel.State = selectedId is { } keep && states.TryGetValue(keep, out var kept) ? kept : null;   // still editable even when a filter hides it
 
-        Summary = $"{Rows.Count} of {_index.States.Count} states shown · {_project.StateEdits.Count} changed";
+        var added = _project.MapEdits.NewStates.Count;
+        Summary = $"{Rows.Count} of {states.Count} states shown · {_project.StateEdits.Count} changed" + (added > 0 ? $" · {added} new" : "");
     }
 
     private static bool Matches(StateInfo state, StateOwnership? o, string search) =>

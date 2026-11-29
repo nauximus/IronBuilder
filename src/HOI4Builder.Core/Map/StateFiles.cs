@@ -22,6 +22,9 @@ public sealed class StateInfo
     public List<string> Claims { get; } = new();
     public string? Controller { get; init; }
 
+    // a state the project adds (MapEdits.NewStates); it has no file in the game
+    public bool IsNew { get; init; }
+
     public override string ToString() => $"{Id} {Name}";
 }
 

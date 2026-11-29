@@ -316,7 +316,7 @@ public static class ProjectHealth
     // Needs the game's states, so it only runs when the install folder has them.
     private static void CheckStates(ModProject project, List<HealthIssue> issues)
     {
-        if (project.Countries.Count == 0 && project.StateEdits.Count == 0)
+        if (project.Countries.Count == 0 && project.StateEdits.Count == 0 && project.MapEdits.NewStates.Count == 0)
             return;
         if (MapData.SourceFolders(project).Count == 0)
             return;
@@ -324,10 +324,13 @@ public static class ProjectHealth
         var index = BaseGameIndex.For(project);
         if (index.States.Count == 0)
             return;
+        var states = StateCatalog.All(project, index);
+
+        CheckNewStates(project, index, issues);
 
         // start ownership of every state with the project's edits applied
         var owners = new Dictionary<int, StateOwnership>();
-        foreach (var (id, state) in index.States)
+        foreach (var (id, state) in states)
         {
             if (StateEditing.Effective(project, state) is { } ownership)
                 owners[id] = ownership;
@@ -336,7 +339,7 @@ public static class ProjectHealth
         foreach (var (id, edit) in project.StateEdits.OrderBy(e => e.Key))
         {
             var target = new HealthTarget(HealthArea.Map, StateId: id);
-            if (!index.States.ContainsKey(id))
+            if (!states.ContainsKey(id))
             {
                 issues.Add(new HealthIssue(HealthSeverity.Warning,
                     $"State {id} has changes but does not exist in the game files, so they can't be exported.", target));
@@ -347,7 +350,7 @@ public static class ProjectHealth
             if (unknown.Count > 0)
             {
                 issues.Add(new HealthIssue(HealthSeverity.Warning,
-                    $"State {id} ({index.States[id].Name}) refers to {string.Join(", ", unknown)}, which is not a country in the game or this project.",
+                    $"State {id} ({states[id].Name}) refers to {string.Join(", ", unknown)}, which is not a country in the game or this project.",
                     target));
             }
         }
@@ -368,7 +371,7 @@ public static class ProjectHealth
 
             if (country.CapitalStateId is { } capital)
             {
-                if (!index.States.TryGetValue(capital, out var capitalState))
+                if (!states.TryGetValue(capital, out var capitalState))
                 {
                     issues.Add(new HealthIssue(HealthSeverity.Warning,
                         $"{country.Tag}'s capital, state {capital}, does not exist in the game files.", target));
@@ -380,6 +383,41 @@ public static class ProjectHealth
                         new HealthTarget(HealthArea.Map, country.Tag, StateId: capital)));
                 }
             }
+        }
+    }
+
+    private static void CheckNewStates(ModProject project, BaseGameIndex index, List<HealthIssue> issues)
+    {
+        var edits = project.MapEdits;
+        if (edits.NewStates.Count == 0)
+            return;
+
+        var withProvinces = edits.ProvinceState.Values.ToHashSet();
+        int expected = StateCatalog.NextStateId(index.States.Keys);
+
+        foreach (var state in edits.NewStates.Values.OrderBy(s => s.Id))
+        {
+            var target = new HealthTarget(HealthArea.Map, StateId: state.Id);
+            if (index.States.ContainsKey(state.Id))
+            {
+                issues.Add(new HealthIssue(HealthSeverity.Error,
+                    $"The new state {state.Name} has id {state.Id}, which the game (or base mod) already uses. Delete it and add it again.", target));
+            }
+            else if (!withProvinces.Contains(state.Id))
+            {
+                issues.Add(new HealthIssue(HealthSeverity.Warning,
+                    $"The new state {state.Name} ({state.Id}) has no provinces. Move provinces into it on the Map Editor, or delete it.", target));
+            }
+        }
+
+        // the game needs state ids 1..N without gaps
+        var newIds = edits.NewStates.Keys.OrderBy(id => id).ToList();
+        if (newIds[0] != expected || newIds[^1] != expected + newIds.Count - 1)
+        {
+            issues.Add(new HealthIssue(HealthSeverity.Warning,
+                $"New state ids should run on from {expected} without gaps, but they are {string.Join(", ", newIds.Take(10))}. " +
+                "The game files changed since they were added; delete and re-add them.",
+                new HealthTarget(HealthArea.Map, StateId: newIds[0])));
         }
     }
 

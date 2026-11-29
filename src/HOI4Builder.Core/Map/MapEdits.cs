@@ -9,6 +9,7 @@ namespace HOI4Builder.Core.Map;
 // - definition.csv rows the project changes or adds (terrain, type, a reused id, or a new id
 //   right after the game's highest one)
 // - per-province overrides of state and strategic region
+// - states the project adds
 //
 // Tile arrays are never changed after they are stored: an edit stores a new array, so undo
 // can put the old one back by reference.
@@ -27,12 +28,15 @@ public sealed class MapEdits
     // province id -> strategic region id
     public Dictionary<int, int> ProvinceRegion { get; } = new();
 
+    // state id -> a state the project adds; its provinces are those ProvinceState puts in it
+    public Dictionary<int, NewState> NewStates { get; } = new();
+
     // bumped by every command, so views know to refresh
     public int Revision { get; internal set; }
 
     public bool IsEmpty =>
         ProvinceTiles.Count == 0 && TerrainTiles.Count == 0 && Definitions.Count == 0
-        && ProvinceState.Count == 0 && ProvinceRegion.Count == 0;
+        && ProvinceState.Count == 0 && ProvinceRegion.Count == 0 && NewStates.Count == 0;
 
     public static int TilesAcross(int width) => (width + TileSize - 1) / TileSize;
 

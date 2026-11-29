@@ -40,6 +40,8 @@ public enum MapTool
     ProvinceFill,
     Merge,
     MoveToState,
+    DrawProvince,
+    DrawState,
 
     // terrain
     TerrainType,
@@ -52,6 +54,20 @@ public sealed record MapToolOption(MapTool Tool, string Title, string Hint, stri
     public bool IsOwnership => Group == "Ownership";
     public bool IsShape => Group == "Shape";
     public bool IsTerrain => Group == "Terrain";
+
+    // each map mode offers the tools for what it shows: ownership in Political, state shapes
+    // in States, province shapes in Provinces, terrain in the two terrain modes
+    public bool AvailableIn(MapMode mode) => Tool switch
+    {
+        MapTool.Select => true,
+        MapTool.Owner or MapTool.AddCore or MapTool.RemoveCore or MapTool.AddClaim or MapTool.RemoveClaim or MapTool.Controller
+            => mode == MapMode.Political,
+        MapTool.MoveToState or MapTool.DrawState => mode == MapMode.States,
+        MapTool.ProvinceBrush or MapTool.ProvinceFill or MapTool.Merge or MapTool.DrawProvince => mode == MapMode.Provinces,
+        MapTool.TerrainType => mode == MapMode.Terrain,
+        MapTool.TerrainBrush or MapTool.TerrainFill => mode == MapMode.TerrainTexture,
+        _ => true,
+    };
 }
 
 public sealed record KindOption(ProvinceKind Kind, string Title);
@@ -123,7 +139,9 @@ public partial class MapEditorViewModel : ViewModelBase
         new MapToolOption(MapTool.ProvinceBrush, "Brush", "Paint pixels with the brush province, moving province borders.", "Shape"),
         new MapToolOption(MapTool.ProvinceFill, "Fill", "Click to fill a connected area with the brush province.", "Shape"),
         new MapToolOption(MapTool.Merge, "Merge", "Click provinces to merge them into the selected province; their ids become free.", "Shape"),
-        new MapToolOption(MapTool.MoveToState, "Move to state", "Click provinces to move them into the selected province's state.", "Shape"),
+        new MapToolOption(MapTool.MoveToState, "Move to state", "Click provinces to move them into the selected province's state. New state makes a state from the selected province.", "Shape"),
+        new MapToolOption(MapTool.DrawProvince, "Draw province", ShapeHint + " Everything inside becomes a new province.", "Shape"),
+        new MapToolOption(MapTool.DrawState, "Draw state", ShapeHint + " Land provinces mostly inside become a new state.", "Shape"),
 
         new MapToolOption(MapTool.TerrainType, "Terrain type", "Click provinces to give them the chosen terrain type.", "Terrain"),
         new MapToolOption(MapTool.TerrainBrush, "Texture brush", "Paint terrain.bmp, the ground the game draws.", "Terrain"),
@@ -149,7 +167,9 @@ public partial class MapEditorViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(BrushProvinceText))]
     private int _brushProvince;
 
-    [ObservableProperty] private int _brushSize = 2;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BrushOutline))]
+    private int _brushSize = 2;
 
     public string BrushProvinceText =>
         Map is null || BrushProvince <= 0 ? "No province picked"
@@ -158,6 +178,16 @@ public partial class MapEditorViewModel : ViewModelBase
 
     public bool ShowCountryPicker => SelectedTool?.IsOwnership == true;
     public bool ShowProvinceOptions => SelectedTool?.Tool is MapTool.ProvinceBrush or MapTool.ProvinceFill;
+    public bool ShowStateOptions => SelectedTool?.Tool is MapTool.MoveToState;
+    private const string ShapeHint =
+        "Click corners or drag freely; click the first corner, double-click or press Enter to finish. Esc cancels, Backspace takes back a point.";
+
+    public bool IsLassoTool => SelectedTool?.Tool is MapTool.DrawState or MapTool.DrawProvince;
+    public bool ShowKindPicker => SelectedTool?.Tool is MapTool.DrawProvince;
+
+    // the brush circle drawn at the cursor, in map pixels; -1 when the tool has no brush
+    public int BrushOutline => ShowBrushSize ? BrushSize : -1;
+
     public bool ShowBrushSize => SelectedTool?.Tool is MapTool.ProvinceBrush or MapTool.TerrainBrush;
     public bool ShowCategoryPicker => SelectedTool?.Tool is MapTool.TerrainType;
     public bool ShowTexturePicker => SelectedTool?.Tool is MapTool.TerrainBrush or MapTool.TerrainFill;
@@ -166,7 +196,7 @@ public partial class MapEditorViewModel : ViewModelBase
     private MapModeOption _selectedMode = null!;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsPainting), nameof(ToolHint), nameof(ShowCountryPicker), nameof(ShowProvinceOptions),
+    [NotifyPropertyChangedFor(nameof(IsPainting), nameof(ToolHint), nameof(ShowCountryPicker), nameof(ShowProvinceOptions), nameof(ShowStateOptions), nameof(IsLassoTool), nameof(ShowKindPicker), nameof(BrushOutline),
         nameof(ShowBrushSize), nameof(ShowCategoryPicker), nameof(ShowTexturePicker))]
     private MapToolOption _selectedTool = null!;
 
@@ -273,7 +303,10 @@ public partial class MapEditorViewModel : ViewModelBase
             SelectedTexture ??= TerrainTextures.FirstOrDefault();
             SelectedMode ??= Modes[0];
             SelectedTool ??= Tools[0];
+            SyncTools();
             SyncCountries();
+            var index = await Task.Run(() => BaseGameIndex.For(_project));
+            Panel.SetCategories(index.Categories);
             SelectProvince(0);
 
             if (_pendingState is { } pending)
@@ -304,6 +337,8 @@ public partial class MapEditorViewModel : ViewModelBase
     {
         if (tag != null)
         {
+            if (SelectedMode?.Mode != MapMode.Political)
+                SelectedMode = Modes.First(m => m.Mode == MapMode.Political);
             SelectedTool = Tools.First(t => t.Tool == MapTool.Owner);
             BrushCountry = Countries.FirstOrDefault(c => c.Tag == tag) ?? BrushCountry;
         }
@@ -320,10 +355,11 @@ public partial class MapEditorViewModel : ViewModelBase
     // Selects a state and asks the view to bring it into sight.
     private void SelectState(int stateId)
     {
-        if (Map is not { } map || map.States.FirstOrDefault(s => s.Id == stateId) is not { Provinces.Count: > 0 } state)
+        // the provinces it has now: a new state lists none in its file, and moved ones are gone
+        if (Map is not { } map || map.States.FirstOrDefault(s => s.Id == stateId) is not { } state || map.ProvincesOf(state) is not { Count: > 0 } provinces)
             return;
 
-        SelectProvince(state.Provinces[0]);
+        SelectProvince(provinces[0]);
         FocusRequested?.Invoke(map.BoundsOf(state));
     }
 
@@ -350,7 +386,37 @@ public partial class MapEditorViewModel : ViewModelBase
                        ?? Countries.FirstOrDefault();
     }
 
-    partial void OnSelectedModeChanged(MapModeOption value) => Redraw();
+    partial void OnSelectedModeChanged(MapModeOption value)
+    {
+        OnPropertyChanged(nameof(IsStateMode));
+        SyncTools();
+        Redraw();
+    }
+
+    // the tools the toolbar shows for the current map mode
+    public ObservableCollection<MapToolOption> VisibleTools { get; } = new();
+
+    private void SyncTools()
+    {
+        var mode = SelectedMode?.Mode ?? MapMode.Political;
+        var wanted = Tools.Where(t => t.AvailableIn(mode)).ToList();
+        var keep = SelectedTool is { } current && wanted.Contains(current) ? current : wanted[0];
+
+        if (!wanted.SequenceEqual(VisibleTools))
+        {
+            VisibleTools.Clear();     // the toolbar may drop its selection here; it is set again below
+            foreach (var t in wanted)
+                VisibleTools.Add(t);
+        }
+        SelectedTool = keep;
+    }
+
+    // Political and States work with whole states; the other modes with single provinces
+    public bool IsStateMode => SelectedMode?.Mode is MapMode.Political or MapMode.States;
+
+    // province modes: the selected province's state and region
+    [ObservableProperty] private string _provinceTitle = "";
+    [ObservableProperty] private string _provinceMembershipText = "";
 
     private void OnHistoryChanged()
     {
@@ -379,7 +445,13 @@ public partial class MapEditorViewModel : ViewModelBase
             1 => "1 state changed",
             var n => $"{n} states changed",
         };
-        EditCountText = _project.MapEdits.IsEmpty ? states : states + " · map edited";
+        var added = _project.MapEdits.NewStates.Count switch
+        {
+            0 => "",
+            1 => " · 1 new state",
+            var n => $" · {n} new states",
+        };
+        EditCountText = states + added + (_project.MapEdits.IsEmpty ? "" : " · map edited");
     }
 
     // ---- interaction ----
@@ -399,9 +471,19 @@ public partial class MapEditorViewModel : ViewModelBase
             ? ""
             : $"Province {definition.Id}: {definition.Kind.ToString().ToLowerInvariant()}, {definition.Terrain}" +
               (definition.Coastal ? ", coastal" : "") + $", continent {definition.Continent}";
+        ProvinceTitle = definition is null ? "" : $"Province {definition.Id}";
+        var region = definition is null ? null : map.RegionOfProvince(provinceId);
+        ProvinceMembershipText = definition is null
+            ? ""
+            : $"{definition.Kind.ToString().ToLowerInvariant()}, {definition.Terrain}" + (definition.Coastal ? ", coastal" : "") +
+              $", continent {definition.Continent}, {map.Provinces.PixelCounts.ElementAtOrDefault(provinceId):N0} pixels" +
+              (SelectedState is { } st ? $"\nState: {st.Name} ({st.Id})" : definition.Kind == ProvinceKind.Land ? "\nState: none" : "") +
+              (region is null ? "\nStrategic region: none" : $"\nStrategic region {region.Id}");
 
         Panel.State = SelectedState;
         Panel.Sync();
+        CanCreateState = definition is { Kind: ProvinceKind.Land };
+        OnPropertyChanged(nameof(TargetStateText));
         NoStateText = definition is not null && SelectedState is null ? "No state (sea or unassigned)" : "";
 
         if (redraw)
@@ -462,6 +544,98 @@ public partial class MapEditorViewModel : ViewModelBase
         StatusText = regionId == 0
             ? $"Province {id} created. Select a province first next time so it gets that province's state and region."
             : $"Province {id} created; paint it with the brush or fill.";
+    }
+
+    // the state Move to state moves provinces into
+    public string TargetStateText => SelectedState is { } s ? $"Into {s.Name} ({s.Id})" : "Select a province in the target state";
+
+    [ObservableProperty] private bool _canCreateState;
+
+    // Makes a new state out of the selected province, owned by whoever owns it now (or the
+    // picked country), then switches to Move to state so more provinces can be clicked in.
+    [RelayCommand]
+    private void NewState()
+    {
+        if (Map is not { } map || SelectedProvince <= 0 || map.DefinitionById[SelectedProvince] is not { Kind: ProvinceKind.Land })
+        {
+            StatusText = "Select a land province first; the new state starts with it.";
+            return;
+        }
+
+        var owner = (SelectedState is { } current ? StateEditing.Effective(_project, current)?.Owner : null) ?? BrushCountry?.Tag;
+        if (owner is null)
+        {
+            StatusText = "Pick a country in the Owner tool first; the new state needs an owner.";
+            return;
+        }
+
+        int province = SelectedProvince;
+        var (id, command) = StateOperations.CreateState(_project, map, province, owner);
+        _project.History.Execute(command);
+        if (SelectedMode.Mode != MapMode.States)
+            SelectedMode = Modes.First(m => m.Mode == MapMode.States);
+        SelectedTool = Tools.First(t => t.Tool == MapTool.MoveToState);
+        StatusText = $"State {id} made from province {province}. Click provinces to add them; name it on the right.";
+    }
+
+    // Draw state: the land provinces mostly inside the outline become a new state, owned by
+    // whoever owns most of them now (or the picked country).
+    public void DrawShape(IReadOnlyList<(double X, double Y)> outline)
+    {
+        if (SelectedTool?.Tool == MapTool.DrawProvince)
+            DrawProvince(outline);
+        else
+            DrawState(outline);
+    }
+
+    // Draw province: every pixel inside the outline becomes a new province of the chosen kind.
+    private void DrawProvince(IReadOnlyList<(double X, double Y)> outline)
+    {
+        if (Map is not { } map)
+            return;
+
+        if (MapOperations.DrawProvince(_project, map, outline, NewKind.Kind, _random) is not { } drawn)
+        {
+            StatusText = "The shape covers no pixels; draw a bigger one.";
+            return;
+        }
+
+        _project.History.Execute(drawn.Command);
+        SelectProvince(drawn.Id);
+        BrushProvince = drawn.Id;
+        StatusText = $"Province {drawn.Id} drawn ({map.Provinces.PixelCounts[drawn.Id]} pixels)" +
+                     (drawn.Covered.Count > 0
+                         ? $"; it covered province {string.Join(", ", drawn.Covered)} completely, so that id is free now."
+                         : ".");
+    }
+
+    public void DrawState(IReadOnlyList<(double X, double Y)> outline)
+    {
+        if (Map is not { } map)
+            return;
+
+        var provinces = StateOperations.LandProvincesInside(map, outline);
+        if (provinces.Count == 0)
+        {
+            StatusText = "No land province is mostly inside that border; draw around whole provinces.";
+            return;
+        }
+
+        var owner = provinces
+            .Select(p => map.StateOfProvince(p) is { } st ? StateEditing.Effective(_project, st)?.Owner : null)
+            .OfType<string>()
+            .GroupBy(t => t).OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault()
+            ?? BrushCountry?.Tag;
+        if (owner is null)
+        {
+            StatusText = "Pick a country in the Owner tool first; the new state needs an owner.";
+            return;
+        }
+
+        var (id, command) = StateOperations.CreateState(_project, map, provinces, owner);
+        _project.History.Execute(command);
+        SelectProvince(provinces[0]);
+        StatusText = $"State {id} made from {provinces.Count} provinces; name it on the right.";
     }
 
     // Called for every point the pointer passes over during a stroke (x, y in map pixels).
@@ -678,7 +852,7 @@ public partial class MapEditorViewModel : ViewModelBase
         }
 
         bool[]? highlight = null;
-        if (SelectedState is { } selected)
+        if (IsStateMode && SelectedState is { } selected)
         {
             highlight = new bool[count];
             foreach (var p in map.ProvincesOf(selected))

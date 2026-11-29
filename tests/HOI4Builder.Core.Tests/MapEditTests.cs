@@ -293,4 +293,160 @@ public sealed class MapEditTests : IDisposable
         Assert.True(File.Exists(ModFile("map/terrain.bmp.bak")));
         Assert.Contains(result.Warnings, w => w.Contains("Retired map/terrain.bmp"));
     }
+    // ---- new states ----
+
+    [Fact]
+    public void NewStateTakesTheProvinceAndUndoes()
+    {
+        var (project, map) = Setup();
+        var (id, command) = StateOperations.CreateState(project, map, 2, "AAA", "Gamma");
+        Run(project, map, command);
+
+        Assert.Equal(3, id);
+        var state = map.StateOfProvince(2)!;
+        Assert.Equal(3, state.Id);
+        Assert.True(state.IsNew);
+        Assert.Equal("Gamma", state.Name);
+        Assert.Equal(new[] { 1 }, map.ProvincesOf(map.States.First(s => s.Id == 1)));
+        Assert.Equal("AAA", StateEditing.Effective(project, state)!.Owner);
+
+        project.History.Undo();
+        map.ApplyEdits(project.MapEdits);
+        Assert.Equal(1, map.StateOfProvince(2)!.Id);
+        Assert.Empty(project.MapEdits.NewStates);
+        Assert.DoesNotContain(map.States, s => s.IsNew);
+    }
+
+    [Fact]
+    public void DeletingANewStateRenumbersTheOnesAfterIt()
+    {
+        var (project, map) = Setup();
+        Run(project, map, StateOperations.CreateState(project, map, 2, "AAA", "Gamma").Command);
+        Run(project, map, StateOperations.CreateState(project, map, 1, "AAA", "Delta").Command);
+        var delta = map.StateOfProvince(1)!;
+        Run(project, map, StateEditing.Change(project, delta, o => o.WithOwner("BBB"), "Give"));
+
+        Run(project, map, StateOperations.Delete(project, 3));
+
+        var renumbered = Assert.Single(project.MapEdits.NewStates);
+        Assert.Equal(3, renumbered.Key);
+        Assert.Equal(new NewState(3, "Delta", "rural", 1000, "AAA"), renumbered.Value);
+        Assert.Equal(3, project.MapEdits.ProvinceState[1]);
+        Assert.False(project.MapEdits.ProvinceState.ContainsKey(2));   // back in state 1
+        Assert.Equal(1, map.StateOfProvince(2)!.Id);
+        Assert.Equal("BBB", project.StateEdits[3].Owner);
+        Assert.False(project.StateEdits.ContainsKey(4));
+
+        project.History.Undo();
+        map.ApplyEdits(project.MapEdits);
+        Assert.Equal(2, project.MapEdits.NewStates.Count);
+        Assert.Equal(4, map.StateOfProvince(1)!.Id);
+        Assert.Equal("BBB", project.StateEdits[4].Owner);
+    }
+
+    [Fact]
+    public void ProjectFileKeepsNewStates()
+    {
+        var (project, map) = Setup();
+        Run(project, map, StateOperations.CreateState(project, map, 2, "AAA", "Gamma").Command);
+        Run(project, map, StateOperations.Update(project, project.MapEdits.NewStates[3] with { Category = "city", Manpower = 5000 }, "Edit"));
+
+        var loaded = ProjectFile.Deserialize(ProjectFile.Serialize(project));
+
+        Assert.Equal(new NewState(3, "Gamma", "city", 5000, "AAA"), loaded.MapEdits.NewStates[3]);
+        Assert.Equal(3, loaded.MapEdits.ProvinceState[2]);
+    }
+
+    [Fact]
+    public void ExportWritesTheNewStateAndItsNameThenRetiresThem()
+    {
+        var (project, map) = Setup();
+        Run(project, map, StateOperations.CreateState(project, map, 2, "AAA", "Gamma").Command);
+
+        var result = ModExporter.Export(project);
+
+        var state = StateFiles.Parse("3-Gamma.txt", File.ReadAllText(ModFile("history/states/3-Gamma.txt")), new())!;
+        Assert.Equal(3, state.Id);
+        Assert.Equal("STATE_3", state.NameKey);
+        Assert.Equal("AAA", state.Owner);
+        Assert.Equal(new[] { "AAA" }, state.Cores);
+        Assert.Equal(new[] { 2 }, state.Provinces);
+        Assert.Equal(new[] { 1 }, StateFiles.Parse("1.txt", File.ReadAllText(ModFile("history/states/1-Alpha.txt")), new())!.Provinces);
+        Assert.Contains(result.Warnings, w => w.Contains("province 2") && w.Contains("no longer part of it"));
+
+        var names = File.ReadAllBytes(ModFile("localisation/english/test_mod_states_l_english.yml"));
+        Assert.Equal(new byte[] { 0xEF, 0xBB, 0xBF }, names.Take(3));
+        Assert.Contains(" STATE_3:0 \"Gamma\"", System.Text.Encoding.UTF8.GetString(names));
+
+        // deleting the state takes its files away again
+        Run(project, map, StateOperations.Delete(project, 3));
+        ModExporter.Export(project);
+        Assert.False(File.Exists(ModFile("history/states/3-Gamma.txt")));
+        Assert.False(File.Exists(ModFile("localisation/english/test_mod_states_l_english.yml")));
+    }
+
+    [Fact]
+    public void HealthWarnsAboutANewStateWithoutProvinces()
+    {
+        var (project, map) = Setup();
+        Run(project, map, StateOperations.CreateState(project, map, 2, "AAA", "Gamma").Command);
+        Assert.DoesNotContain(ProjectHealth.Evaluate(project).Issues, i => i.Message.Contains("Gamma"));
+
+        Run(project, map, MapOperations.OverrideCommands(map, project.MapEdits, 2, 1, null).Single());
+
+        var issue = Assert.Single(ProjectHealth.Evaluate(project).Issues, i => i.Message.Contains("Gamma"));
+        Assert.Equal(3, issue.Target.StateId);
+    }
+    [Fact]
+    public void DrawnBorderTakesLandProvincesMostlyInside()
+    {
+        var (project, map) = Setup();
+        (double, double)[] Box(double x0, double x1) => new[] { (x0, 0.0), (x1, 0.0), (x1, 2.0), (x0, 2.0) };
+
+        Assert.Equal(new[] { 1 }, StateOperations.LandProvincesInside(map, Box(0, 2)));
+        Assert.Equal(new[] { 1, 2 }, StateOperations.LandProvincesInside(map, Box(0, 4)));   // 3 is sea
+        Assert.Empty(StateOperations.LandProvincesInside(map, Box(0, 1)));                   // only half of 1
+
+        var (id, command) = StateOperations.CreateState(project, map, new[] { 1, 2 }, "AAA");
+        Run(project, map, command);
+        Assert.Equal(new[] { 1, 2 }, map.ProvincesOf(map.States.First(s => s.Id == id)));
+        Assert.Empty(map.ProvincesOf(map.States.First(s => s.Id == 1)));
+    }
+    [Fact]
+    public void DrawnProvinceCutsThePixelsInsideAndUndoes()
+    {
+        var (project, map) = Setup();
+        var outline = new[] { (0.0, 0.0), (1.0, 0.0), (1.0, 2.0), (0.0, 2.0) };
+
+        var drawn = MapOperations.DrawProvince(project, map, outline, ProvinceKind.Land, new Random(4))!.Value;
+        Run(project, map, drawn.Command);
+
+        Assert.Equal(4, drawn.Id);
+        Assert.Equal(new ushort[] { 4, 1, 2, 3 }, Row(map, 0));
+        Assert.Equal(new ushort[] { 4, 1, 2, 3 }, Row(map, 1));
+        Assert.Empty(drawn.Covered);
+        var d = map.DefinitionById[4]!;
+        Assert.Equal(("plains", 1, ProvinceKind.Land), (d.Terrain, d.Continent, d.Kind));   // taken from province 1
+        Assert.Null(map.StateOfProvince(4));            // drawn provinces join no state
+        Assert.Equal(1, map.RegionOfProvince(4)!.Id);
+
+        project.History.Undo();
+        map.ApplyEdits(project.MapEdits);
+        Assert.Equal(new ushort[] { 1, 1, 2, 3 }, Row(map, 0));
+        Assert.Empty(project.MapEdits.Definitions);
+    }
+
+    [Fact]
+    public void DrawnProvinceReportsProvincesItCoversCompletely()
+    {
+        var (project, map) = Setup();
+        var outline = new[] { (2.0, 0.0), (3.0, 0.0), (3.0, 2.0), (2.0, 2.0) };
+
+        var drawn = MapOperations.DrawProvince(project, map, outline, ProvinceKind.Land, new Random(5))!.Value;
+        Run(project, map, drawn.Command);
+
+        Assert.Equal(new[] { 2 }, drawn.Covered);
+        Assert.Equal("forest", map.DefinitionById[drawn.Id]!.Terrain);
+        Assert.Null(MapOperations.DrawProvince(project, map, new[] { (0.2, 0.2), (0.4, 0.2), (0.3, 0.4) }, ProvinceKind.Land, new Random(6)));
+    }
 }

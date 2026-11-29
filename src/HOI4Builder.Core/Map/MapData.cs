@@ -13,6 +13,7 @@ public sealed class MapData
 {
     private readonly ushort[] _baseIds;
     private readonly byte[]? _baseTerrain;
+    private readonly IReadOnlyList<StateInfo> _baseStates;
     private readonly int[] _baseStateIndex;
     private readonly int[] _baseRegionIndex;
     private readonly Dictionary<int, ushort[]> _appliedProvinceTiles = new();
@@ -31,6 +32,7 @@ public sealed class MapData
         CountryNames = countryNames;
         Provinces = provinces;
         Definitions = definitions;
+        _baseStates = states;
         States = states;
         Regions = regions;
         Terrain = terrain;
@@ -74,7 +76,8 @@ public sealed class MapData
 
     // the game's own definition.csv rows
     public IReadOnlyList<ProvinceDefinition> Definitions { get; }
-    public IReadOnlyList<StateInfo> States { get; }
+    // the game's states, then the project's new ones (after ApplyEdits)
+    public IReadOnlyList<StateInfo> States { get; private set; }
     public IReadOnlyList<RegionInfo> Regions { get; }
 
     // terrain.bmp (live, with the project's terrain painting applied); null when the game has none
@@ -253,6 +256,10 @@ public sealed class MapData
 
         if (edits != null)
         {
+            States = edits.NewStates.Count == 0
+                ? _baseStates
+                : _baseStates.Concat(edits.NewStates.Values.OrderBy(s => s.Id).Select(StateCatalog.InfoFor)).ToList();
+
             var stateById = States.Select((s, i) => (s.Id, i)).GroupBy(x => x.Id).ToDictionary(g => g.Key, g => g.First().i);
             foreach (var (province, stateId) in edits.ProvinceState)
             {

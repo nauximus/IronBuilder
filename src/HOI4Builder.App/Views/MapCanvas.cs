@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
@@ -44,6 +46,83 @@ public class MapCanvas : Control
 
     private bool _paintStroke;
     private Point _lastPaintPoint;
+
+    // the brush size in map pixels, drawn as a circle around the cursor; -1 hides it
+    public int BrushRadius
+    {
+        get => _brushRadius;
+        set
+        {
+            _brushRadius = value;
+            InvalidateVisual();
+        }
+    }
+    private int _brushRadius = -1;
+    private Point? _cursor;
+
+    // Shape mode: left clicks place corners and a left drag draws freely; the shape stays
+    // open until the first corner is clicked, a double-click or Enter. Escape cancels and
+    // Backspace takes back the last point. The closed outline is reported in map pixels.
+    public bool IsLasso
+    {
+        get => _isLasso;
+        set
+        {
+            _isLasso = value;
+            if (!value)
+                CancelShape();
+        }
+    }
+    private bool _isLasso;
+    public event Action<IReadOnlyList<(double X, double Y)>>? LassoDrawn;
+    private List<Point>? _shape;     // in map pixels, snapped to pixel corners
+    private bool _shapeDrag;
+
+    private const double CloseDistance = 8;     // screen pixels from the first corner
+
+    // a point between pixels, so outlines follow pixel edges
+    private Point Snap(Point screen)
+    {
+        var p = ToMap(screen);
+        return new Point(Math.Round(p.X), Math.Round(p.Y));
+    }
+
+    private void AddShapePoint(Point mapPoint)
+    {
+        if (_shape is { Count: > 0 } shape && shape[^1] == mapPoint)
+            return;
+        _shape!.Add(mapPoint);
+    }
+
+    private bool NearFirstCorner(Point screen) =>
+        _shape is { Count: >= 3 } shape && Distance(ToScreen(shape[0]), screen) <= CloseDistance;
+
+    private void FinishShape()
+    {
+        var shape = _shape;
+        _shape = null;
+        _shapeDrag = false;
+        InvalidateVisual();
+        if (shape is { Count: >= 3 })
+            LassoDrawn?.Invoke(shape.Select(p => (p.X, p.Y)).ToList());
+    }
+
+    private void CancelShape()
+    {
+        _shape = null;
+        _shapeDrag = false;
+        InvalidateVisual();
+    }
+
+    private static readonly IPen OutlineDark = new Pen(new SolidColorBrush(Color.FromArgb(200, 0, 0, 0)), 3);
+    private static readonly IPen OutlineLight = new Pen(Brushes.White, 1.5);
+    private static readonly IPen LassoPen = new Pen(new SolidColorBrush(Color.Parse("#ffd24a")), 2);
+    private static readonly IBrush LassoFill = new SolidColorBrush(Color.FromArgb(50, 255, 210, 74));
+    private static readonly IPen RubberPen = new Pen(new SolidColorBrush(Color.Parse("#ffd24a")), 1.5, new DashStyle(new double[] { 3, 3 }, 0));
+    private static readonly IPen ClosingPen = new Pen(new SolidColorBrush(Color.FromArgb(120, 255, 210, 74)), 1, new DashStyle(new double[] { 2, 4 }, 0));
+
+    private Point ToMap(Point screen) => new((screen.X - _pan.X) / _zoom, (screen.Y - _pan.Y) / _zoom);
+    private Point ToScreen(Point map) => new(map.X * _zoom + _pan.X, map.Y * _zoom + _pan.Y);
 
     public bool IsPainting
     {
@@ -125,6 +204,45 @@ public class MapCanvas : Control
         {
             context.DrawImage(_bitmap, new Rect(0, 0, size.Width, size.Height));
         }
+
+        if (_shape is { Count: > 0 } shape)
+        {
+            var points = shape.Select(ToScreen).ToList();
+            var geometry = new StreamGeometry();
+            using (var g = geometry.Open())
+            {
+                g.BeginFigure(points[0], points.Count >= 3);
+                for (int i = 1; i < points.Count; i++)
+                    g.LineTo(points[i]);
+                g.EndFigure(false);
+            }
+            context.DrawGeometry(points.Count >= 3 ? LassoFill : null, LassoPen, geometry);
+
+            // the line the next corner would make, and the way back to the start
+            if (_cursor is { } c && !_shapeDrag)
+            {
+                context.DrawLine(RubberPen, points[^1], c);
+                if (points.Count >= 2)
+                    context.DrawLine(ClosingPen, c, points[0]);
+            }
+
+            if (points.Count <= 80)
+            {
+                foreach (var p in points)
+                    context.DrawRectangle(Brushes.White, OutlineDark, new Rect(p.X - 2.5, p.Y - 2.5, 5, 5));
+            }
+            bool closing = _cursor is { } cur && NearFirstCorner(cur);
+            context.DrawEllipse(closing ? LassoPen.Brush : Brushes.White, OutlineDark, points[0], closing ? 6 : 4, closing ? 6 : 4);
+        }
+        else if (_brushRadius >= 0 && _cursor is { } cursor && _provinces is not null)
+        {
+            // the circle covers the pixels the brush paints around the pixel under the cursor
+            var pixel = ToMap(cursor);
+            var centre = ToScreen(new Point(Math.Floor(pixel.X) + 0.5, Math.Floor(pixel.Y) + 0.5));
+            double r = Math.Max(2, (_brushRadius + 0.5) * _zoom);
+            context.DrawEllipse(null, OutlineDark, centre, r, r);
+            context.DrawEllipse(null, OutlineLight, centre, r, r);
+        }
     }
 
     // Centres the view on a rectangle of the map, zoomed so it fills about half the view.
@@ -192,6 +310,25 @@ public class MapCanvas : Control
         e.Pointer.Capture(this);
         e.Handled = true;
 
+        if (left && IsLasso)
+        {
+            if (_shape is null)
+                _shape = new List<Point> { Snap(_pressPoint) };
+            else if ((e.ClickCount >= 2 && _shape.Count >= 3 && Distance(ToScreen(_shape[^1]), _pressPoint) <= CloseDistance) || NearFirstCorner(_pressPoint))
+            {
+                FinishShape();
+                _pointerDown = false;
+                e.Pointer.Capture(null);
+                return;
+            }
+            else
+                AddShapePoint(Snap(_pressPoint));
+
+            _shapeDrag = true;
+            InvalidateVisual();
+            return;
+        }
+
         if (left && IsPainting)
         {
             _paintStroke = true;
@@ -203,6 +340,18 @@ public class MapCanvas : Control
     {
         base.OnPointerMoved(e);
         var point = e.GetPosition(this);
+        _cursor = point;
+        if (_brushRadius >= 0 || _shape != null)
+            InvalidateVisual();
+
+        if (_pointerDown && _shapeDrag && _shape is { Count: > 0 } shape)
+        {
+            // a drag with the left button draws freely
+            if (Distance(ToScreen(shape[^1]), point) >= 4)
+                AddShapePoint(Snap(point));
+            ProvinceHovered?.Invoke(ProvinceAt(point));
+            return;
+        }
 
         if (_pointerDown && _paintStroke)
         {
@@ -240,7 +389,12 @@ public class MapCanvas : Control
         if (!_pointerDown)
             return;
 
-        if (_paintStroke)
+        if (_shapeDrag)
+        {
+            _shapeDrag = false;     // the shape stays open for more corners
+            InvalidateVisual();
+        }
+        else if (_paintStroke)
         {
             _paintStroke = false;
             PaintEnded?.Invoke();
@@ -251,6 +405,40 @@ public class MapCanvas : Control
         _pointerDown = false;
         _dragging = false;
         e.Pointer.Capture(null);
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (_shape is null)
+            return;
+
+        switch (e.Key)
+        {
+            case Key.Enter:
+                FinishShape();
+                e.Handled = true;
+                break;
+            case Key.Escape:
+                CancelShape();
+                e.Handled = true;
+                break;
+            case Key.Back:
+                _shape.RemoveAt(_shape.Count - 1);
+                if (_shape.Count == 0)
+                    _shape = null;
+                InvalidateVisual();
+                e.Handled = true;
+                break;
+        }
+    }
+
+    protected override void OnPointerExited(PointerEventArgs e)
+    {
+        base.OnPointerExited(e);
+        _cursor = null;
+        if (_brushRadius >= 0)
+            InvalidateVisual();
     }
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)

@@ -54,8 +54,8 @@
         <!-- editing toolbar: tools, then the options of the chosen tool -->
         <Border DockPanel.Dock="Top" Padding="8,2,8,6" IsEnabled="{Binding HasMap}">
             <WrapPanel>
-                <ListBox Classes="tools" ItemsSource="{Binding Tools}" SelectedItem="{Binding SelectedTool}"
-                         Background="Transparent" Margin="0,0,10,0">
+                <ListBox Classes="tools" ItemsSource="{Binding VisibleTools}" SelectedItem="{Binding SelectedTool}"
+                         Background="Transparent" Margin="0,0,10,0" VerticalAlignment="Center">
                     <ListBox.ItemsPanel>
                         <ItemsPanelTemplate>
                             <StackPanel Orientation="Horizontal" />
@@ -97,6 +97,24 @@
                     </ComboBox>
                     <Button Content="New province" Command="{Binding NewProvinceCommand}"
                             ToolTip.Tip="Define a new province in the selected province's state and region, then paint it" />
+                </StackPanel>
+
+                <!-- Draw province: the kind of province drawn -->
+                <ComboBox MinWidth="70" IsVisible="{Binding ShowKindPicker}" VerticalAlignment="Center"
+                          ItemsSource="{Binding Kinds}" SelectedItem="{Binding NewKind}"
+                          ToolTip.Tip="The kind of province the shape becomes">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:KindOption">
+                            <TextBlock Text="{Binding Title}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+
+                <!-- states: where Move to state puts provinces, or a new state -->
+                <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding ShowStateOptions}" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding TargetStateText}" VerticalAlignment="Center" FontWeight="SemiBold" />
+                    <Button Content="New state" Command="{Binding NewStateCommand}"
+                            ToolTip.Tip="Make a new state from the selected province, then click provinces to add them" />
                 </StackPanel>
 
                 <!-- brush size -->
@@ -146,12 +164,36 @@
                                Text="Select a province to see and edit its state. Drag with the right mouse button to pan, use the wheel to zoom."
                                IsVisible="{Binding !HasSelection}" />
 
-                    <StackPanel Spacing="4" IsVisible="{Binding HasSelection}">
+                    <!-- Political / States: the selected province's state -->
+                    <StackPanel Spacing="4">
+                        <StackPanel.IsVisible>
+                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                <Binding Path="HasSelection" />
+                                <Binding Path="IsStateMode" />
+                            </MultiBinding>
+                        </StackPanel.IsVisible>
                         <views:StateEditorPanel DataContext="{Binding Panel}" />
                         <TextBlock Text="{Binding NoStateText}" FontWeight="SemiBold" IsVisible="{Binding NoStateText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
                         <Separator Margin="0,6" />
                         <TextBlock Classes="hint" Text="{Binding ProvinceText}" />
+                        <Button Content="New state from this province" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                Command="{Binding NewStateCommand}" IsVisible="{Binding CanCreateState}"
+                                ToolTip.Tip="Take this province out of its state into a new one" />
+                    </StackPanel>
+
+                    <!-- province modes: only the province -->
+                    <StackPanel Spacing="4">
+                        <StackPanel.IsVisible>
+                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                <Binding Path="HasSelection" />
+                                <Binding Path="!IsStateMode" />
+                            </MultiBinding>
+                        </StackPanel.IsVisible>
+                        <TextBlock Text="{Binding ProvinceTitle}" FontWeight="SemiBold" />
+                        <TextBlock Classes="hint" Text="{Binding ProvinceMembershipText}" TextWrapping="Wrap" />
+                        <TextBlock Classes="hint" Margin="0,6,0,0" TextWrapping="Wrap"
+                                   Text="Switch the map mode to Political or States to edit the state." />
                     </StackPanel>
                 </StackPanel>
             </ScrollViewer>
