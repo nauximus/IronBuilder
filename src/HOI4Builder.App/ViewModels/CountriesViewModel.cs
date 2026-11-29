@@ -53,6 +53,18 @@ public partial class CountriesViewModel : ViewModelBase
     [ObservableProperty]
     private CountrySubjectsViewModel? _subjects;
 
+    [ObservableProperty]
+    private CountrySetupViewModel? _setup;
+
+    [ObservableProperty]
+    private CountryNamesViewModel? _names;
+
+    [ObservableProperty]
+    private CountryHistoryViewModel? _history;
+
+    [ObservableProperty]
+    private CountryAppearanceViewModel? _appearance;
+
     [RelayCommand(CanExecute = nameof(HasSelection))]
     private void RemoveCountry()
     {
@@ -77,6 +89,10 @@ public partial class CountriesViewModel : ViewModelBase
         Parties?.Dispose();
         Stats?.Dispose();
         Subjects?.Dispose();
+        Setup?.Dispose();
+        Names?.Dispose();
+        History?.Dispose();
+        Appearance?.Dispose();
 
         var country = Selection.Selected;
         Basics = country is null ? null : new CountryBasicsViewModel(country, _project.History);
@@ -84,5 +100,9 @@ public partial class CountriesViewModel : ViewModelBase
         Parties = country is null ? null : new CountryPartiesViewModel(country, _project);
         Stats = country is null ? null : new CountryStatsViewModel(country, _project.History);
         Subjects = country is null ? null : new CountrySubjectsViewModel(country, _project);
+        Setup = country is null ? null : new CountrySetupViewModel(country, _project);
+        Names = country is null ? null : new CountryNamesViewModel(country, _project);
+        History = country is null ? null : new CountryHistoryViewModel(country, _project);
+        Appearance = country is null ? null : new CountryAppearanceViewModel(country, _project);
     }
 }

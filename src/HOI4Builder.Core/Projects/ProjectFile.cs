@@ -65,6 +65,8 @@ internal sealed class CountryDto
     public Dictionary<string, int>? PartyPopularity { get; set; }
     public Dictionary<string, PartyName>? PartyNames { get; set; }
     public Dictionary<string, string>? IdeologyNames { get; set; }
+    public Dictionary<string, string>? IdeologyDefiniteNames { get; set; }
+    public Dictionary<string, string>? IdeologyAdjectives { get; set; }
 
     public double? Stability { get; set; }
     public double? WarSupport { get; set; }
@@ -76,11 +78,13 @@ internal sealed class CountryDto
     public List<string>? StartingLaws { get; set; }
     public Dictionary<string, int>? Stockpile { get; set; }
     public List<CosmeticIdentity>? CosmeticIdentities { get; set; }
+    public string? StartingCosmeticTag { get; set; }
 
     public string? HistoryScript { get; set; }
     public string? GraphicalCulture { get; set; }
     public string? GraphicalCulture2d { get; set; }
     public Rgb? MapColor { get; set; }
+    public Dictionary<string, FlagFiles>? Flags { get; set; }
 }
 
 internal sealed class IdeologyDto
@@ -238,6 +242,8 @@ public static class ProjectFile
         PartyPopularity = new Dictionary<string, int>(c.PartyPopularity),
         PartyNames = new Dictionary<string, PartyName>(c.PartyNames),
         IdeologyNames = new Dictionary<string, string>(c.IdeologyNames),
+        IdeologyDefiniteNames = new Dictionary<string, string>(c.IdeologyDefiniteNames),
+        IdeologyAdjectives = new Dictionary<string, string>(c.IdeologyAdjectives),
         Stability = c.Stability,
         WarSupport = c.WarSupport,
         ResearchSlots = c.ResearchSlots,
@@ -247,10 +253,12 @@ public static class ProjectFile
         StartingLaws = new List<string>(c.StartingLaws),
         Stockpile = new Dictionary<string, int>(c.Stockpile),
         CosmeticIdentities = new List<CosmeticIdentity>(c.CosmeticIdentities),
+        StartingCosmeticTag = c.StartingCosmeticTag,
         HistoryScript = c.HistoryScript,
         GraphicalCulture = c.GraphicalCulture,
         GraphicalCulture2d = c.GraphicalCulture2d,
-        MapColor = c.MapColor,    
+        MapColor = c.MapColor,
+        Flags = c.Flags.ToDictionary(p => p.Key, p => p.Value.Copy()),
     };
 
     private static Country FromDto(CountryDto dto)
@@ -273,6 +281,10 @@ public static class ProjectFile
             foreach (var pair in partyNames) c.PartyNames[pair.Key] = pair.Value;
         if (dto.IdeologyNames is { } ideologyNames)
             foreach (var pair in ideologyNames) c.IdeologyNames[pair.Key] = pair.Value;
+        if (dto.IdeologyDefiniteNames is { } definiteNames)
+            foreach (var pair in definiteNames) c.IdeologyDefiniteNames[pair.Key] = pair.Value;
+        if (dto.IdeologyAdjectives is { } adjectives)
+            foreach (var pair in adjectives) c.IdeologyAdjectives[pair.Key] = pair.Value;
 
         c.Stability = dto.Stability ?? c.Stability;
         c.WarSupport = dto.WarSupport ?? c.WarSupport;
@@ -285,11 +297,14 @@ public static class ProjectFile
         if (dto.Stockpile is { } stockpile)
             foreach (var pair in stockpile) c.Stockpile[pair.Key] = pair.Value;
         if (dto.CosmeticIdentities is { } identities) c.CosmeticIdentities.AddRange(identities);
+        c.StartingCosmeticTag = dto.StartingCosmeticTag ?? c.StartingCosmeticTag;
 
         c.HistoryScript = dto.HistoryScript ?? c.HistoryScript;
         c.GraphicalCulture = dto.GraphicalCulture ?? c.GraphicalCulture;
         c.GraphicalCulture2d = dto.GraphicalCulture2d ?? c.GraphicalCulture2d;
         c.MapColor = dto.MapColor ?? c.MapColor;
+        if (dto.Flags is { } flags)
+            foreach (var pair in flags) c.Flags[pair.Key] = pair.Value;
 
         return c;
         

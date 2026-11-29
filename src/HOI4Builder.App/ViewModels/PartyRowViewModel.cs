@@ -54,19 +54,12 @@ public sealed class PartyRowViewModel : ViewModelBase
     {
         get => GetPartyText(longName: false);
         set => _owner.Edit($"Set {Id} party name of {_country.Tag}",
-            () => GetPartyText(longName: true), x => SetPartyText(longName: true, x), value?.Trim() ?? "");
+            () => GetPartyText(longName: false), x => SetPartyText(longName: false, x), value?.Trim() ?? "");
     }
     public string LongName
     {
         get => GetPartyText(longName: true);
         set => _owner.Edit($"Set {Id} party long name of {_country.Tag}",
-            () => GetPartyText(longName: true), x => SetPartyText(longName: true, x), value?.Trim() ?? "");
-    }
-
-    public string IdeologyName
-    {
-        get => _country.IdeologyNames.GetValueOrDefault(Id, "");
-        set => _owner.Edit($"Set {Id} ideology name of {_country.Tag}",
             () => GetPartyText(longName: true), x => SetPartyText(longName: true, x), value?.Trim() ?? "");
     }
 
@@ -101,14 +94,6 @@ public sealed class PartyRowViewModel : ViewModelBase
         
         if (party.Name.Length == 0 && party.LongName.Length == 0)
             _country.PartyNames.Remove(Id);
-    }
-
-    private void SetIdeologyName(string text)
-    {
-        if (text.Length == 0)
-            _country.IdeologyNames.Remove(Id);
-        else
-            _country.IdeologyNames[Id] = text;
     }
 
 }

@@ -70,6 +70,10 @@ public static class ProjectHealth
         if (!string.IsNullOrWhiteSpace(project.GameInstallFolder) && !Directory.Exists(project.GameInstallFolder))
             Warning("The HOI4 install folder does not exist.");
 
+        // export reads the game's country tags to avoid overwriting base-game countries
+        if (string.IsNullOrWhiteSpace(project.GameInstallFolder) && project.Countries.Count > 0)
+            Warning("No HOI4 install folder is set, so export treats every country as new, including base-game ones like GER.");
+
         if (project.isSubmod && !string.IsNullOrWhiteSpace(project.ImportFromFolder) && !Directory.Exists(project.ImportFromFolder))
             Warning("The imported mod folder does not exist.");
     }
@@ -105,6 +109,14 @@ public static class ProjectHealth
                     Warning($"{country.Tag}'s party popularity adds up to {total}%, not 100%.");
             }
 
+            CheckSetup(country, Warning);
+            CheckIdentities(country, Error, Warning);
+            CheckFlags(country, Warning);
+
+            if (!string.IsNullOrWhiteSpace(country.HistoryScript)
+                && !Script.PdxParser.TryParse(country.HistoryScript, out _, out var scriptError))
+                Warning($"{country.Tag}'s extra history script does not parse ({scriptError.Message}), so export leaves it out.");
+
             var seenSubjects = new HashSet<string>();
             foreach (var subject in country.Subjects)
             {
@@ -115,6 +127,87 @@ public static class ProjectHealth
 
                 if (!seenSubjects.Add(subject.TargetTag))
                     Warning($"{country.Tag} lists {subject.TargetTag} as a subject more than once.");
+            }
+        }
+    }
+
+    private static void CheckSetup(Country country, Action<string> warning)
+    {
+        foreach (var (label, ids) in new[] { ("technology", country.StartingTechnologies), ("idea", country.StartingLaws) })
+        {
+            foreach (var id in ids.Where(id => !GameLists.IsScriptId(id)))
+                warning($"{country.Tag} has a starting {label} \"{id}\" that is not a valid id.");
+
+            foreach (var id in ids.GroupBy(id => id).Where(g => g.Count() > 1).Select(g => g.Key))
+                warning($"{country.Tag} lists the starting {label} {id} more than once.");
+        }
+
+        foreach (var group in GameLists.LawGroups)
+        {
+            var held = country.StartingLaws.Where(group.Laws.Contains).Distinct().ToList();
+            if (held.Count > 1)
+                warning($"{country.Tag} starts with {held.Count} {group.Title.ToLowerInvariant()} laws ({string.Join(", ", held)}); a country holds one.");
+        }
+
+        foreach (var (equipment, amount) in country.Stockpile)
+        {
+            if (!GameLists.IsScriptId(equipment))
+                warning($"{country.Tag} has stockpile equipment \"{equipment}\" that is not a valid id.");
+            else if (amount <= 0)
+                warning($"{country.Tag}'s stockpile of {equipment} is {amount}, so export leaves it out.");
+        }
+    }
+
+    private static void CheckIdentities(Country country, Action<string> error, Action<string> warning)
+    {
+        foreach (var identity in country.CosmeticIdentities)
+        {
+            if (!GameLists.IsScriptId(identity.Id))
+                error($"{country.Tag} has a cosmetic identity with the invalid id \"{identity.Id}\".");
+            else if (string.IsNullOrWhiteSpace(identity.DisplayName))
+                warning($"{country.Tag}'s cosmetic identity {identity.Id} has no name.");
+        }
+
+        foreach (var id in country.CosmeticIdentities.GroupBy(i => i.Id).Where(g => g.Count() > 1).Select(g => g.Key))
+            error($"{country.Tag} has more than one cosmetic identity with the id {id}.");
+
+        if (!string.IsNullOrWhiteSpace(country.StartingCosmeticTag)
+            && country.CosmeticIdentities.All(i => i.Id != country.StartingCosmeticTag))
+            warning($"{country.Tag} starts with the identity {country.StartingCosmeticTag}, which is not in its identity list.");
+    }
+
+    private static void CheckFlags(Country country, Action<string> warning)
+    {
+        foreach (var (name, flag) in country.Flags)
+        {
+            if (flag.IsEmpty)
+                continue;
+
+            var sizes = new[]
+            {
+                ("large", flag.Large, GameLists.LargeFlag),
+                ("medium", flag.Medium, GameLists.MediumFlag),
+                ("small", flag.Small, GameLists.SmallFlag),
+            };
+
+            foreach (var (size, path, expected) in sizes)
+            {
+                if (string.IsNullOrWhiteSpace(path))
+                {
+                    warning($"The {name} flag has no {size} image; the game shows a blank flag at that size.");
+                    continue;
+                }
+
+                if (!File.Exists(path))
+                {
+                    warning($"The {size} {name} flag file was not found: {path}");
+                    continue;
+                }
+
+                if (!path.EndsWith(".tga", StringComparison.OrdinalIgnoreCase))
+                    warning($"The {size} {name} flag is not a .tga file; the game only reads .tga flags.");
+                else if (TgaFile.TryReadSize(path, out var w, out var h) && (w, h) != expected)
+                    warning($"The {size} {name} flag is {w}x{h} pixels; the game expects {expected.Width}x{expected.Height}.");
             }
         }
     }

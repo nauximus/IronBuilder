@@ -81,8 +81,73 @@ public static class ModExporter
                 WithBom);
         }
 
+        var existingTags = CountryExporter.LoadExistingTags(project, warnings);
+        var countryFiles = CountryExporter.BuildFiles(project, existingTags, warnings);
+        foreach (var file in countryFiles)
+            Write(SafeCombine(modFolder, file.RelativePath), file.Text, file.Utf8Bom ? WithBom : NoBom);
+
+        RetireStaleCountryFiles(project, modFolder, countryFiles, warnings);
+
+        // flags are images, copied as they are
+        foreach (var copy in CountryExporter.FlagCopies(project, existingTags, warnings))
+        {
+            var target = SafeCombine(modFolder, copy.RelativePath);
+            var bytes = File.ReadAllBytes(copy.SourcePath);
+
+            if (File.Exists(target))
+            {
+                if (File.ReadAllBytes(target).AsSpan().SequenceEqual(bytes))
+                {
+                    unchanged++;
+                    continue;
+                }
+
+                File.Copy(target, target + ".bak", overwrite: true);
+            }
+
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.WriteAllBytes(target, bytes);
+            written.Add(Path.GetRelativePath(root, target).Replace('\\', '/'));
+        }
+
         return new ExportResult(modFolder, written, unchanged, warnings);
-    } 
+    }
+
+    // A renamed or removed country leaves its old files behind, and the game would load two
+    // history files for one tag. Only files this exporter generated are touched; they are
+    // renamed to .bak (which the game ignores) rather than deleted.
+    private static void RetireStaleCountryFiles(
+        ModProject project, string modFolder, IReadOnlyList<ExportFile> current, List<string> warnings)
+    {
+        var keep = new HashSet<string>(
+            current.Select(f => Path.GetFullPath(SafeCombine(modFolder, f.RelativePath))),
+            StringComparer.Ordinal);
+
+        var candidates = new List<string>();
+        foreach (var dir in new[] { "common/countries", "history/countries" })
+        {
+            var full = SafeCombine(modFolder, dir);
+            if (!Directory.Exists(full))
+                continue;
+
+            foreach (var file in Directory.EnumerateFiles(full, "*.txt"))
+            {
+                using var reader = new StreamReader(file);
+                if (reader.ReadLine() == CountryExporter.GeneratedMarker)
+                    candidates.Add(file);
+            }
+        }
+
+        // the tag list and localisation have fixed names; they go when no own countries are left
+        candidates.Add(SafeCombine(modFolder, $"common/country_tags/{project.ModId}_countries.txt"));
+        candidates.Add(SafeCombine(modFolder, $"localisation/english/{project.ModId}_countries_l_english.yml"));
+
+        foreach (var file in candidates.Where(f => File.Exists(f) && !keep.Contains(Path.GetFullPath(f))))
+        {
+            File.Move(file, file + ".bak", overwrite: true);
+            warnings.Add($"Retired {Path.GetRelativePath(modFolder, file).Replace('\\', '/')} (its country was renamed or removed); kept as .bak.");
+        }
+    }
 
     private static string DefaultFocusPath(FocusTree tree) => 
         $"common/national_focus/{ModIdRules.FromName(tree.Id)}.txt";

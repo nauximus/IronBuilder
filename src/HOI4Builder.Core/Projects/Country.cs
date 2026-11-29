@@ -41,7 +41,10 @@ public sealed class Country : INotifyPropertyChanged
     // keyed by ideology id
     public Dictionary<string, int> PartyPopularity { get; } = new();
     public Dictionary<string, PartyName> PartyNames { get; } = new();
+    // the country's name, definite name and adjective while that ideology rules
     public Dictionary<string, string> IdeologyNames { get; } = new();
+    public Dictionary<string, string> IdeologyDefiniteNames { get; } = new();
+    public Dictionary<string, string> IdeologyAdjectives { get; } = new();
 
     // starting values (percent, 0 to 100)
     public double Stability { get; set; } = 100;
@@ -58,12 +61,18 @@ public sealed class Country : INotifyPropertyChanged
 
     public List<CosmeticIdentity> CosmeticIdentities { get; } = new();
 
+    // id of the cosmetic identity the country starts with; empty for none
+    public string StartingCosmeticTag { get; set; } = "";
+
     public string HistoryScript { get; set; } = "";
 
     // country appearance
     public string GraphicalCulture { get; set; } = "";
     public string GraphicalCulture2d { get; set; } = "";
     public Rgb MapColor { get; set; } = new(128, 128, 128);
+
+    // keyed by the flag's file name without extension: TAG, TAG_<ideology> or a cosmetic id
+    public Dictionary<string, FlagFiles> Flags { get; } = new();
 
     public override string ToString() => Name == Tag ? Tag : $"{Tag} - {Name}";
 }

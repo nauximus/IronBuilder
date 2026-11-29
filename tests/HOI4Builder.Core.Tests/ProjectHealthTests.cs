@@ -9,6 +9,7 @@ public sealed class ProjectHealthTests
     private static ModProject Clean()
     {
         var project = ModProject.CreateNew("Test Mod", "test_mod", "1.19.*", Path.GetTempPath());
+        project.GameInstallFolder = Path.GetTempPath();   // any existing folder
         project.Countries.Add(new Country("TST", "Testland"));
         project.FocusTrees.Add(Tree("tst_tree", "TST", ("A", 0, 0), ("B", 1, 1)));
         return project;
@@ -56,6 +57,18 @@ public sealed class ProjectHealthTests
 
         project.GameInstallFolder = Path.Combine(Path.GetTempPath(), "no-such-hoi4-" + Guid.NewGuid());
         Assert.Equal(HealthSeverity.Warning, Only(project, "install folder").Severity);
+    }
+
+    [Fact]
+    public void CountriesWithoutInstallFolderWarnAboutBaseGameTags()
+    {
+        var project = Clean();
+        project.GameInstallFolder = null;
+
+        Assert.Equal(HealthArea.Settings, Only(project, "treats every country as new").Target.Area);
+
+        project.Countries.Clear();
+        Assert.DoesNotContain(ProjectHealth.Evaluate(project).Issues, i => i.Message.Contains("treats every country"));
     }
 
     [Fact]

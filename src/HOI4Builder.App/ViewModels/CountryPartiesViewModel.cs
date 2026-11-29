@@ -49,7 +49,6 @@ public sealed class CountryPartiesViewModel : CountryTabViewModel
 
         var extras = Country.PartyPopularity.Keys
             .Concat(Country.PartyNames.Keys)
-            .Concat(Country.IdeologyNames.Keys)
             .Where(id => !known.Contains(id))
             .Distinct()
             .OrderBy(id => id, StringComparer.Ordinal);

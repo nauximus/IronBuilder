@@ -39,6 +39,12 @@ public sealed class ModExporterTests : IDisposable
 
         project.FocusTrees.Add(tree);
         project.EnsureCountriesForTrees();
+
+        // GER is a base-game country, so country export leaves it alone
+        var tags = Path.Combine(_root, "hoi4", "common", "country_tags");
+        Directory.CreateDirectory(tags);
+        File.WriteAllText(Path.Combine(tags, "00_countries.txt"), "GER = \"countries/Germany.txt\"\n");
+        project.GameInstallFolder = Path.Combine(_root, "hoi4");
         return project;
     }
 
