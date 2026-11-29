@@ -26,6 +26,8 @@ public partial class OverviewViewModel : ViewModelBase
         Refresh();
     }
 
+    public ModProject Project => _project;
+
     // ---- Content counters ----
     public ObservableCollection<CounterItem> Counters { get; } = new();
 

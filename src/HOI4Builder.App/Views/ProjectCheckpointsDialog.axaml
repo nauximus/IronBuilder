@@ -1,0 +1,67 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:HOI4Builder.App.ViewModels"
+        x:Class="HOI4Builder.App.Views.ProjectCheckpointsDialog"
+        x:DataType="vm:ProjectCheckpointsDialogViewModel"
+        Title="Project checkpoints"
+        Width="560" Height="480"
+        MinWidth="460" MinHeight="360"
+        WindowStartupLocation="CenterOwner">
+
+    <DockPanel Margin="20">
+
+        <StackPanel DockPanel.Dock="Top" Spacing="10" Margin="0,0,0,12">
+            <TextBlock Text="A checkpoint is a full snapshot of the project, including unsaved changes. Restoring one first saves a &quot;Before restore&quot; checkpoint of what is open now."
+                       Opacity="0.7"
+                       TextWrapping="Wrap" />
+            <Grid ColumnDefinitions="*,8,Auto">
+                <TextBox Grid.Column="0"
+                         Text="{Binding NewLabel, UpdateSourceTrigger=PropertyChanged}"
+                         PlaceholderText="Label (optional), e.g. Before reworking the focus tree">
+                    <TextBox.KeyBindings>
+                        <KeyBinding Gesture="Enter" Command="{Binding CreateCheckpointCommand}" />
+                    </TextBox.KeyBindings>
+                </TextBox>
+                <Button Grid.Column="2" Content="Create checkpoint" Command="{Binding CreateCheckpointCommand}" />
+            </Grid>
+        </StackPanel>
+
+        <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,12,0,0">
+            <TextBlock Text="{Binding ErrorText}"
+                       IsVisible="{Binding HasError}"
+                       Foreground="#e5534b"
+                       TextWrapping="Wrap" />
+            <Grid ColumnDefinitions="Auto,*,Auto,8,Auto">
+                <Button Grid.Column="0" Content="Delete selected"
+                        IsEnabled="{Binding HasSelection}"
+                        Click="OnDelete" />
+                <Button Grid.Column="2" Content="Close" Click="OnClose" />
+                <Button Grid.Column="4" Content="Restore selected"
+                        IsEnabled="{Binding HasSelection}"
+                        Click="OnRestore" />
+            </Grid>
+            <TextBlock Text="{Binding Folder}" Opacity="0.5" FontSize="12" TextWrapping="Wrap" />
+        </StackPanel>
+
+        <Grid>
+            <ListBox ItemsSource="{Binding Checkpoints}" SelectedItem="{Binding Selected}" DoubleTapped="OnRestore">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:CheckpointItem">
+                        <StackPanel Margin="0,2">
+                            <TextBlock Text="{Binding Label}" FontWeight="Bold" />
+                            <StackPanel Orientation="Horizontal" Spacing="12" Opacity="0.6">
+                                <TextBlock Text="{Binding Created}" />
+                                <TextBlock Text="{Binding Size}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock Text="No checkpoints yet."
+                       IsVisible="{Binding IsEmpty}"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
+                       Opacity="0.6" />
+        </Grid>
+    </DockPanel>
+</Window>
