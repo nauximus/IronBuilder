@@ -21,6 +21,10 @@ public sealed partial class CharacterEditorViewModel : ViewModelBase, IDisposabl
     {
         _c = character;
         _project = project;
+        LeaderTraits = MakeTraits("leader", TraitRole.CountryLeader, () => _c.Leader, r => r.Traits, (r, x) => r.Traits = x);
+        AdvisorTraits = MakeTraits("advisor", TraitRole.CountryLeader, () => _c.Advisor, r => r.Traits, (r, x) => r.Traits = x);
+        ArmyTraits = MakeTraits("general", TraitRole.Army, () => _c.ArmyLeader, r => r.Traits, (r, x) => r.Traits = x);
+        NavyTraits = MakeTraits("admiral", TraitRole.Navy, () => _c.NavyLeader, r => r.Traits, (r, x) => r.Traits = x);
         SyncOptions();
         project.History.Changed += OnHistoryChanged;
     }
@@ -28,6 +32,11 @@ public sealed partial class CharacterEditorViewModel : ViewModelBase, IDisposabl
     public void Dispose() => _project.History.Changed -= OnHistoryChanged;
 
     public Character Character => _c;
+
+    public TraitListViewModel LeaderTraits { get; }
+    public TraitListViewModel AdvisorTraits { get; }
+    public TraitListViewModel ArmyTraits { get; }
+    public TraitListViewModel NavyTraits { get; }
 
     // raised after the owner changes, so the page can follow the character to its new country
     public event Action<string>? OwnerChanged;
@@ -90,6 +99,19 @@ public sealed partial class CharacterEditorViewModel : ViewModelBase, IDisposabl
         get => _c.RecruitedAtStart;
         set => Apply($"Set whether {_c.Id} is recruited at start", () => _c.RecruitedAtStart, x => _c.RecruitedAtStart = x, value);
     }
+
+    public string RecruitHint => _c.RecruitedByGame
+        ? "The game's history file already recruits this character."
+        : _c.IsFromGame || _project.FindCountry(_c.CountryTag) is null
+            ? "Recruited by an on_startup on_action, since the game's history file is kept."
+            : "Adds recruit_character to the country's history.";
+
+    public bool IsFromGame => _c.IsFromGame;
+
+    public string GameOriginText => _c.IsFromGame
+        ? $"From the game's common/characters/{_c.GameFile}. Export writes the mod's own {_c.GameFile}, which replaces the game's, " +
+          "so keep all of its characters. Script this page doesn't show is kept as it is; Preview shows all of it."
+        : "";
 
     public string CivilianLarge { get => _c.Portraits.CivilianLarge; set => SetPortrait("civilian large", value, p => p.CivilianLarge, (p, x) => p.CivilianLarge = x); }
     public string CivilianSmall { get => _c.Portraits.CivilianSmall; set => SetPortrait("civilian small", value, p => p.CivilianSmall, (p, x) => p.CivilianSmall = x); }
@@ -177,16 +199,6 @@ public sealed partial class CharacterEditorViewModel : ViewModelBase, IDisposabl
         }
     }
 
-    public string LeaderTraits
-    {
-        get => JoinTraits(_c.Leader?.Traits);
-        set
-        {
-            if (_c.Leader is { } leader)
-                SetTraits("leader", value, () => leader.Traits, x => leader.Traits = x);
-        }
-    }
-
     public string LeaderExpire
     {
         get => _c.Leader?.Expire?.ToString("yyyy.M.d", CultureInfo.InvariantCulture) ?? "";
@@ -224,7 +236,7 @@ public sealed partial class CharacterEditorViewModel : ViewModelBase, IDisposabl
             if (LeaderIdeologies.GroupOf(_project, leader.SubIdeology) != ruling)
                 return $"{_c.CountryTag} starts with {ruling} in power, so this leader only takes over if the government changes.";
 
-            return _c.RecruitedAtStart
+            return _c.RecruitedAtStart || _c.RecruitedByGame
                 ? $"{_c.CountryTag} starts with {ruling} in power, so this can be its starting leader."
                 : $"Tick Recruited on Basics to make this {_c.CountryTag}'s starting leader.";
         }
@@ -331,16 +343,6 @@ public sealed partial class CharacterEditorViewModel : ViewModelBase, IDisposabl
         }
     }
 
-    public string AdvisorTraits
-    {
-        get => JoinTraits(_c.Advisor?.Traits);
-        set
-        {
-            if (_c.Advisor is { } a)
-                SetTraits("advisor", value, () => a.Traits, x => a.Traits = x);
-        }
-    }
-
     public string AllowedScript
     {
         get => _c.Advisor?.AllowedScript ?? "";
@@ -393,16 +395,6 @@ public sealed partial class CharacterEditorViewModel : ViewModelBase, IDisposabl
     public string ArmyPlanning { get => Num(_c.ArmyLeader?.Planning); set => SetArmy("planning", value, a => a.Planning, (a, x) => a.Planning = x); }
     public string ArmyLogistics { get => Num(_c.ArmyLeader?.Logistics); set => SetArmy("logistics", value, a => a.Logistics, (a, x) => a.Logistics = x); }
 
-    public string ArmyTraits
-    {
-        get => JoinTraits(_c.ArmyLeader?.Traits);
-        set
-        {
-            if (_c.ArmyLeader is { } a)
-                SetTraits("general", value, () => a.Traits, x => a.Traits = x);
-        }
-    }
-
     private void SetArmy(string what, string? text, Func<ArmyLeaderRole, int> get, Action<ArmyLeaderRole, int> set)
     {
         if (_c.ArmyLeader is not { } a)
@@ -430,16 +422,6 @@ public sealed partial class CharacterEditorViewModel : ViewModelBase, IDisposabl
     public string NavyDefense { get => Num(_c.NavyLeader?.Defense); set => SetNavy("defense", value, n => n.Defense, (n, x) => n.Defense = x); }
     public string NavyManeuvering { get => Num(_c.NavyLeader?.Maneuvering); set => SetNavy("maneuvering", value, n => n.Maneuvering, (n, x) => n.Maneuvering = x); }
     public string NavyCoordination { get => Num(_c.NavyLeader?.Coordination); set => SetNavy("coordination", value, n => n.Coordination, (n, x) => n.Coordination = x); }
-
-    public string NavyTraits
-    {
-        get => JoinTraits(_c.NavyLeader?.Traits);
-        set
-        {
-            if (_c.NavyLeader is { } n)
-                SetTraits("admiral", value, () => n.Traits, x => n.Traits = x);
-        }
-    }
 
     private void SetNavy(string what, string? text, Func<NavyLeaderRole, int> get, Action<NavyLeaderRole, int> set)
     {
@@ -471,6 +453,12 @@ public sealed partial class CharacterEditorViewModel : ViewModelBase, IDisposabl
         Replace(OwnerOptions, owners);
 
         Replace(SubIdeologyOptions, LeaderIdeologies.For(_project).Keys.ToList());
+
+        // the constructor calls this before the trait lists exist
+        LeaderTraits?.Refresh();
+        AdvisorTraits?.Refresh();
+        ArmyTraits?.Refresh();
+        NavyTraits?.Refresh();
     }
 
     // edited in place so ComboBoxes keep their ItemsSource and selection
@@ -491,24 +479,14 @@ public sealed partial class CharacterEditorViewModel : ViewModelBase, IDisposabl
         _project.History.Execute(new PropertyChangeCommand<T>(description, get, set, value));
     }
 
-    private void SetTraits(string role, string? text, Func<List<string>> get, Action<List<string>> set)
-    {
-        var traits = (text ?? "").Split(new[] { ' ', ',', ';', '\t', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries)
-            .Distinct().ToList();
-        var bad = traits.Where(t => !GameLists.IsScriptId(t)).ToList();
-        if (bad.Count > 0)
+    // the setter binds to the role object of the moment, so undo still works after the role is removed and re-added
+    private TraitListViewModel MakeTraits<TRole>(string role, TraitRole kind, Func<TRole?> current,
+        Func<TRole, List<string>> get, Action<TRole, List<string>> set) where TRole : class =>
+        new(kind, () => _project.GameInstallFolder, () => current() is { } r ? get(r) : null, traits =>
         {
-            Error = $"Not a valid trait id: {string.Join(", ", bad)}.";
-            OnPropertyChanged(string.Empty);
-            return;
-        }
-        if (get().SequenceEqual(traits))
-        {
-            Error = null;
-            return;
-        }
-        Apply($"Set {role} traits of {_c.Id}", get, set, traits);
-    }
+            if (current() is { } r && !get(r).SequenceEqual(traits))
+                Apply($"Set {role} traits of {_c.Id}", () => get(r), x => set(r, x), traits);
+        });
 
     private int? ParseSkill(string what, string? text)
     {
@@ -520,8 +498,6 @@ public sealed partial class CharacterEditorViewModel : ViewModelBase, IDisposabl
     }
 
     private static string Num(int? value) => value?.ToString(CultureInfo.InvariantCulture) ?? "";
-
-    private static string JoinTraits(List<string>? traits) => traits is null ? "" : string.Join(" ", traits);
 
     private static string Normalize(string? script) => (script ?? "").Replace("\r\n", "\n").Trim();
 }

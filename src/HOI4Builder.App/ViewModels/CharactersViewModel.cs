@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -16,7 +17,9 @@ public sealed class CharacterRow : ObservableObject
 
     public Character Character { get; }
     public string Title => string.IsNullOrWhiteSpace(Character.Name) ? Character.Id : Character.Name;
-    public string Subtitle => $"{Character.RoleSummary}{(Character.RecruitedAtStart ? "" : " - not recruited")}";
+    public string Subtitle => (!Character.HasAnyRole && Character.IsFromGame ? "Roles in script" : Character.RoleSummary)
+        + (Character.RecruitedAtStart || Character.RecruitedByGame ? "" : " - not recruited")
+        + (Character.IsFromGame ? " - game" : "");
 
     public void Refresh() => OnPropertyChanged(string.Empty);
 }
@@ -38,6 +41,7 @@ public partial class CharactersViewModel : ViewModelBase
             if (e.PropertyName != nameof(CountrySelection.Selected))
                 return;
             Error = null;
+            Status = null;
             Sync();
             OnPropertyChanged(nameof(HasCountry));
             AddCharacterCommand.NotifyCanExecuteChanged();
@@ -75,6 +79,52 @@ public partial class CharactersViewModel : ViewModelBase
     private string? _error;
 
     public bool HasError => Error != null;
+
+    [ObservableProperty]
+    private string? _status;
+
+    // the game's characters of the selected country that the project does not have yet
+    private IReadOnlyList<string> MissingGameIds =>
+        Selection.Selected is { } country
+            ? CharacterImporter.GameIds(_project.GameInstallFolder, country.Tag).Where(id => _project.FindCharacter(id) is null).ToList()
+            : Array.Empty<string>();
+
+    public bool CanImportFromGame => MissingGameIds.Count > 0;
+
+    public string ImportText
+    {
+        get
+        {
+            var tag = Selection.Selected?.Tag;
+            var missing = MissingGameIds.Count;
+            var total = tag is null ? 0 : CharacterImporter.GameIds(_project.GameInstallFolder, tag).Count;
+            return missing == total ? $"Import {total} from the game" : $"Import {missing} more from the game";
+        }
+    }
+
+    [RelayCommand]
+    private void ImportFromGame()
+    {
+        if (Selection.Selected is not { } country || string.IsNullOrWhiteSpace(_project.GameInstallFolder))
+            return;
+
+        var warnings = new List<string>();
+        var all = CharacterImporter.Import(_project.GameInstallFolder, country.Tag, warnings);
+        var added = all.Where(c => _project.FindCharacter(c.Id) is null).ToList();
+        if (added.Count == 0)
+        {
+            Error = warnings.Count > 0 ? string.Join(" ", warnings) : null;
+            return;
+        }
+
+        _project.History.Execute(new CompositeCommand(
+            $"Import {added.Count} characters of {country.Tag} from the game",
+            added.Select(c => (IEditCommand)new AddCharacterCommand(_project, c))));
+        Error = warnings.Count > 0 ? string.Join(" ", warnings) : null;
+        Status = $"Imported {added.Count} characters from the game's {CharacterImporter.GameFileFor(country.Tag)}. " +
+                 $"Export now writes the mod's own {CharacterImporter.GameFileFor(country.Tag)}, which replaces the game's.";
+        SelectedCharacter = added[0];
+    }
 
     public string CountText => Characters.Count == 1 ? "1 character" : $"{Characters.Count} characters";
 
@@ -202,5 +252,7 @@ public partial class CharactersViewModel : ViewModelBase
             SelectedRow = Characters.FirstOrDefault();
 
         OnPropertyChanged(nameof(CountText));
+        OnPropertyChanged(nameof(CanImportFromGame));
+        OnPropertyChanged(nameof(ImportText));
     }
 }

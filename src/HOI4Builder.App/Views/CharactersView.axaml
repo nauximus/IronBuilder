@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:HOI4Builder.App.ViewModels"
              xmlns:core="using:HOI4Builder.Core.Projects"
+             xmlns:v="using:HOI4Builder.App.Views"
              x:Class="HOI4Builder.App.Views.CharactersView"
              x:DataType="vm:CharactersViewModel">
 
@@ -66,7 +67,13 @@
                     <Button Grid.Column="2" Content="Delete" Command="{Binding DeleteCommand}"
                             HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
                 </Grid>
+                <Button Content="{Binding ImportText}" Command="{Binding ImportFromGameCommand}"
+                        IsVisible="{Binding CanImportFromGame}" Margin="0,4,0,0"
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                        ToolTip.Tip="Adds the characters of the game's common/characters file for this country, to edit them." />
                 <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" />
+                <TextBlock Classes="hint" Text="{Binding Status}" TextWrapping="Wrap"
+                           IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             </StackPanel>
 
             <ListBox ItemsSource="{Binding Characters}" SelectedItem="{Binding SelectedRow}">
@@ -83,7 +90,7 @@
 
         <TextBlock Grid.Column="1" Margin="16" Classes="hint" FontSize="13"
                    IsVisible="{Binding !HasCharacter}"
-                   Text="Pick a country, then add a character with the form on the left." />
+                   Text="Pick a country, then add a character with the form on the left. A base-game country can also import its characters from the game." />
 
         <!-- Editor for the selected character -->
         <Border Grid.Column="1" IsVisible="{Binding HasCharacter}">
@@ -99,6 +106,8 @@
                 <TabItem Header="Basics">
                     <ScrollViewer>
                         <StackPanel Margin="8" MaxWidth="760" HorizontalAlignment="Left">
+                            <TextBlock Classes="hint" Margin="0,0,0,6" TextWrapping="Wrap"
+                                       Text="{Binding GameOriginText}" IsVisible="{Binding IsFromGame}" />
                             <StackPanel Classes="section">
                                 <Grid Classes="field" ColumnDefinitions="140,240,*">
                                     <TextBlock Classes="form-label" Text="Name" />
@@ -119,7 +128,7 @@
                                 <Grid Classes="field" ColumnDefinitions="140,240,*">
                                     <TextBlock Classes="form-label" Text="At game start" />
                                     <CheckBox Grid.Column="1" Content="Recruited" IsChecked="{Binding RecruitedAtStart}" />
-                                    <TextBlock Grid.Column="2" Classes="hint" Text="Adds recruit_character to the country's history." />
+                                    <TextBlock Grid.Column="2" Classes="hint" Text="{Binding RecruitHint}" TextWrapping="Wrap" />
                                 </Grid>
                             </StackPanel>
 
@@ -193,10 +202,8 @@
                                 <TextBlock Classes="hint" Margin="140,0,0,2" Text="{Binding StartingLeaderHint}"
                                            IsVisible="{Binding StartingLeaderHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                 <Grid Classes="field" ColumnDefinitions="140,400,*">
-                                    <TextBlock Classes="form-label" Text="Traits" />
-                                    <TextBox Grid.Column="1" Text="{Binding LeaderTraits, UpdateSourceTrigger=LostFocus}"
-                                             PlaceholderText="e.g. british_bulldog" />
-                                    <TextBlock Grid.Column="2" Classes="hint" Text="Trait ids, separated by spaces." />
+                                    <TextBlock Classes="form-label" Text="Traits" VerticalAlignment="Top" Margin="0,4,0,0" />
+                                    <v:TraitPicker Grid.Column="1" DataContext="{Binding LeaderTraits}" />
                                 </Grid>
                                 <Grid Classes="field" ColumnDefinitions="140,240,*">
                                     <TextBlock Classes="form-label" Text="Expires" />
@@ -237,10 +244,8 @@
                                     <TextBlock Grid.Column="2" Classes="hint" Text="Political power to hire." />
                                 </Grid>
                                 <Grid Classes="field" ColumnDefinitions="140,400,*">
-                                    <TextBlock Classes="form-label" Text="Traits" />
-                                    <TextBox Grid.Column="1" Text="{Binding AdvisorTraits, UpdateSourceTrigger=LostFocus}"
-                                             PlaceholderText="e.g. economic_organizer" />
-                                    <TextBlock Grid.Column="2" Classes="hint" Text="Trait ids, separated by spaces." />
+                                    <TextBlock Classes="form-label" Text="Traits" VerticalAlignment="Top" Margin="0,4,0,0" />
+                                    <v:TraitPicker Grid.Column="1" DataContext="{Binding AdvisorTraits}" />
                                 </Grid>
                                 <Grid Classes="field" ColumnDefinitions="140,*">
                                     <TextBlock Classes="form-label" Text="Allowed" VerticalAlignment="Top" Margin="0,4,8,0" />
@@ -290,10 +295,8 @@
                                     <TextBox Grid.Column="1" Classes="skill" Text="{Binding ArmyLogistics, UpdateSourceTrigger=LostFocus}" />
                                 </Grid>
                                 <Grid Classes="field" ColumnDefinitions="140,400,*">
-                                    <TextBlock Classes="form-label" Text="Traits" />
-                                    <TextBox Grid.Column="1" Text="{Binding ArmyTraits, UpdateSourceTrigger=LostFocus}"
-                                             PlaceholderText="e.g. career_officer" />
-                                    <TextBlock Grid.Column="2" Classes="hint" Text="Trait ids, separated by spaces." />
+                                    <TextBlock Classes="form-label" Text="Traits" VerticalAlignment="Top" Margin="0,4,0,0" />
+                                    <v:TraitPicker Grid.Column="1" DataContext="{Binding ArmyTraits}" />
                                 </Grid>
                             </StackPanel>
                         </StackPanel>
@@ -326,10 +329,8 @@
                                     <TextBox Grid.Column="1" Classes="skill" Text="{Binding NavyCoordination, UpdateSourceTrigger=LostFocus}" />
                                 </Grid>
                                 <Grid Classes="field" ColumnDefinitions="140,400,*">
-                                    <TextBlock Classes="form-label" Text="Traits" />
-                                    <TextBox Grid.Column="1" Text="{Binding NavyTraits, UpdateSourceTrigger=LostFocus}"
-                                             PlaceholderText="e.g. superior_tactician" />
-                                    <TextBlock Grid.Column="2" Classes="hint" Text="Trait ids, separated by spaces." />
+                                    <TextBlock Classes="form-label" Text="Traits" VerticalAlignment="Top" Margin="0,4,0,0" />
+                                    <v:TraitPicker Grid.Column="1" DataContext="{Binding NavyTraits}" />
                                 </Grid>
                             </StackPanel>
                         </StackPanel>

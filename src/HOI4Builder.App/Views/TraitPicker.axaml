@@ -1,0 +1,69 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:HOI4Builder.App.ViewModels"
+             xmlns:core="using:HOI4Builder.Core.Projects"
+             x:Class="HOI4Builder.App.Views.TraitPicker"
+             x:DataType="vm:TraitListViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="Border.chip">
+            <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundBaseLowBrush}" />
+            <Setter Property="CornerRadius" Value="3" />
+            <Setter Property="Padding" Value="6,1,2,1" />
+            <Setter Property="Margin" Value="0,0,4,3" />
+        </Style>
+        <Style Selector="Border.chip.unknown">
+            <Setter Property="BorderBrush" Value="{DynamicResource SystemControlErrorTextForegroundBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="Button.chip-remove">
+            <Setter Property="Padding" Value="4,0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="FontSize" Value="11" />
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel Spacing="2">
+        <ItemsControl ItemsSource="{Binding Chips}"
+                      IsVisible="{Binding HasChips}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <WrapPanel />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:TraitChip">
+                    <Border Classes="chip" Classes.unknown="{Binding !IsKnown}" ToolTip.Tip="{Binding Tip}">
+                        <StackPanel Orientation="Horizontal" Spacing="2">
+                            <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                            <Button Classes="chip-remove" Content="✕" ToolTip.Tip="Remove"
+                                    Command="{Binding $parent[ItemsControl].((vm:TraitListViewModel)DataContext).RemoveCommand}"
+                                    CommandParameter="{Binding}" />
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <AutoCompleteBox x:Name="Box"
+                         ItemsSource="{Binding Options}"
+                         ItemFilter="{x:Static vm:TraitListViewModel.Filter}"
+                         FilterMode="Custom"
+                         MinimumPrefixLength="0"
+                         MaxDropDownHeight="260"
+                         PlaceholderText="{Binding Placeholder}"
+                         KeyDown="OnKeyDown"
+                         DropDownClosed="OnDropDownClosed">
+            <AutoCompleteBox.ItemTemplate>
+                <DataTemplate x:DataType="core:TraitInfo">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Text="{Binding Display}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="1" Classes="hint" Margin="8,0,0,0" Text="{Binding Kind}" />
+                    </Grid>
+                </DataTemplate>
+            </AutoCompleteBox.ItemTemplate>
+        </AutoCompleteBox>
+        <TextBlock Classes="error" Text="{Binding Error}"
+                   IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    </StackPanel>
+</UserControl>

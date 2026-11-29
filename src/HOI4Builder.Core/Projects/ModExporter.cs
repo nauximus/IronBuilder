@@ -315,6 +315,7 @@ public static class ModExporter
         }
 
         candidates.Add(SafeCombine(modFolder, CharacterExporter.LocalisationPath(project)));
+        candidates.Add(SafeCombine(modFolder, CharacterExporter.ReplaceLocalisationPath(project)));
 
         var onActions = SafeCombine(modFolder, CharacterExporter.OnActionsPath(project));
         if (File.Exists(onActions))

@@ -312,6 +312,14 @@ public static class ProjectFile
             character.Name ??= "";
             character.CountryTag ??= "";
             character.Portraits ??= new CharacterPortraits();
+            character.ExtraScript ??= "";
+            character.GameFile ??= "";
+            character.NameKey ??= "";
+            character.GameName ??= "";
+            if (character.Leader != null) character.Leader.ExtraScript ??= "";
+            if (character.Advisor != null) character.Advisor.ExtraScript ??= "";
+            if (character.ArmyLeader != null) character.ArmyLeader.ExtraScript ??= "";
+            if (character.NavyLeader != null) character.NavyLeader.ExtraScript ??= "";
             project.Characters.Add(character);
         }
 

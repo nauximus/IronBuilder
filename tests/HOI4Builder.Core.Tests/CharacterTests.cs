@@ -504,4 +504,251 @@ public sealed class CharacterTests : IDisposable
 
         Assert.Contains(CharacterIssues(project), i => i.Message.Contains("same advisor idea token same"));
     }
+    // country_leader and unit_leader trait files plus their names in the fake install
+    private ModProject ProjectWithTraits()
+    {
+        var project = Project();
+        var hoi4 = project.GameInstallFolder!;
+        Directory.CreateDirectory(Path.Combine(hoi4, "common", "country_leader"));
+        File.WriteAllText(Path.Combine(hoi4, "common", "country_leader", "00_traits.txt"),
+            "leader_traits = {\n british_bulldog = { random = no }\n economic_organizer = { }\n}\n");
+        Directory.CreateDirectory(Path.Combine(hoi4, "common", "unit_leader"));
+        File.WriteAllText(Path.Combine(hoi4, "common", "unit_leader", "00_traits.txt"),
+            "leader_traits = {\n career_officer = { type = land trait_type = personality_trait }\n" +
+            " spotter = { type = navy trait_type = personality_trait }\n" +
+            " brilliant_strategist = { type = all trait_type = personality_trait }\n" +
+            " desert_fox = { type = { land navy } trait_type = assignable_terrain_trait }\n" +
+            " infiltration_expert = { type = operative }\n}\n");
+        Directory.CreateDirectory(Path.Combine(hoi4, "localisation", "english"));
+        File.WriteAllText(Path.Combine(hoi4, "localisation", "english", "traits_l_english.yml"),
+            "\uFEFFl_english:\n british_bulldog:0 \"British Bulldog\"\n career_officer: \"§YCareer Officer§!\"\n");
+        return project;
+    }
+
+    [Fact]
+    public void GameTraitsAreSplitByRole()
+    {
+        var hoi4 = ProjectWithTraits().GameInstallFolder;
+
+        var leader = GameTraits.For(hoi4, TraitRole.CountryLeader);
+        var army = GameTraits.For(hoi4, TraitRole.Army).Select(t => t.Id).ToList();
+        var navy = GameTraits.For(hoi4, TraitRole.Navy).Select(t => t.Id).ToList();
+
+        Assert.Equal(new[] { "british_bulldog", "economic_organizer" }, leader.Select(t => t.Id).OrderBy(x => x));
+        Assert.Equal("British Bulldog", leader.Single(t => t.Id == "british_bulldog").Name);
+        Assert.Equal("economic_organizer", leader.Single(t => t.Id == "economic_organizer").Name);
+        Assert.Equal(new[] { "brilliant_strategist", "career_officer", "desert_fox" }, army.OrderBy(x => x));
+        Assert.Equal(new[] { "brilliant_strategist", "desert_fox", "spotter" }, navy.OrderBy(x => x));
+
+        var officer = GameTraits.Find(hoi4, TraitRole.Army, "career_officer")!;
+        Assert.Equal("Career Officer", officer.Name);
+        Assert.Equal("personality", officer.Kind);
+        Assert.Equal("Career Officer (career_officer)", officer.Display);
+    }
+
+    [Fact]
+    public void NoInstallMeansNoGameTraits()
+    {
+        Assert.Empty(GameTraits.For(null, TraitRole.Army));
+        Assert.False(GameTraits.IsAvailable(Path.Combine(_root, "nowhere")));
+    }
+
+    [Fact]
+    public void TraitsTheGameLacksForTheRoleWarn()
+    {
+        var project = ProjectWithTraits();
+        var smith = Smith(); // british_bulldog, economic_organizer: both known
+        smith.ArmyLeader = new ArmyLeaderRole { Traits = { "career_officer", "spotter" } };
+        project.Characters.Add(smith);
+
+        var warnings = CharacterIssues(project).Select(i => i.Message).Where(m => m.Contains("does not define")).ToList();
+
+        Assert.Equal(new[] { "TST_john_smith has general traits the game does not define for that role: spotter. Fine if the mod defines them." }, warnings);
+    }
+    // the game's GER characters: modelled parts plus things the editor keeps as script
+    private ModProject ProjectWithGameCharacters()
+    {
+        var project = Project();
+        var hoi4 = project.GameInstallFolder!;
+        Directory.CreateDirectory(Path.Combine(hoi4, "common", "characters"));
+        File.WriteAllText(Path.Combine(hoi4, "common", "characters", "GER.txt"), """
+            characters={
+            	GER_adolf_hitler={
+            		name=GER_adolf_hitler
+            		portraits={
+            			civilian={
+            				large=GFX_portrait_GER_adolf_hitler
+            			}
+            			army={
+            				small="GFX_idea_GER_adolf_hitler"
+            			}
+            		}
+            		country_leader={
+            			ideology=nazism
+            			traits={ dictator }
+            			expire="1965.1.1.1"
+            			id=-1
+            		}
+            		advisor={
+            			slot = political_advisor
+            			idea_token = GER_hitler_advisor
+            			cost = 150
+            			allowed = { original_tag = GER }
+            			available = { has_government = fascism }
+            			visible = { always = no }
+            			traits = { silent_workhorse }
+            			ai_will_do = { base = 1 }
+            		}
+            		gender = male
+            	}
+            	GER_erwin_rommel={
+            		name="Erwin Rommel"
+            		corps_commander={
+            			traits={ desert_fox }
+            			skill=4
+            			attack_skill=4
+            			defense_skill=2
+            			planning_skill=3
+            			logistics_skill=2
+            			legacy_id=703
+            		}
+            		instance = { allowed = { always = yes } }
+            	}
+            }
+            """);
+        var history = Path.Combine(hoi4, "history", "countries");
+        Directory.CreateDirectory(history);
+        File.WriteAllText(Path.Combine(history, "GER - Germany.txt"),
+            "capital = 64\n1939.1.1 = { recruit_character = GER_erwin_rommel }\nrecruit_character = GER_adolf_hitler\n");
+        Directory.CreateDirectory(Path.Combine(hoi4, "localisation", "english"));
+        File.WriteAllText(Path.Combine(hoi4, "localisation", "english", "characters_l_english.yml"),
+            "l_english:\n GER_adolf_hitler:0 \"Adolf Hitler\"\n");
+        return project;
+    }
+
+    private List<Character> ImportGer(ModProject project)
+    {
+        var warnings = new List<string>();
+        var list = CharacterImporter.Import(project.GameInstallFolder!, "GER", warnings);
+        Assert.Empty(warnings);
+        foreach (var c in list)
+            project.Characters.Add(c);
+        return list;
+    }
+
+    [Fact]
+    public void ImportReadsWhatTheEditorShowsAndKeepsTheRest()
+    {
+        var project = ProjectWithGameCharacters();
+        var list = ImportGer(project);
+
+        Assert.Equal(new[] { "GER_adolf_hitler", "GER_erwin_rommel" }, list.Select(c => c.Id));
+        Assert.Equal(new[] { "GER_adolf_hitler", "GER_erwin_rommel" }, CharacterImporter.GameIds(project.GameInstallFolder, "GER"));
+
+        var hitler = list[0];
+        Assert.Equal("Adolf Hitler", hitler.Name);
+        Assert.Equal("GER_adolf_hitler", hitler.NameKey);
+        Assert.Equal("GER.txt", hitler.GameFile);
+        Assert.Equal("GER", hitler.CountryTag);
+        Assert.False(hitler.RecruitedAtStart);
+        Assert.True(hitler.RecruitedByGame);
+        Assert.Equal("GFX_portrait_GER_adolf_hitler", hitler.Portraits.CivilianLarge);
+        Assert.Equal("GFX_idea_GER_adolf_hitler", hitler.Portraits.ArmySmall);
+        Assert.Equal("nazism", hitler.Leader!.SubIdeology);
+        Assert.Equal(new DateOnly(1965, 1, 1), hitler.Leader.Expire);
+        Assert.Equal(new[] { "dictator" }, hitler.Leader.Traits);
+        Assert.Equal("", hitler.Leader.ExtraScript);
+        Assert.Equal("GER_hitler_advisor", hitler.Advisor!.IdeaToken);
+        Assert.Equal(150, hitler.Advisor.Cost);
+        Assert.Equal("original_tag = GER", hitler.Advisor.AllowedScript);
+        Assert.Equal("has_government = fascism", hitler.Advisor.AvailableScript);
+        Assert.Contains("visible", hitler.Advisor.ExtraScript);
+        Assert.Contains("ai_will_do", hitler.Advisor.ExtraScript);
+        Assert.Equal("gender = male", hitler.ExtraScript);
+
+        var rommel = list[1];
+        Assert.Equal("Erwin Rommel", rommel.Name);       // a plain name, not a key
+        Assert.True(rommel.RecruitedByGame);              // recruited inside a date block
+        Assert.False(rommel.ArmyLeader!.FieldMarshal);
+        Assert.Equal(3, rommel.ArmyLeader.Planning);
+        Assert.Equal("legacy_id = 703", rommel.ArmyLeader.ExtraScript);
+        Assert.StartsWith("instance", rommel.ExtraScript);
+    }
+
+    // every entry of a block, order-free, so a re-export can be compared with the game's file
+    private static string Canon(HOI4Builder.Core.Script.PdxValue value) => value switch
+    {
+        HOI4Builder.Core.Script.PdxScalar s => s.Text,
+        HOI4Builder.Core.Script.PdxBlock b => "{" + string.Join(" ", b.Entries
+            .Select(e => (e.Key ?? "") + "=" + Canon(e.Value)).OrderBy(x => x, StringComparer.Ordinal)) + "}",
+        _ => "",
+    };
+
+    [Fact]
+    public void ImportedCharactersExportAsTheGameHadThem()
+    {
+        var project = ProjectWithGameCharacters();
+        ImportGer(project);
+
+        var result = ModExporter.Export(project);
+
+        var game = HOI4Builder.Core.Script.PdxParser.ParseFile(Path.Combine(project.GameInstallFolder!, "common", "characters", "GER.txt"));
+        var mod = HOI4Builder.Core.Script.PdxParser.Parse(Read("common/characters/GER.txt"));
+        Assert.Equal(Canon(game), Canon(mod));
+        Assert.StartsWith(CountryExporter.GeneratedMarker, Read("common/characters/GER.txt"));
+
+        // unchanged names need no localisation, and the game's history recruits them
+        Assert.False(File.Exists(ModFile(CharacterExporter.LocalisationPath(project))));
+        Assert.False(File.Exists(ModFile(CharacterExporter.ReplaceLocalisationPath(project))));
+        Assert.False(File.Exists(ModFile(CharacterExporter.OnActionsPath(project))));
+        Assert.DoesNotContain(result.Warnings, w => w.Contains("character"));
+    }
+
+    [Fact]
+    public void RenamedGameCharactersGoToReplaceLocalisation()
+    {
+        var project = ProjectWithGameCharacters();
+        var list = ImportGer(project);
+        list[0].Name = "Der Führer";
+        list[1].Name = "Rommel";
+
+        ModExporter.Export(project);
+
+        Assert.Contains("GER_adolf_hitler:0 \"Der Führer\"", Read(CharacterExporter.ReplaceLocalisationPath(project)));
+        var file = Read("common/characters/GER.txt");
+        Assert.Contains("name = GER_adolf_hitler", file);
+        Assert.Contains("name = \"Rommel\"", file);
+    }
+
+    [Fact]
+    public void ImportedCharactersSurviveSaveAndLoad()
+    {
+        var project = ProjectWithGameCharacters();
+        ImportGer(project);
+        var path = Path.Combine(_root, "p.hoi4proj");
+        ProjectFile.Save(project, path);
+
+        var loaded = ProjectFile.Load(path).Characters;
+
+        Assert.Equal("GER.txt", loaded[0].GameFile);
+        Assert.Equal("GER_adolf_hitler", loaded[0].NameKey);
+        Assert.Equal("Adolf Hitler", loaded[0].GameName);
+        Assert.True(loaded[0].RecruitedByGame);
+        Assert.Contains("ai_will_do", loaded[0].Advisor!.ExtraScript);
+        Assert.Equal("legacy_id = 703", loaded[1].ArmyLeader!.ExtraScript);
+    }
+
+    [Fact]
+    public void DeletingAnImportedCharacterAndRecruitingTwiceWarn()
+    {
+        var project = ProjectWithGameCharacters();
+        var list = ImportGer(project);
+        project.Characters.Remove(list[1]);
+        list[0].RecruitedAtStart = true;
+
+        var warnings = CharacterIssues(project).Select(i => i.Message).ToList();
+
+        Assert.Contains(warnings, w => w.StartsWith("The mod's common/characters/GER.txt replaces the game's") && w.Contains("GER_erwin_rommel"));
+        Assert.Contains(warnings, w => w.Contains("recruited at start by the mod and by the game's history file"));
+    }
 }

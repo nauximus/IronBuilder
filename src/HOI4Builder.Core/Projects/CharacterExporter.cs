@@ -13,10 +13,17 @@ namespace HOI4Builder.Core.Projects;
 // lines). For a country that already exists in the game the file is named <TAG>_<mod>.txt, so it
 // sits beside the game's own <TAG>.txt instead of replacing every character in it, and its
 // characters are recruited by an on_startup on-action, since its history file is not rewritten.
+// Characters imported from the game go back into a file with the game's name (ENG.txt), which
+// replaces the game's file, so every character of that file has to be in the project; a name
+// changed there is written to a localisation "replace" file, which wins over the game's text.
 public static class CharacterExporter
 {
     public static string LocalisationPath(ModProject project) =>
         $"localisation/english/{project.ModId}_characters_l_english.yml";
+
+    // renamed characters imported from the game: their name keys already exist in the game
+    public static string ReplaceLocalisationPath(ModProject project) =>
+        $"localisation/english/replace/{project.ModId}_characters_l_english.yml";
 
     // characters that export writes: a usable id and owner, and at least one role
     public static string OnActionsPath(ModProject project) =>
@@ -32,8 +39,10 @@ public static class CharacterExporter
     public static string PortraitTarget(Character c, string kind, string localFile) =>
         $"gfx/leaders/{c.CountryTag}/{c.Id}_{kind}{Path.GetExtension(localFile.Trim()).ToLowerInvariant()}";
 
+    // a game character may have its roles only inside instance blocks (kept as script), and has
+    // to stay in the file that replaces the game's anyway
     public static bool IsExportable(Character c) =>
-        GameLists.IsScriptId(c.Id) && CountryTagRules.Validate(c.CountryTag) is null && c.HasAnyRole;
+        c.HasUsableId && CountryTagRules.Validate(c.CountryTag) is null && (c.HasAnyRole || c.IsFromGame);
 
     public static IEnumerable<Character> ExportableOf(ModProject project, string tag) =>
         project.Characters
@@ -42,6 +51,10 @@ public static class CharacterExporter
 
     public static string FileNameFor(ModProject project, string tag, IReadOnlySet<string> existingTags) =>
         existingTags.Contains(tag) ? $"{tag}_{project.ModId}.txt" : $"{tag}.txt";
+
+    // the file one character is written to
+    public static string FileNameFor(ModProject project, Character c, IReadOnlySet<string> existingTags) =>
+        c.IsFromGame ? c.GameFile : FileNameFor(project, c.CountryTag, existingTags);
 
     public static IReadOnlyList<ExportFile> BuildFiles(
         ModProject project, IReadOnlySet<string> existingTags, List<string> warnings)
@@ -55,25 +68,29 @@ public static class CharacterExporter
                          $"no valid id or no owner country: {string.Join(", ", skipped.Take(5))}{(skipped.Count > 5 ? ", ..." : "")}.");
         }
 
-        var tags = project.Characters.Where(IsExportable).Select(c => c.CountryTag)
-            .Distinct().OrderBy(t => t, StringComparer.Ordinal).ToList();
+        var byFile = project.Characters.Where(IsExportable)
+            .GroupBy(c => c.Id).Select(g => g.First())   // health check reports duplicates
+            .GroupBy(c => FileNameFor(project, c, existingTags))
+            .OrderBy(g => g.Key, StringComparer.Ordinal);
 
-        foreach (var tag in tags)
+        foreach (var file in byFile)
         {
-            var characters = ExportableOf(project, tag).ToList();
             files.Add(new ExportFile(
-                $"common/characters/{FileNameFor(project, tag, existingTags)}",
-                BuildCharacterFile(characters, warnings),
+                $"common/characters/{file.Key}",
+                BuildCharacterFile(file, warnings),
                 false));
-
         }
 
         if (BuildOnActions(project, existingTags) is { } onActions)
             files.Add(new ExportFile(OnActionsPath(project), onActions, false));
 
-        var loc = BuildLocalisation(project);
+        var loc = BuildLocalisation(project, replace: false);
         if (loc != null)
             files.Add(new ExportFile(LocalisationPath(project), loc, true));
+
+        var replaceLoc = BuildLocalisation(project, replace: true);
+        if (replaceLoc != null)
+            files.Add(new ExportFile(ReplaceLocalisationPath(project), replaceLoc, true));
 
         return files;
     }
@@ -161,7 +178,8 @@ public static class CharacterExporter
     private static void WriteCharacter(StringBuilder sb, Character c, List<string> warnings)
     {
         sb.Append($"\t{c.Id} = {{\n");
-        sb.Append($"\t\tname = {c.Id}\n");
+        if (NameValue(c) is { } name)
+            sb.Append($"\t\tname = {name}\n");
 
         // missing image files are left out, which may leave nothing to write
         var p = c.Portraits;
@@ -181,6 +199,7 @@ public static class CharacterExporter
             if (leader.Expire is { } expire)
                 sb.Append($"\t\t\texpire = \"{expire.ToString("yyyy.M.d", CultureInfo.InvariantCulture)}.1\"\n");
             sb.Append("\t\t\tid = -1\n");
+            WriteExtra(sb, leader.ExtraScript, 3, $"{c.Id}'s other country leader script", warnings);
             sb.Append("\t\t}\n");
         }
 
@@ -194,14 +213,17 @@ public static class CharacterExporter
             if (advisor.Cost is { } cost)
                 sb.Append($"\t\t\tcost = {cost}\n");
 
+            // the game's own advisors keep what they had; new ones may only be hired by their owner
             var allowed = ScriptOrNull(advisor.AllowedScript, $"{c.Id}'s advisor 'allowed' script", warnings)
-                          ?? $"original_tag = {c.CountryTag}";
-            WriteBlock(sb, "allowed", allowed);
+                          ?? (c.IsFromGame ? null : $"original_tag = {c.CountryTag}");
+            if (allowed != null)
+                WriteBlock(sb, "allowed", allowed);
 
             if (ScriptOrNull(advisor.AvailableScript, $"{c.Id}'s advisor 'available' script", warnings) is { } available)
                 WriteBlock(sb, "available", available);
 
             WriteTraits(sb, advisor.Traits);
+            WriteExtra(sb, advisor.ExtraScript, 3, $"{c.Id}'s other advisor script", warnings);
             sb.Append("\t\t}\n");
         }
 
@@ -214,6 +236,7 @@ public static class CharacterExporter
             sb.Append($"\t\t\tdefense_skill = {army.Defense}\n");
             sb.Append($"\t\t\tplanning_skill = {army.Planning}\n");
             sb.Append($"\t\t\tlogistics_skill = {army.Logistics}\n");
+            WriteExtra(sb, army.ExtraScript, 3, $"{c.Id}'s other general script", warnings);
             sb.Append("\t\t}\n");
         }
 
@@ -226,9 +249,11 @@ public static class CharacterExporter
             sb.Append($"\t\t\tdefense_skill = {navy.Defense}\n");
             sb.Append($"\t\t\tmaneuvering_skill = {navy.Maneuvering}\n");
             sb.Append($"\t\t\tcoordination_skill = {navy.Coordination}\n");
+            WriteExtra(sb, navy.ExtraScript, 3, $"{c.Id}'s other admiral script", warnings);
             sb.Append("\t\t}\n");
         }
 
+        WriteExtra(sb, c.ExtraScript, 2, $"{c.Id}'s other script", warnings);
         sb.Append("\t}\n");
     }
 
@@ -266,6 +291,41 @@ public static class CharacterExporter
             sb.Append($"\t\t\ttraits = {{ {string.Join(" ", list)} }}\n");
     }
 
+    // own characters: name = <id>, the key of their localised name. Game characters keep the
+    // game's key; a game character with a plain-text name gets the (possibly changed) text.
+    // A game character without a name line uses its id as the key, and keeps having none.
+    private static string? NameValue(Character c)
+    {
+        if (!c.IsFromGame)
+            return c.Id;
+        if (Blank(c.NameKey))
+            return null;
+        if (GameLists.IsScriptId(c.NameKey))
+            return c.NameKey;
+        var text = c.Name == c.GameName || Blank(c.Name) ? c.NameKey : c.Name.Trim();
+        return $"\"{text.Replace("\"", "")}\"";
+    }
+
+    // a game character renamed in the editor, whose name is a localisation key
+    private static bool NeedsReplaceLocalisation(Character c) =>
+        c.IsFromGame && GameLists.IsScriptId(NameKeyOf(c)) && !Blank(c.Name) && c.Name != c.GameName;
+
+    // the localisation key of a game character's name
+    private static string NameKeyOf(Character c) => Blank(c.NameKey) ? c.Id : c.NameKey;
+
+    // script the editor does not model, indented to sit inside the block
+    private static void WriteExtra(StringBuilder sb, string script, int depth, string what, List<string> warnings)
+    {
+        if (ScriptOrNull(script, what, warnings) is not { } text)
+            return;
+        var indent = new string('\t', depth);
+        foreach (var line in text.Replace("\r\n", "\n").Split('\n'))
+        {
+            if (line.Trim().Length > 0)
+                sb.Append(indent).Append(line.TrimEnd()).Append('\n');
+        }
+    }
+
     private static void WriteBlock(StringBuilder sb, string key, string script)
     {
         sb.Append($"\t\t\t{key} = {{\n");
@@ -290,14 +350,16 @@ public static class CharacterExporter
         return null;
     }
 
-    private static string? BuildLocalisation(ModProject project)
+    private static string? BuildLocalisation(ModProject project, bool replace)
     {
         var lines = new List<string> { "l_english:" };
         foreach (var c in project.Characters.Where(IsExportable).GroupBy(c => c.Id).Select(g => g.First())
                      .OrderBy(c => c.CountryTag, StringComparer.Ordinal))
         {
-            if (!Blank(c.Name))
+            if (!replace && !c.IsFromGame && !Blank(c.Name))
                 lines.Add($" {c.Id}:0 \"{Loc(c.Name)}\"");
+            else if (replace && NeedsReplaceLocalisation(c))
+                lines.Add($" {NameKeyOf(c)}:0 \"{Loc(c.Name)}\"");
         }
 
         return lines.Count == 1 ? null : string.Join("\n", lines) + "\n";

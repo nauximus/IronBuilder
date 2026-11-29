@@ -1,5 +1,6 @@
 using HOI4Builder.Core.Focuses;
 using HOI4Builder.Core.Map;
+using HOI4Builder.Core.Script;
 
 namespace HOI4Builder.Core.Projects;
 
@@ -456,7 +457,7 @@ public static class ProjectHealth
 
             if (c.Id.Length == 0)
                 Error("A character has no id.");
-            else if (!GameLists.IsScriptId(c.Id))
+            else if (!c.HasUsableId)
                 Error($"The character id '{c.Id}' may only use letters, digits, underscores, dots and dashes.");
 
             if (string.IsNullOrWhiteSpace(c.CountryTag))
@@ -469,7 +470,7 @@ public static class ProjectHealth
             if (string.IsNullOrWhiteSpace(c.Name))
                 Warning($"{label} has no name, so the game shows the id.");
 
-            if (!c.HasAnyRole)
+            if (!c.HasAnyRole && !c.IsFromGame)
                 Warning($"{label} has no role (leader, advisor, general or admiral), so it is not exported.");
 
             if (c.Leader is { } leader)
@@ -514,6 +515,54 @@ public static class ProjectHealth
             var badTraits = traits.Where(t => !GameLists.IsScriptId(t)).Distinct().ToList();
             if (badTraits.Count > 0)
                 Warning($"{label} has trait ids that are not valid and are left out: {string.Join(", ", badTraits)}.");
+
+            // traits the game does not have for that role: a typo, a trait for another role, or one the mod defines
+            if (GameTraits.IsAvailable(project.GameInstallFolder))
+            {
+                foreach (var (role, kind, list) in new[]
+                         {
+                             ("leader", TraitRole.CountryLeader, c.Leader?.Traits),
+                             ("advisor", TraitRole.CountryLeader, c.Advisor?.Traits),
+                             ("general", TraitRole.Army, c.ArmyLeader?.Traits),
+                             ("admiral", TraitRole.Navy, c.NavyLeader?.Traits),
+                         })
+                {
+                    var known = GameTraits.For(project.GameInstallFolder, kind);
+                    var unknown = (list ?? new()).Where(GameLists.IsScriptId).Where(t => known.All(k => k.Id != t)).Distinct().ToList();
+                    if (unknown.Count > 0)
+                        Warning($"{label} has {role} traits the game does not define for that role: {string.Join(", ", unknown)}. Fine if the mod defines them.");
+                }
+            }
+
+            if (c.RecruitedAtStart && c.RecruitedByGame)
+                Warning($"{label} is recruited at start by the mod and by the game's history file; untick \"Recruited at start\".");
+
+            foreach (var (what, script) in new[]
+                     {
+                         ("other script", c.ExtraScript), ("other country leader script", c.Leader?.ExtraScript),
+                         ("other advisor script", c.Advisor?.ExtraScript), ("other general script", c.ArmyLeader?.ExtraScript),
+                         ("other admiral script", c.NavyLeader?.ExtraScript),
+                     })
+            {
+                if (!string.IsNullOrWhiteSpace(script) && !PdxParser.TryParse(script, out _, out var error))
+                    Warning($"{label}'s {what} does not parse and is left out: {error.Message}");
+            }
+        }
+
+        // an imported file replaces the game's, so a character deleted here is gone from the game
+        foreach (var file in project.Characters.Where(c => c.IsFromGame).GroupBy(c => c.GameFile))
+        {
+            var tag = Path.GetFileNameWithoutExtension(file.Key);
+            var have = project.Characters.Where(c => c.GameFile == file.Key).Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
+            var missing = CharacterImporter.GameIds(project.GameInstallFolder, tag).Where(id => !have.Contains(id)).ToList();
+            if (missing.Count > 0)
+            {
+                var first = file.First();
+                issues.Add(new HealthIssue(HealthSeverity.Warning,
+                    $"The mod's common/characters/{file.Key} replaces the game's, but {missing.Count} of its characters are no longer in the project " +
+                    $"({string.Join(", ", missing.Take(5))}{(missing.Count > 5 ? ", ..." : "")}); the game's events and focuses that use them will break.",
+                    new HealthTarget(HealthArea.Character, NullIfBlank(first.CountryTag), CharacterId: first.Id)));
+            }
         }
 
         // the game takes the first recruited leader of the ruling ideology; a second one is ignored

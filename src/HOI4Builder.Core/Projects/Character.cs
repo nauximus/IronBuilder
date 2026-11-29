@@ -25,6 +25,32 @@ public sealed class Character
     public ArmyLeaderRole? ArmyLeader { get; set; }
     public NavyLeaderRole? NavyLeader { get; set; }
 
+    // script the editor does not model (instance blocks, scientist roles, gender, a second
+    // advisor role, ...), written into the character block as it is
+    public string ExtraScript { get; set; } = "";
+
+    // ---- set when the character was imported from the game ----
+
+    // the game file it came from, e.g. ENG.txt; export writes it under the same name so the
+    // mod's copy replaces the game's
+    public string GameFile { get; set; } = "";
+
+    // the game's name value: a localisation key (ENG_winston_churchill) or a plain name
+    public string NameKey { get; set; } = "";
+
+    // the English name the game had, so export only overrides it when Name was changed
+    public string GameName { get; set; } = "";
+
+    // the game's history file already recruits the character
+    public bool RecruitedByGame { get; set; }
+
+    [JsonIgnore]
+    public bool IsFromGame => GameFile.Length > 0;
+
+    // new ids stay plain ASCII; a game character keeps whatever id the game gave it
+    [JsonIgnore]
+    public bool HasUsableId => IsFromGame ? GameLists.IsGameId(Id) : GameLists.IsScriptId(Id);
+
     [JsonIgnore]
     public bool HasAnyRole => Leader != null || Advisor != null || ArmyLeader != null || NavyLeader != null;
 
@@ -54,6 +80,7 @@ public sealed class Character
         Advisor = Advisor is null ? null : Advisor.Copy(newId),
         ArmyLeader = ArmyLeader?.Copy(),
         NavyLeader = NavyLeader?.Copy(),
+        ExtraScript = ExtraScript,
     };
 
     public override string ToString() => string.IsNullOrWhiteSpace(Name) ? Id : Name;
@@ -100,7 +127,10 @@ public sealed class CountryLeaderRole
     public List<string> Traits { get; set; } = new();
     public DateOnly? Expire { get; set; }
 
-    public CountryLeaderRole Copy() => new() { SubIdeology = SubIdeology, Traits = new(Traits), Expire = Expire };
+    // role script the editor does not model, written as it is
+    public string ExtraScript { get; set; } = "";
+
+    public CountryLeaderRole Copy() => new() { SubIdeology = SubIdeology, Traits = new(Traits), Expire = Expire, ExtraScript = ExtraScript };
 }
 
 public sealed class AdvisorRole
@@ -129,6 +159,9 @@ public sealed class AdvisorRole
     // trigger script inside available = { }; left out when empty
     public string AvailableScript { get; set; } = "";
 
+    // role script the editor does not model (visible, on_add, ai_will_do, ...), written as it is
+    public string ExtraScript { get; set; } = "";
+
     public AdvisorRole Copy(string newCharacterId) => new()
     {
         Slot = Slot,
@@ -139,6 +172,7 @@ public sealed class AdvisorRole
         Traits = new(Traits),
         AllowedScript = AllowedScript,
         AvailableScript = AvailableScript,
+        ExtraScript = ExtraScript,
     };
 }
 
@@ -152,6 +186,9 @@ public sealed class ArmyLeaderRole
     public int Planning { get; set; } = 1;
     public int Logistics { get; set; } = 1;
     public List<string> Traits { get; set; } = new();
+
+    // role script the editor does not model (legacy_id, visible, ...), written as it is
+    public string ExtraScript { get; set; } = "";
 
     public ArmyLeaderRole Copy()
     {
@@ -169,6 +206,9 @@ public sealed class NavyLeaderRole
     public int Maneuvering { get; set; } = 1;
     public int Coordination { get; set; } = 1;
     public List<string> Traits { get; set; } = new();
+
+    // role script the editor does not model (legacy_id, visible, ...), written as it is
+    public string ExtraScript { get; set; } = "";
 
     public NavyLeaderRole Copy()
     {

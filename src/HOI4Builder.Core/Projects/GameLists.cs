@@ -45,4 +45,8 @@ public static class GameLists
     // ids written into script: letters, digits, underscores, dots and dashes
     public static bool IsScriptId(string? id) =>
         !string.IsNullOrEmpty(id) && id.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '.' or '-');
+
+    // the game's own files also use accented letters in ids (IRE_Éamon_de_valera)
+    public static bool IsGameId(string? id) =>
+        !string.IsNullOrEmpty(id) && id.All(c => char.IsLetterOrDigit(c) || c is '_' or '.' or '-');
 }
