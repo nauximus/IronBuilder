@@ -1,5 +1,6 @@
 using System.Text;
 using HOI4Builder.Core.Focuses;
+using HOI4Builder.Core.Map;
 using HOI4Builder.Core.Script;
 
 namespace HOI4Builder.Core.Projects;
@@ -117,7 +118,42 @@ public static class ModExporter
             written.Add(Path.GetRelativePath(root, target).Replace('\\', '/'));
         }
 
+        var stateFiles = project.StateEdits.Count == 0
+            ? Array.Empty<ExportFile>()
+            : StateExporter.BuildFiles(project, BaseGameIndex.For(project), warnings);
+        foreach (var file in stateFiles)
+            Write(SafeCombine(modFolder, file.RelativePath), file.Text, NoBom);
+
+        RetireStaleStateFiles(modFolder, stateFiles, warnings);
+
         return new ExportResult(modFolder, written, unchanged, warnings);
+    }
+
+    // A state the project no longer changes keeps its old override in the mod, which would
+    // still replace the game's file. Only files carrying the generated marker are retired.
+    private static void RetireStaleStateFiles(string modFolder, IReadOnlyList<ExportFile> current, List<string> warnings)
+    {
+        var dir = SafeCombine(modFolder, "history/states");
+        if (!Directory.Exists(dir))
+            return;
+
+        var keep = current.Select(f => Path.GetFullPath(SafeCombine(modFolder, f.RelativePath))).ToHashSet(StringComparer.Ordinal);
+
+        foreach (var file in Directory.EnumerateFiles(dir, "*.txt").ToList())
+        {
+            if (keep.Contains(Path.GetFullPath(file)))
+                continue;
+
+            bool generated;
+            using (var reader = new StreamReader(file))
+                generated = reader.ReadLine() == StateExporter.GeneratedMarker;
+
+            if (!generated)
+                continue;
+
+            File.Move(file, file + ".bak", overwrite: true);
+            warnings.Add($"Retired history/states/{Path.GetFileName(file)} (the state is back to the game's ownership); kept as .bak.");
+        }
     }
 
     // A renamed or removed country leaves its old files behind, and the game would load two

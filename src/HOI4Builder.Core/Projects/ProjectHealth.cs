@@ -1,4 +1,5 @@
 using HOI4Builder.Core.Focuses;
+using HOI4Builder.Core.Map;
 
 namespace HOI4Builder.Core.Projects;
 
@@ -14,10 +15,11 @@ public enum HealthArea
     Country,    // World Setup > Countries
     FocusTree,  // Country > Focus tree
     Ideology,   // Politics > Ideologies
+    Map,        // World Setup > Map Editor
 }
 
 // Where an issue can be fixed. CountryTag / TreeId narrow it down when the area has a list.
-public sealed record HealthTarget(HealthArea Area, string? CountryTag = null, string? TreeId = null, string? IdeologyId = null);
+public sealed record HealthTarget(HealthArea Area, string? CountryTag = null, string? TreeId = null, string? IdeologyId = null, int? StateId = null);
 
 public sealed record HealthIssue(HealthSeverity Severity, string Message, HealthTarget Target);
 
@@ -40,6 +42,7 @@ public static class ProjectHealth
         CheckCountries(project, issues);
         CheckFocusTrees(project, issues);
         CheckIdeologies(project, issues);
+        CheckStates(project, issues);
 
         int authored = project.Countries.Count
             + project.FocusTrees.Count
@@ -309,6 +312,76 @@ public static class ProjectHealth
 
     private static readonly System.Text.RegularExpressions.Regex ScriptId =
         new("^[a-z][a-z0-9_]*$", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    // Needs the game's states, so it only runs when the install folder has them.
+    private static void CheckStates(ModProject project, List<HealthIssue> issues)
+    {
+        if (project.Countries.Count == 0 && project.StateEdits.Count == 0)
+            return;
+        if (MapData.SourceFolders(project).Count == 0)
+            return;
+
+        var index = BaseGameIndex.For(project);
+        if (index.States.Count == 0)
+            return;
+
+        // start ownership of every state with the project's edits applied
+        var owners = new Dictionary<int, StateOwnership>();
+        foreach (var (id, state) in index.States)
+        {
+            if (StateEditing.Effective(project, state) is { } ownership)
+                owners[id] = ownership;
+        }
+
+        foreach (var (id, edit) in project.StateEdits.OrderBy(e => e.Key))
+        {
+            var target = new HealthTarget(HealthArea.Map, StateId: id);
+            if (!index.States.ContainsKey(id))
+            {
+                issues.Add(new HealthIssue(HealthSeverity.Warning,
+                    $"State {id} has changes but does not exist in the game files, so they can't be exported.", target));
+                continue;
+            }
+
+            var unknown = edit.AllTags().Where(t => !index.Tags.Contains(t) && project.FindCountry(t) is null).ToList();
+            if (unknown.Count > 0)
+            {
+                issues.Add(new HealthIssue(HealthSeverity.Warning,
+                    $"State {id} ({index.States[id].Name}) refers to {string.Join(", ", unknown)}, which is not a country in the game or this project.",
+                    target));
+            }
+        }
+
+        var ownedCount = owners.Values.GroupBy(o => o.Owner).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
+
+        foreach (var country in project.Countries)
+        {
+            var target = new HealthTarget(HealthArea.Country, country.Tag);
+
+            // a country that owns no state does not exist when the game starts
+            if (!index.Tags.Contains(country.Tag) && !ownedCount.ContainsKey(country.Tag))
+            {
+                issues.Add(new HealthIssue(HealthSeverity.Warning,
+                    $"{country.Tag} owns no states, so it will not exist when the game starts. Give it states on the Map Editor.",
+                    new HealthTarget(HealthArea.Map, country.Tag)));
+            }
+
+            if (country.CapitalStateId is { } capital)
+            {
+                if (!index.States.TryGetValue(capital, out var capitalState))
+                {
+                    issues.Add(new HealthIssue(HealthSeverity.Warning,
+                        $"{country.Tag}'s capital, state {capital}, does not exist in the game files.", target));
+                }
+                else if (owners.TryGetValue(capital, out var o) && o.Owner != country.Tag)
+                {
+                    issues.Add(new HealthIssue(HealthSeverity.Warning,
+                        $"{country.Tag}'s capital, state {capital} ({capitalState.Name}), is owned by {o.Owner}.",
+                        new HealthTarget(HealthArea.Map, country.Tag, StateId: capital)));
+                }
+            }
+        }
+    }
 
     private static void CheckIdeologies(ModProject project, List<HealthIssue> issues)
     {

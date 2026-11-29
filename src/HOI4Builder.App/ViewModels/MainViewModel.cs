@@ -181,6 +181,7 @@ public partial class MainViewModel : ViewModelBase
             HealthArea.Country => "countries",
             HealthArea.FocusTree => "focus-tree",
             HealthArea.Ideology => "ideologies",
+            HealthArea.Map => "map-editor",
             _ => "overview",
         };
 
@@ -193,6 +194,9 @@ public partial class MainViewModel : ViewModelBase
 
         if (target.IdeologyId is { } ideologyId && page.ViewModel is IdeologiesViewModel ideologies)
             ideologies.Select(ideologyId);
+
+        if (target.Area == HealthArea.Map && page.ViewModel is MapEditorViewModel map)
+            map.ShowIssue(target.StateId, target.CountryTag);
 
         if (target.TreeId is { } treeId
             && page.ViewModel is FocusEditorViewModel editor

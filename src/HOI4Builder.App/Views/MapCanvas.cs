@@ -38,6 +38,24 @@ public class MapCanvas : Control
     public event Action<int>? ProvinceClicked;
     public event Action<int>? ProvinceHovered;
 
+    // paint mode: a left press and drag reports every province passed over, then the end
+    public event Action<int>? ProvincePainted;
+    public event Action? PaintEnded;
+
+    private bool _paintStroke;
+    private Point _lastPaintPoint;
+
+    public bool IsPainting
+    {
+        get => _isPainting;
+        set
+        {
+            _isPainting = value;
+            Cursor = value ? new Cursor(StandardCursorType.Cross) : Cursor.Default;
+        }
+    }
+    private bool _isPainting;
+
     public ProvinceMap? Provinces
     {
         get => _provinces;
@@ -49,8 +67,9 @@ public class MapCanvas : Control
         }
     }
 
-    // Copies a fully rendered frame (width * height BGRA pixels) into the bitmap.
-    public void SetPixels(int[] pixels, int width, int height)
+    // Copies a rendered frame (width * height BGRA pixels) into the bitmap; with a region,
+    // only those rows and columns are copied.
+    public void SetPixels(int[] pixels, int width, int height, PixelBox? region = null)
     {
         if (_bitmap is null || _bitmap.PixelSize.Width != width || _bitmap.PixelSize.Height != height)
         {
@@ -61,7 +80,13 @@ public class MapCanvas : Control
 
         using (var buffer = _bitmap.Lock())
         {
-            if (buffer.RowBytes == width * 4)
+            if (region is { IsEmpty: false } box)
+            {
+                int columns = box.MaxX - box.MinX + 1;
+                for (int y = box.MinY; y <= box.MaxY; y++)
+                    Marshal.Copy(pixels, y * width + box.MinX, buffer.Address + y * buffer.RowBytes + box.MinX * 4, columns);
+            }
+            else if (buffer.RowBytes == width * 4)
             {
                 Marshal.Copy(pixels, 0, buffer.Address, width * height);
             }
@@ -136,16 +161,35 @@ public class MapCanvas : Control
         base.OnPointerPressed(e);
         Focus();
         _pointerDown = true;
-        _dragging = !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed;   // right/middle drag pans at once
-        _pressPoint = _lastPoint = e.GetPosition(this);
+        bool left = e.GetCurrentPoint(this).Properties.IsLeftButtonPressed;
+        _dragging = !left;   // right/middle drag pans at once
+        _pressPoint = _lastPoint = _lastPaintPoint = e.GetPosition(this);
         e.Pointer.Capture(this);
         e.Handled = true;
+
+        if (left && IsPainting)
+        {
+            _paintStroke = true;
+            ProvincePainted?.Invoke(ProvinceAt(_pressPoint));
+        }
     }
 
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
         var point = e.GetPosition(this);
+
+        if (_pointerDown && _paintStroke)
+        {
+            // sample along the way so a fast drag does not skip small states
+            var from = _lastPaintPoint;
+            int steps = Math.Max(1, (int)(Distance(from, point) / 3));
+            for (int i = 1; i <= steps; i++)
+                ProvincePainted?.Invoke(ProvinceAt(from + (point - from) * ((double)i / steps)));
+            _lastPaintPoint = point;
+            ProvinceHovered?.Invoke(ProvinceAt(point));
+            return;
+        }
 
         if (_pointerDown)
         {
@@ -171,7 +215,12 @@ public class MapCanvas : Control
         if (!_pointerDown)
             return;
 
-        if (!_dragging && e.InitialPressMouseButton == MouseButton.Left)
+        if (_paintStroke)
+        {
+            _paintStroke = false;
+            PaintEnded?.Invoke();
+        }
+        else if (!_dragging && e.InitialPressMouseButton == MouseButton.Left)
             ProvinceClicked?.Invoke(ProvinceAt(e.GetPosition(this)));
 
         _pointerDown = false;

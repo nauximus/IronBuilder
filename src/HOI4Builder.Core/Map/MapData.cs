@@ -11,8 +11,10 @@ public sealed class MapData
         ProvinceMap provinces,
         IReadOnlyList<ProvinceDefinition> definitions,
         IReadOnlyList<StateInfo> states,
-        IReadOnlyDictionary<string, Rgb> countryColors)
+        IReadOnlyDictionary<string, Rgb> countryColors,
+        IReadOnlyDictionary<string, string> countryNames)
     {
+        CountryNames = countryNames;
         Provinces = provinces;
         Definitions = definitions;
         States = states;
@@ -21,6 +23,18 @@ public sealed class MapData
         DefinitionById = new ProvinceDefinition?[provinces.MaxId + 1];
         foreach (var d in definitions)
             DefinitionById[d.Id] = d;
+
+        StateBounds = new PixelBox[states.Count];
+        for (int i = 0; i < states.Count; i++)
+        {
+            var box = PixelBox.Empty;
+            foreach (var p in states[i].Provinces)
+            {
+                if (p > 0 && p <= provinces.MaxId)
+                    box = box.Union(provinces.Bounds[p]);
+            }
+            StateBounds[i] = box;
+        }
 
         StateIndexByProvince = new int[provinces.MaxId + 1];
         Array.Fill(StateIndexByProvince, -1);
@@ -40,6 +54,22 @@ public sealed class MapData
 
     // base colours by tag, from common/countries and colors.txt
     public IReadOnlyDictionary<string, Rgb> CountryColors { get; }
+
+    // tag -> name from the game's localisation (e.g. GER -> Germany); also lists every known tag
+    public IReadOnlyDictionary<string, string> CountryNames { get; }
+
+    // the pixel rectangle of each state, same order as States
+    public PixelBox[] StateBounds { get; }
+
+    public PixelBox BoundsOf(StateInfo state)
+    {
+        for (int i = 0; i < States.Count; i++)
+        {
+            if (ReferenceEquals(States[i], state))
+                return StateBounds[i];
+        }
+        return PixelBox.Empty;
+    }
 
     // indexed by province id; null where definition.csv has no row
     public ProvinceDefinition?[] DefinitionById { get; }
@@ -101,12 +131,13 @@ public sealed class MapData
         foreach (var group in states.GroupBy(s => s.Id).Where(g => g.Count() > 1))
             warnings.Add($"State id {group.Key} is defined in {string.Join(", ", group.Select(s => s.FileName))}.");
 
-        progress?.Invoke("Reading country colours...");
+        progress?.Invoke("Reading countries...");
         var colors = new Dictionary<string, Rgb>(StringComparer.Ordinal);
+        var countryNames = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var folder in folders)
-            ReadCountryColors(folder, colors, warnings);
+            ReadCountries(folder, colors, countryNames, warnings);
 
-        return new MapData(provinces, definitions, states, colors);
+        return new MapData(provinces, definitions, states, colors, countryNames);
     }
 
     private static string? LastExisting(IReadOnlyList<string> folders, params string[] parts)
@@ -145,9 +176,36 @@ public sealed class MapData
         return result;
     }
 
-    private static void ReadCountryColors(string folder, Dictionary<string, Rgb> colors, List<string> warnings)
+    private static void ReadCountries(string folder, Dictionary<string, Rgb> colors, Dictionary<string, string> names, List<string> warnings)
     {
-        foreach (var (tag, commonPath) in CountryImporter.ReadCountryTags(folder, warnings))
+        var tags = CountryImporter.ReadCountryTags(folder, warnings);
+
+        // the plain TAG key in the country localisation is the country's default name
+        var loc = new Dictionary<string, string>(StringComparer.Ordinal);
+        var locDir = Path.Combine(folder, "localisation", "english");
+        if (Directory.Exists(locDir))
+        {
+            foreach (var file in Directory.EnumerateFiles(locDir, "*countries*_l_english.yml", SearchOption.AllDirectories))
+            {
+                try
+                {
+                    foreach (var (key, text) in LocalisationReader.Parse(File.ReadAllText(file)))
+                    {
+                        if (key.Length == 3)
+                            loc[key] = text;
+                    }
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    warnings.Add($"{file} could not be read: {ex.Message}");
+                }
+            }
+        }
+
+        foreach (var tag in tags.Keys)
+            names[tag] = loc.TryGetValue(tag, out var name) && !string.IsNullOrWhiteSpace(name) ? name : names.GetValueOrDefault(tag, tag);
+
+        foreach (var (tag, commonPath) in tags)
         {
             if (commonPath is null)
                 continue;

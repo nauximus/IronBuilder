@@ -1,5 +1,6 @@
 using HOI4Builder.Core.Editing;
 using HOI4Builder.Core.Focuses;
+using HOI4Builder.Core.Map;
 
 namespace HOI4Builder.Core.Projects;
 
@@ -36,6 +37,9 @@ public sealed class ModProject
     public List<FocusTree> UnassignedTrees() => FocusTrees.Where(t => t.CountryTag is null).ToList();
 
     public HashSet<string> ProtectedFiles { get; } = new();
+
+    // start-of-game ownership the project changes, by state id; states not listed keep the game's
+    public Dictionary<int, StateOwnership> StateEdits { get; } = new();
 
     public UndoStack History { get; } = new();
 

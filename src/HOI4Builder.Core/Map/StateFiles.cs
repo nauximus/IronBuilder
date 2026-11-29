@@ -9,6 +9,7 @@ public sealed class StateInfo
 {
     public int Id { get; init; }
     public string FileName { get; init; } = "";     // e.g. "64-Brandenburg.txt"
+    public string SourceFolder { get; set; } = "";  // the game or mod folder the file came from
     public string NameKey { get; init; } = "";      // e.g. STATE_64
     public string Name { get; set; } = "";          // localised, falls back to the key
     public long Manpower { get; init; }
@@ -96,7 +97,10 @@ public static class StateFiles
             try
             {
                 if (Parse(name, File.ReadAllText(file), warnings) is { } state)
+                {
+                    state.SourceFolder = folder;
                     result[name] = state;
+                }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {

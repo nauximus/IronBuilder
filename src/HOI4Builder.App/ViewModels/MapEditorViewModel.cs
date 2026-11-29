@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using HOI4Builder.Core.Editing;
 using HOI4Builder.Core.Map;
 using HOI4Builder.Core.Projects;
 
@@ -20,6 +22,28 @@ public enum MapMode
 }
 
 public sealed record MapModeOption(MapMode Mode, string Title);
+
+// What a left click or drag on the map does.
+public enum MapTool
+{
+    Select,
+    Owner,
+    AddCore,
+    RemoveCore,
+    AddClaim,
+    RemoveClaim,
+    Controller,
+}
+
+public sealed record MapToolOption(MapTool Tool, string Title, string Hint);
+
+public sealed record CountryOption(string Tag, string Display)
+{
+    public override string ToString() => Display;
+}
+
+// a core or claim row in the selection panel
+public sealed record TagRow(string Tag, string Display, bool IsCore);
 
 public partial class MapEditorViewModel : ViewModelBase
 {
@@ -44,16 +68,18 @@ public partial class MapEditorViewModel : ViewModelBase
     private readonly ModProject _project;
     private bool _loadStarted;
     private int[]? _pixels;
+    private int? _pendingState;
+
+    // the brush stroke in progress: one command per state, pushed to the history as one step
+    private readonly List<IEditCommand> _stroke = new();
+    private readonly HashSet<int> _strokeStates = new();
 
     public MapEditorViewModel(ModProject project)
     {
         _project = project;
-        project.History.Changed += () =>
-        {
-            // country colours can change on the Countries page
-            if (Map != null && SelectedMode.Mode == MapMode.Political)
-                Redraw();
-        };
+        _selectedMode = Modes[0];
+        _selectedTool = Tools[0];
+        project.History.Changed += OnHistoryChanged;
     }
 
     public IReadOnlyList<MapModeOption> Modes { get; } = new[]
@@ -64,8 +90,32 @@ public partial class MapEditorViewModel : ViewModelBase
         new MapModeOption(MapMode.Terrain, "Terrain"),
     };
 
+    public IReadOnlyList<MapToolOption> Tools { get; } = new[]
+    {
+        new MapToolOption(MapTool.Select, "Select", "Click a province to select its state."),
+        new MapToolOption(MapTool.Owner, "Paint owner", "Click or drag over states to give them to the country."),
+        new MapToolOption(MapTool.AddCore, "Add core", "Click or drag to make the states cores of the country."),
+        new MapToolOption(MapTool.RemoveCore, "Remove core", "Click or drag to remove the country's cores."),
+        new MapToolOption(MapTool.AddClaim, "Add claim", "Click or drag to give the country claims on the states."),
+        new MapToolOption(MapTool.RemoveClaim, "Remove claim", "Click or drag to remove the country's claims."),
+        new MapToolOption(MapTool.Controller, "Paint controller", "Click or drag to have the country occupy the states at the start."),
+    };
+
     [ObservableProperty]
     private MapModeOption _selectedMode = null!;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsPainting), nameof(ToolHint))]
+    private MapToolOption _selectedTool = null!;
+
+    public bool IsPainting => SelectedTool is { Tool: not MapTool.Select };
+    public string ToolHint => SelectedTool?.Hint ?? "";
+
+    // every country the map knows: the game's tags plus the project's own
+    public ObservableCollection<CountryOption> Countries { get; } = new();
+
+    [ObservableProperty]
+    private CountryOption? _brushCountry;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasMap))]
@@ -88,6 +138,9 @@ public partial class MapEditorViewModel : ViewModelBase
     [ObservableProperty]
     private string _hoverText = "";
 
+    [ObservableProperty]
+    private string _editCountText = "";
+
     // ---- selection ----
 
     [ObservableProperty]
@@ -95,17 +148,29 @@ public partial class MapEditorViewModel : ViewModelBase
     private int _selectedProvince;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasState))]
     private StateInfo? _selectedState;
 
     public bool HasSelection => SelectedProvince > 0;
+    public bool HasState => SelectedState is { Owner: not null };
 
     [ObservableProperty] private string _provinceText = "";
     [ObservableProperty] private string _stateTitle = "";
     [ObservableProperty] private string _stateDetails = "";
-    [ObservableProperty] private string _ownershipText = "";
+    [ObservableProperty] private bool _isEdited;
 
-    // the rendered map, replaced whenever mode, selection or data changes
-    public event Action<int[], int, int>? PixelsChanged;
+    public ObservableCollection<TagRow> Cores { get; } = new();
+    public ObservableCollection<TagRow> Claims { get; } = new();
+
+    private bool _syncingPanel;
+
+    [ObservableProperty] private CountryOption? _panelOwner;
+    [ObservableProperty] private CountryOption? _panelController;   // null = the owner
+    [ObservableProperty] private CountryOption? _coreToAdd;
+    [ObservableProperty] private CountryOption? _claimToAdd;
+
+    // the rendered map: full pixels, its size, and the rectangle that changed (null = all)
+    public event Action<int[], int, int, PixelBox?>? PixelsChanged;
 
     // ---- loading ----
 
@@ -122,6 +187,7 @@ public partial class MapEditorViewModel : ViewModelBase
     private Task Reload()
     {
         _loadStarted = true;
+        BaseGameIndex.ClearCache();
         return LoadAsync();
     }
 
@@ -143,8 +209,18 @@ public partial class MapEditorViewModel : ViewModelBase
             Map = map;
             _pixels = new int[map.Provinces.Width * map.Provinces.Height];
             SelectedMode ??= Modes[0];
+            SelectedTool ??= Tools[0];
+            SyncCountries();
             SelectProvince(0);
+
+            if (_pendingState is { } pending)
+            {
+                _pendingState = null;
+                SelectState(pending);
+            }
+
             Redraw();
+            UpdateEditCount();
 
             StatusText = $"{map.Definitions.Count} provinces, {map.States.Count} states, loaded in {sw.Elapsed.TotalSeconds:0.0} s" +
                          (warnings.Count > 0 ? $", {warnings.Count} warnings (first: {warnings[0]})" : "");
@@ -160,11 +236,76 @@ public partial class MapEditorViewModel : ViewModelBase
         }
     }
 
+    // A health issue's link: show a state, and/or get ready to paint for a country.
+    public void ShowIssue(int? stateId, string? tag)
+    {
+        if (tag != null)
+        {
+            SelectedTool = Tools.First(t => t.Tool == MapTool.Owner);
+            BrushCountry = Countries.FirstOrDefault(c => c.Tag == tag) ?? BrushCountry;
+        }
+
+        if (stateId is { } id)
+        {
+            if (Map is null)
+                _pendingState = id;
+            else
+                SelectState(id);
+        }
+    }
+
+    private void SelectState(int stateId)
+    {
+        if (Map?.States.FirstOrDefault(s => s.Id == stateId) is { Provinces.Count: > 0 } state)
+            SelectProvince(state.Provinces[0]);
+    }
+
+    private void SyncCountries()
+    {
+        if (Map is not { } map)
+            return;
+
+        var wanted = map.CountryNames.Keys
+            .Concat(_project.Countries.Select(c => c.Tag))
+            .Distinct()
+            .OrderBy(t => t, StringComparer.Ordinal)
+            .Select(t => new CountryOption(t, $"{t} - {CountryName(t)}"))
+            .ToList();
+
+        if (wanted.SequenceEqual(Countries))
+            return;
+
+        var brush = BrushCountry?.Tag;
+        Countries.Clear();
+        foreach (var c in wanted)
+            Countries.Add(c);
+
+        BrushCountry = Countries.FirstOrDefault(c => c.Tag == brush)
+                       ?? Countries.FirstOrDefault(c => _project.Countries.Any(p => p.Tag == c.Tag))
+                       ?? Countries.FirstOrDefault();
+    }
+
     partial void OnSelectedModeChanged(MapModeOption value) => Redraw();
+
+    private void OnHistoryChanged()
+    {
+        if (Map is null)
+            return;
+
+        SyncCountries();
+        SelectProvince(SelectedProvince, redraw: false);
+        UpdateEditCount();
+        Redraw();
+    }
+
+    private void UpdateEditCount() =>
+        EditCountText = _project.StateEdits.Count == 0 ? "No states changed" : $"{_project.StateEdits.Count} states changed";
 
     // ---- interaction ----
 
-    public void SelectProvince(int provinceId)
+    public void SelectProvince(int provinceId) => SelectProvince(provinceId, redraw: true);
+
+    private void SelectProvince(int provinceId, bool redraw)
     {
         if (Map is not { } map)
             return;
@@ -178,26 +319,57 @@ public partial class MapEditorViewModel : ViewModelBase
             : $"Province {definition.Id}: {definition.Kind.ToString().ToLowerInvariant()}, {definition.Terrain}" +
               (definition.Coastal ? ", coastal" : "") + $", continent {definition.Continent}";
 
-        if (SelectedState is { } state)
-        {
-            StateTitle = $"{state.Name} (state {state.Id})";
-            StateDetails = $"{state.Category}, manpower {state.Manpower:N0}, {state.Provinces.Count} provinces" +
-                           (state.Impassable ? ", impassable" : "") + $"\n{state.FileName}";
-            OwnershipText =
-                $"Owner: {CountryLabel(state.Owner)}\n" +
-                $"Cores: {List(state.Cores)}\n" +
-                $"Claims: {List(state.Claims)}\n" +
-                $"Controller: {(state.Controller is null ? "same as owner" : CountryLabel(state.Controller))}";
-        }
-        else
-        {
-            StateTitle = definition is null ? "" : "No state (sea or unassigned)";
-            StateDetails = "";
-            OwnershipText = "";
-        }
+        SyncPanel();
 
-        Redraw();
+        if (redraw)
+            Redraw();
     }
+
+    // Fills the selection panel from the selected state's effective ownership.
+    private void SyncPanel()
+    {
+        _syncingPanel = true;
+        try
+        {
+            Cores.Clear();
+            Claims.Clear();
+
+            if (SelectedState is { } state)
+            {
+                var o = StateEditing.Effective(_project, state);
+                IsEdited = _project.StateEdits.ContainsKey(state.Id);
+                StateTitle = $"{state.Name} (state {state.Id})";
+                StateDetails = $"{state.Category}, manpower {state.Manpower:N0}, {state.Provinces.Count} provinces" +
+                               (state.Impassable ? ", impassable" : "") + $"\n{state.FileName}";
+
+                PanelOwner = o is null ? null : Option(o.Owner);
+                PanelController = o?.Controller is { } c ? Option(c) : null;
+
+                foreach (var t in o?.Cores ?? Array.Empty<string>())
+                    Cores.Add(new TagRow(t, $"{t} - {CountryName(t)}", true));
+                foreach (var t in o?.Claims ?? Array.Empty<string>())
+                    Claims.Add(new TagRow(t, $"{t} - {CountryName(t)}", false));
+            }
+            else
+            {
+                IsEdited = false;
+                StateTitle = SelectedProvince > 0 ? "No state (sea or unassigned)" : "";
+                StateDetails = "";
+                PanelOwner = null;
+                PanelController = null;
+            }
+
+            CoreToAdd = null;
+            ClaimToAdd = null;
+        }
+        finally
+        {
+            _syncingPanel = false;
+        }
+    }
+
+    private CountryOption Option(string tag) =>
+        Countries.FirstOrDefault(c => c.Tag == tag) ?? new CountryOption(tag, $"{tag} - {CountryName(tag)}");
 
     public void Hover(int provinceId)
     {
@@ -208,20 +380,120 @@ public partial class MapEditorViewModel : ViewModelBase
         }
 
         var state = map.StateOfProvince(provinceId);
+        var owner = state is null ? null : StateEditing.Effective(_project, state)?.Owner;
         HoverText = state is null
             ? $"Province {provinceId}"
-            : $"Province {provinceId} · {state.Name} ({state.Id}) · {CountryLabel(state.Owner)}";
+            : $"Province {provinceId} · {state.Name} ({state.Id}) · {(owner is null ? "no owner" : $"{owner} - {CountryName(owner)}")}";
     }
 
-    private string CountryLabel(string? tag)
+    private string CountryName(string tag)
     {
-        if (string.IsNullOrEmpty(tag))
-            return "none";
-        var country = _project.FindCountry(tag);
-        return country is null || country.Name == tag ? tag : $"{tag} ({country.Name})";
+        if (_project.FindCountry(tag) is { } country && country.Name != tag)
+            return country.Name;
+        return Map?.CountryNames.GetValueOrDefault(tag) ?? tag;
     }
 
-    private static string List(IReadOnlyCollection<string> tags) => tags.Count == 0 ? "none" : string.Join(", ", tags);
+    // ---- editing from the panel ----
+
+    private void Edit(Func<StateOwnership, StateOwnership> change, string description)
+    {
+        if (SelectedState is not { } state)
+            return;
+        if (StateEditing.Change(_project, state, change, description) is { } command)
+            _project.History.Execute(command);
+    }
+
+    partial void OnPanelOwnerChanged(CountryOption? value)
+    {
+        if (_syncingPanel || value is null || SelectedState is not { } s)
+            return;
+        Edit(o => o.WithOwner(value.Tag), $"Give {s.Name} to {value.Tag}");
+    }
+
+    partial void OnPanelControllerChanged(CountryOption? value)
+    {
+        if (_syncingPanel || SelectedState is not { } s)
+            return;
+        Edit(o => o.WithController(value?.Tag), value is null ? $"{s.Name} controlled by its owner" : $"{value.Tag} controls {s.Name}");
+    }
+
+    [RelayCommand]
+    private void ClearController() => PanelController = null;
+
+    partial void OnCoreToAddChanged(CountryOption? value)
+    {
+        if (_syncingPanel || value is null || SelectedState is not { } s)
+            return;
+        Edit(o => o.WithCore(value.Tag, true), $"Add {value.Tag} core on {s.Name}");
+    }
+
+    partial void OnClaimToAddChanged(CountryOption? value)
+    {
+        if (_syncingPanel || value is null || SelectedState is not { } s)
+            return;
+        Edit(o => o.WithClaim(value.Tag, true), $"Add {value.Tag} claim on {s.Name}");
+    }
+
+    [RelayCommand]
+    private void RemoveTag(TagRow row)
+    {
+        if (SelectedState is not { } s)
+            return;
+        Edit(o => row.IsCore ? o.WithCore(row.Tag, false) : o.WithClaim(row.Tag, false),
+            row.IsCore ? $"Remove {row.Tag} core on {s.Name}" : $"Remove {row.Tag} claim on {s.Name}");
+    }
+
+    [RelayCommand]
+    private void RevertState()
+    {
+        if (SelectedState is { } s && _project.StateEdits.ContainsKey(s.Id))
+            _project.History.Execute(new SetStateOwnershipCommand(_project, s.Id, null, $"Revert {s.Name} to the game's ownership"));
+    }
+
+    // ---- painting ----
+
+    // Called for every province the pointer passes over during a paint stroke.
+    public void Paint(int provinceId)
+    {
+        if (Map is not { } map || !IsPainting || BrushCountry is not { } brush)
+            return;
+        if (map.StateOfProvince(provinceId) is not { } state || !_strokeStates.Add(state.Id))
+            return;
+
+        var tag = brush.Tag;
+        Func<StateOwnership, StateOwnership> change = SelectedTool.Tool switch
+        {
+            MapTool.Owner => o => o.WithOwner(tag),
+            MapTool.AddCore => o => o.WithCore(tag, true),
+            MapTool.RemoveCore => o => o.WithCore(tag, false),
+            MapTool.AddClaim => o => o.WithClaim(tag, true),
+            MapTool.RemoveClaim => o => o.WithClaim(tag, false),
+            MapTool.Controller => o => o.WithController(tag),
+            _ => o => o,
+        };
+
+        if (StateEditing.Change(_project, state, change, SelectedTool.Title) is not { } command)
+            return;
+
+        // applied now for feedback; the whole stroke enters the history when it ends
+        command.Do();
+        _stroke.Add(command);
+        Redraw(map.BoundsOf(state).Grow(1, map.Provinces.Width, map.Provinces.Height));
+    }
+
+    public void EndStroke()
+    {
+        _strokeStates.Clear();
+        if (_stroke.Count == 0)
+            return;
+
+        var description = $"{SelectedTool.Title} {BrushCountry?.Tag}: {_stroke.Count} state{(_stroke.Count == 1 ? "" : "s")}";
+        var combined = StateEditing.Combine(_stroke, description)!;
+        _stroke.Clear();
+
+        // doing it again is harmless: each command stores a value rather than toggling one
+        _project.History.Execute(combined);
+    }
 
     // ---- drawing ----
 
@@ -229,17 +501,21 @@ public partial class MapEditorViewModel : ViewModelBase
     public void RepaintIfLoaded()
     {
         if (Map is { } map && _pixels != null)
-            PixelsChanged?.Invoke(_pixels, map.Provinces.Width, map.Provinces.Height);
+            PixelsChanged?.Invoke(_pixels, map.Provinces.Width, map.Provinces.Height, null);
     }
 
-    private void Redraw()
+    private void Redraw(PixelBox? region = null)
     {
         if (Map is not { } map || _pixels is null || SelectedMode is null)
             return;
 
         var style = BuildStyle(map, SelectedMode.Mode);
-        MapRenderer.Render(map.Provinces, style, _pixels);
-        PixelsChanged?.Invoke(_pixels, map.Provinces.Width, map.Provinces.Height);
+        if (region is { } box)
+            MapRenderer.Render(map.Provinces, style, _pixels, box);
+        else
+            MapRenderer.Render(map.Provinces, style, _pixels);
+
+        PixelsChanged?.Invoke(_pixels, map.Provinces.Width, map.Provinces.Height, region);
     }
 
     private MapStyle BuildStyle(MapData map, MapMode mode)
@@ -248,19 +524,27 @@ public partial class MapEditorViewModel : ViewModelBase
         var colors = new int[count];
         colors[0] = UnknownColor;
 
-        // owner index per province: -1 for sea/unowned, so country borders follow owners
+        // effective ownership per state, worked out once per frame
+        var ownership = new StateOwnership?[map.States.Count];
+        for (int i = 0; i < map.States.Count; i++)
+            ownership[i] = StateEditing.Effective(_project, map.States[i]);
+
         var ownerGroup = new int[count];
         var stateGroup = new int[count];
         var ownerIndex = new Dictionary<string, int>(StringComparer.Ordinal);
+        var colorCache = new Dictionary<string, int>(StringComparer.Ordinal);
 
         for (int id = 1; id < count; id++)
         {
             var d = map.DefinitionById[id];
-            var state = map.StateOfProvince(id);
-            stateGroup[id] = map.StateIndexByProvince[id];
+            int si = map.StateIndexByProvince[id];
+            var state = si >= 0 ? map.States[si] : null;
+            var owner = si >= 0 ? ownership[si]?.Owner : null;
+
+            stateGroup[id] = si;
             ownerGroup[id] = -1;
 
-            if (state?.Owner is { } owner)
+            if (owner != null)
             {
                 if (!ownerIndex.TryGetValue(owner, out var oi))
                     ownerIndex[owner] = oi = ownerIndex.Count;
@@ -281,7 +565,7 @@ public partial class MapEditorViewModel : ViewModelBase
                 {
                     MapMode.Political => state is null ? UnownedColor
                         : state.Impassable ? ImpassableColor
-                        : state.Owner is { } tag ? CountryColor(map, tag)
+                        : owner is { } tag ? (colorCache.TryGetValue(tag, out var c) ? c : colorCache[tag] = CountryColor(map, tag))
                         : UnownedColor,
                     MapMode.States => state is null ? UnownedColor : MapRenderer.ColorFor(state.Id),
                     MapMode.Provinces => MapRenderer.Argb(d.R, d.G, d.B),
@@ -325,6 +609,8 @@ public partial class MapEditorViewModel : ViewModelBase
         if (country != null && (!baseGame || country.MapColor != new Country(tag, tag).MapColor))
             return MapRenderer.Argb(country.MapColor.R, country.MapColor.G, country.MapColor.B);
 
-        return baseGame ? MapRenderer.Argb(baseColor.R, baseColor.G, baseColor.B) : MapRenderer.ColorFor(tag.Aggregate(0, (h, c) => h * 31 + c));
+        return baseGame
+            ? MapRenderer.Argb(baseColor.R, baseColor.G, baseColor.B)
+            : MapRenderer.ColorFor(tag.Aggregate(0, (h, ch) => h * 31 + ch));
     }
 }

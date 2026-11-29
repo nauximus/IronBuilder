@@ -4,6 +4,7 @@ using System.Reflection.Metadata.Ecma335;
 using System.Text;
 using System.Text.Json;
 using HOI4Builder.Core.Focuses;
+using HOI4Builder.Core.Map;
 using HOI4Builder.Core.Script;
 
 namespace HOI4Builder.Core.Projects;
@@ -38,6 +39,16 @@ internal sealed class ProjectDto
     public List<IdeologyDto>? Ideologies { get; set; }
     public List<TreeDto>? FocusTrees { get; set; }
     public List<string>? ProtectedFiles { get; set; }
+    public List<StateEditDto>? StateEdits { get; set; }
+}
+
+internal sealed class StateEditDto
+{
+    public int Id { get; set; }
+    public string Owner { get; set; } = "";
+    public string? Controller { get; set; }
+    public List<string>? Cores { get; set; }
+    public List<string>? Claims { get; set; }
 }
 
 internal sealed class TreeDto
@@ -150,6 +161,14 @@ public static class ProjectFile
             Countries = project.Countries.Select(ToDto).ToList(),
             FocusTrees = new List<TreeDto>(),
             ProtectedFiles = project.ProtectedFiles.OrderBy(f => f, StringComparer.Ordinal).ToList(),
+            StateEdits = project.StateEdits.OrderBy(e => e.Key).Select(e => new StateEditDto
+            {
+                Id = e.Key,
+                Owner = e.Value.Owner,
+                Controller = e.Value.Controller,
+                Cores = e.Value.Cores.ToList(),
+                Claims = e.Value.Claims.ToList(),
+            }).ToList(),
         };
 
         foreach (var tree in project.FocusTrees)
@@ -242,6 +261,12 @@ public static class ProjectFile
         
         foreach (var file in dto.ProtectedFiles ?? new List<string>())
             project.ProtectedFiles.Add(file);
+
+        foreach (var edit in dto.StateEdits ?? new List<StateEditDto>())
+        {
+            if (edit.Id > 0 && !string.IsNullOrWhiteSpace(edit.Owner))
+                project.StateEdits[edit.Id] = new StateOwnership(edit.Owner, edit.Controller, edit.Cores ?? new(), edit.Claims ?? new());
+        }
         project.EnsureCountriesForTrees();
 
         return project;

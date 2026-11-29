@@ -1,5 +1,22 @@
 namespace HOI4Builder.Core.Map;
 
+// An inclusive rectangle of pixels.
+public readonly record struct PixelBox(int MinX, int MinY, int MaxX, int MaxY)
+{
+    public static readonly PixelBox Empty = new(0, 0, -1, -1);
+
+    public bool IsEmpty => MaxX < MinX || MaxY < MinY;
+
+    public PixelBox Union(PixelBox other) =>
+        IsEmpty ? other
+        : other.IsEmpty ? this
+        : new PixelBox(Math.Min(MinX, other.MinX), Math.Min(MinY, other.MinY), Math.Max(MaxX, other.MaxX), Math.Max(MaxY, other.MaxY));
+
+    // grown by n pixels and clipped to the map
+    public PixelBox Grow(int n, int width, int height) =>
+        IsEmpty ? this : new PixelBox(Math.Max(0, MinX - n), Math.Max(0, MinY - n), Math.Min(width - 1, MaxX + n), Math.Min(height - 1, MaxY + n));
+}
+
 // The province layout of the map as a raster of province ids, one per pixel.
 // Index 0 means the pixel's colour is not in definition.csv.
 public sealed class ProvinceMap
@@ -10,6 +27,40 @@ public sealed class ProvinceMap
         Height = height;
         Ids = ids;
         MaxId = maxId;
+        Bounds = ComputeBounds(width, height, ids, maxId);
+    }
+
+    // the pixel rectangle each province covers, indexed by id; Empty for unused ids
+    public PixelBox[] Bounds { get; }
+
+    private static PixelBox[] ComputeBounds(int width, int height, ushort[] ids, int maxId)
+    {
+        var minX = new int[maxId + 1];
+        var minY = new int[maxId + 1];
+        var maxX = new int[maxId + 1];
+        var maxY = new int[maxId + 1];
+        Array.Fill(minX, int.MaxValue);
+        Array.Fill(minY, int.MaxValue);
+        Array.Fill(maxX, -1);
+        Array.Fill(maxY, -1);
+
+        for (int y = 0; y < height; y++)
+        {
+            int row = y * width;
+            for (int x = 0; x < width; x++)
+            {
+                int id = ids[row + x];
+                if (x < minX[id]) minX[id] = x;
+                if (x > maxX[id]) maxX[id] = x;
+                if (y < minY[id]) minY[id] = y;
+                if (y > maxY[id]) maxY[id] = y;
+            }
+        }
+
+        var result = new PixelBox[maxId + 1];
+        for (int id = 0; id <= maxId; id++)
+            result[id] = maxX[id] < 0 ? PixelBox.Empty : new PixelBox(minX[id], minY[id], maxX[id], maxY[id]);
+        return result;
     }
 
     public int Width { get; }

@@ -32,10 +32,17 @@ public static class MapRenderer
     // Fills target (width * height) with the province map drawn in the given style.
     // Each pixel compares itself with the pixel to its right and below, which is enough
     // for a one pixel wide border along every edge.
-    public static void Render(ProvinceMap map, MapStyle style, int[] target)
+    public static void Render(ProvinceMap map, MapStyle style, int[] target) =>
+        Render(map, style, target, new PixelBox(0, 0, map.Width - 1, map.Height - 1));
+
+    // Redraws only the given rectangle (for example one state after an edit). Pixels just
+    // outside it are not touched, so callers grow the box by one pixel to refresh borders.
+    public static void Render(ProvinceMap map, MapStyle style, int[] target, PixelBox region)
     {
         int width = map.Width;
         int height = map.Height;
+        if (region.IsEmpty)
+            return;
         var ids = map.Ids;
         var colors = style.ColorByProvince;
         var major = style.MajorGroup;
@@ -54,12 +61,12 @@ public static class MapRenderer
                 lit[i] = Mix(colors[i], unchecked((int)0xFFFFFFFF), 0.35);
         }
 
-        for (int y = 0; y < height; y++)
+        for (int y = region.MinY; y <= region.MaxY; y++)
         {
             int row = y * width;
             bool lastRow = y == height - 1;
 
-            for (int x = 0; x < width; x++)
+            for (int x = region.MinX; x <= region.MaxX; x++)
             {
                 int i = row + x;
                 int id = ids[i];

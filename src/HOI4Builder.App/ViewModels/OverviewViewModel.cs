@@ -23,6 +23,7 @@ public sealed record HealthIssueItem(HealthIssue Issue)
     {
         HealthArea.Country => "Open country",
         HealthArea.Ideology => "Open ideology",
+        HealthArea.Map => "Open map",
         _ => "Open focus tree",
     };
 }

@@ -5,51 +5,167 @@
              x:Class="HOI4Builder.App.Views.MapEditorView"
              x:DataType="vm:MapEditorViewModel">
 
+    <UserControl.Styles>
+        <Style Selector="Grid.field">
+            <Setter Property="Margin" Value="0,2" />
+        </Style>
+        <Style Selector="TextBlock.badge">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="#d29922" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+    </UserControl.Styles>
+
     <DockPanel>
 
         <!-- toolbar -->
         <Border DockPanel.Dock="Top" Padding="8,6">
-            <Grid ColumnDefinitions="Auto,12,Auto,8,Auto,8,Auto,12,*">
+            <Grid ColumnDefinitions="Auto,12,Auto,6,Auto,12,Auto,6,Auto,6,Auto,6,Auto,12,*">
                 <TextBlock Grid.Column="0" Classes="page-title" Text="Map Editor" VerticalAlignment="Center" />
-                <ComboBox Grid.Column="2"
-                          MinWidth="130"
-                          ItemsSource="{Binding Modes}"
-                          SelectedItem="{Binding SelectedMode}"
-                          IsEnabled="{Binding HasMap}">
+
+                <ComboBox Grid.Column="2" MinWidth="110"
+                          ItemsSource="{Binding Modes}" SelectedItem="{Binding SelectedMode}"
+                          IsEnabled="{Binding HasMap}" ToolTip.Tip="Map mode">
                     <ComboBox.ItemTemplate>
                         <DataTemplate x:DataType="vm:MapModeOption">
                             <TextBlock Text="{Binding Title}" />
                         </DataTemplate>
                     </ComboBox.ItemTemplate>
                 </ComboBox>
-                <Button Grid.Column="4" Content="Fit map" Click="OnFit" IsEnabled="{Binding HasMap}" />
-                <Button Grid.Column="6" Content="Reload" Command="{Binding ReloadCommand}" IsEnabled="{Binding !IsLoading}" />
-                <TextBlock Grid.Column="8" Classes="hint" Text="{Binding StatusText}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                <Button Grid.Column="4" Content="Fit" Click="OnFit" IsEnabled="{Binding HasMap}" />
+
+                <ComboBox Grid.Column="6" MinWidth="130"
+                          ItemsSource="{Binding Tools}" SelectedItem="{Binding SelectedTool}"
+                          IsEnabled="{Binding HasMap}" ToolTip.Tip="{Binding ToolHint}">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:MapToolOption">
+                            <TextBlock Text="{Binding Title}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <ComboBox Grid.Column="8" Width="210"
+                          ItemsSource="{Binding Countries}" SelectedItem="{Binding BrushCountry}"
+                          IsEnabled="{Binding HasMap}" IsVisible="{Binding IsPainting}"
+                          IsTextSearchEnabled="True" ToolTip.Tip="The country the brush paints for (type a tag to jump)">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:CountryOption">
+                            <TextBlock Text="{Binding Display}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <Button Grid.Column="10" Content="Reload" Command="{Binding ReloadCommand}" IsEnabled="{Binding !IsLoading}"
+                        ToolTip.Tip="Read the map and state files from disk again" />
+                <TextBlock Grid.Column="12" Classes="hint" Text="{Binding EditCountText}" />
+                <TextBlock Grid.Column="14" Classes="hint" Text="{Binding StatusText}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
             </Grid>
         </Border>
 
         <!-- hover line -->
         <Border DockPanel.Dock="Bottom" Padding="8,3">
-            <TextBlock Classes="hint" Text="{Binding HoverText}" />
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Classes="hint" Text="{Binding HoverText}" />
+                <TextBlock Grid.Column="1" Classes="hint" Text="{Binding ToolHint}" />
+            </Grid>
         </Border>
 
         <!-- selection details -->
-        <Border DockPanel.Dock="Right" Width="270" Padding="10,4,10,8"
+        <Border DockPanel.Dock="Right" Width="290" Padding="10,4,10,8"
                 BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1,0,0,0">
-            <StackPanel Spacing="4">
-                <TextBlock Classes="section-heading" Text="Selection" />
-                <TextBlock Classes="hint"
-                           Text="Click a province to select it and its state. Drag or use the right mouse button to pan, the wheel to zoom."
-                           IsVisible="{Binding !HasSelection}" />
+            <ScrollViewer>
+                <StackPanel Spacing="4">
+                    <TextBlock Classes="section-heading" Text="Selection" />
+                    <TextBlock Classes="hint"
+                               Text="Select a province to see and edit its state. Drag with the right mouse button to pan, use the wheel to zoom."
+                               IsVisible="{Binding !HasSelection}" />
 
-                <StackPanel Spacing="4" IsVisible="{Binding HasSelection}">
-                    <TextBlock Text="{Binding StateTitle}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                    <TextBlock Classes="hint" Text="{Binding StateDetails}" />
-                    <TextBlock Text="{Binding OwnershipText}" TextWrapping="Wrap" Margin="0,4,0,0" />
-                    <Separator Margin="0,4" />
-                    <TextBlock Classes="hint" Text="{Binding ProvinceText}" />
+                    <StackPanel Spacing="4" IsVisible="{Binding HasSelection}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <TextBlock Text="{Binding StateTitle}" FontWeight="SemiBold" TextWrapping="Wrap" MaxWidth="200" />
+                            <TextBlock Classes="badge" Text="CHANGED" IsVisible="{Binding IsEdited}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Classes="hint" Text="{Binding StateDetails}" />
+
+                        <StackPanel Spacing="2" IsVisible="{Binding HasState}" Margin="0,4,0,0">
+                            <Grid Classes="field" ColumnDefinitions="72,*">
+                                <TextBlock Classes="form-label" Text="Owner" />
+                                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" IsTextSearchEnabled="True"
+                                          ItemsSource="{Binding Countries}" SelectedItem="{Binding PanelOwner}">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:CountryOption">
+                                            <TextBlock Text="{Binding Display}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="72,*,4,Auto">
+                                <TextBlock Classes="form-label" Text="Controller" />
+                                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" IsTextSearchEnabled="True"
+                                          PlaceholderText="The owner"
+                                          ItemsSource="{Binding Countries}" SelectedItem="{Binding PanelController}">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:CountryOption">
+                                            <TextBlock Text="{Binding Display}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                                <Button Grid.Column="3" Content="×" Command="{Binding ClearControllerCommand}"
+                                        ToolTip.Tip="Controlled by its owner" />
+                            </Grid>
+
+                            <TextBlock Classes="column-header" Text="Cores" Margin="0,6,0,0" />
+                            <ItemsControl ItemsSource="{Binding Cores}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:TagRow">
+                                        <Grid ColumnDefinitions="*,Auto" Margin="0,1">
+                                            <TextBlock Text="{Binding Display}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                            <Button Grid.Column="1" Content="×" Padding="6,0"
+                                                    Command="{Binding $parent[UserControl].((vm:MapEditorViewModel)DataContext).RemoveTagCommand}"
+                                                    CommandParameter="{Binding}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <ComboBox HorizontalAlignment="Stretch" IsTextSearchEnabled="True" PlaceholderText="Add a core..."
+                                      ItemsSource="{Binding Countries}" SelectedItem="{Binding CoreToAdd}">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:CountryOption">
+                                        <TextBlock Text="{Binding Display}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+
+                            <TextBlock Classes="column-header" Text="Claims" Margin="0,6,0,0" />
+                            <ItemsControl ItemsSource="{Binding Claims}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:TagRow">
+                                        <Grid ColumnDefinitions="*,Auto" Margin="0,1">
+                                            <TextBlock Text="{Binding Display}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                            <Button Grid.Column="1" Content="×" Padding="6,0"
+                                                    Command="{Binding $parent[UserControl].((vm:MapEditorViewModel)DataContext).RemoveTagCommand}"
+                                                    CommandParameter="{Binding}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <ComboBox HorizontalAlignment="Stretch" IsTextSearchEnabled="True" PlaceholderText="Add a claim..."
+                                      ItemsSource="{Binding Countries}" SelectedItem="{Binding ClaimToAdd}">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:CountryOption">
+                                        <TextBlock Text="{Binding Display}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+
+                            <Button Content="Revert to the game's ownership" Margin="0,8,0,0"
+                                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                    Command="{Binding RevertStateCommand}" IsVisible="{Binding IsEdited}" />
+                        </StackPanel>
+
+                        <Separator Margin="0,6" />
+                        <TextBlock Classes="hint" Text="{Binding ProvinceText}" />
+                    </StackPanel>
                 </StackPanel>
-            </StackPanel>
+            </ScrollViewer>
         </Border>
 
         <Grid>

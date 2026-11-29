@@ -14,6 +14,8 @@ public partial class MapEditorView : UserControl
         InitializeComponent();
         Canvas.ProvinceClicked += id => _vm?.SelectProvince(id);
         Canvas.ProvinceHovered += id => _vm?.Hover(id);
+        Canvas.ProvincePainted += id => _vm?.Paint(id);
+        Canvas.PaintEnded += () => _vm?.EndStroke();
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -33,6 +35,7 @@ public partial class MapEditorView : UserControl
             _vm.PixelsChanged += OnPixelsChanged;
             _vm.PropertyChanged += OnVmPropertyChanged;
             Canvas.Provinces = _vm.Map?.Provinces;
+            Canvas.IsPainting = _vm.IsPainting;
             _vm.RepaintIfLoaded();
         }
     }
@@ -48,9 +51,12 @@ public partial class MapEditorView : UserControl
     {
         if (e.PropertyName == nameof(MapEditorViewModel.Map))
             Canvas.Provinces = _vm?.Map?.Provinces;
+        else if (e.PropertyName == nameof(MapEditorViewModel.IsPainting))
+            Canvas.IsPainting = _vm?.IsPainting == true;
     }
 
-    private void OnPixelsChanged(int[] pixels, int width, int height) => Canvas.SetPixels(pixels, width, height);
+    private void OnPixelsChanged(int[] pixels, int width, int height, HOI4Builder.Core.Map.PixelBox? region) =>
+        Canvas.SetPixels(pixels, width, height, region);
 
     private void OnFit(object? sender, RoutedEventArgs e) => Canvas.FitToView();
 }
