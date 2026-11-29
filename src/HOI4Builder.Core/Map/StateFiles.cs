@@ -25,6 +25,9 @@ public sealed class StateInfo
     // a state the project adds (MapEdits.NewStates); it has no file in the game
     public bool IsNew { get; init; }
 
+    // manpower, category, resources, victory points and buildings as the file has them
+    public StateDetails Details { get; set; } = StateDetails.Empty;
+
     public override string ToString() => $"{Id} {Name}";
 }
 
@@ -63,6 +66,7 @@ public static class StateFiles
             Controller = history?.GetString("controller"),
         };
         info.Name = info.NameKey;
+        info.Details = StateDetails.Read(state);
 
         if (state.GetBlock("provinces") is { } provinces)
         {

@@ -37,14 +37,32 @@ public static class MapExporter
 
         bool pixelsChanged = edits.ProvinceTiles.Count > 0;
         bool definitionsChanged = pixelsChanged || edits.Definitions.Count > 0;
+        var heightmap = ReadHeightmap(sourceFolders, warnings);
+        var touched = new HashSet<int>();
+        var coastal = new Dictionary<int, bool>();
+
+        // ground and rivers follow land and water
+        if (definitionsChanged)
+            AdjustCoast(map, edits, sourceFolders, heightmap, export, warnings);
 
         if (definitionsChanged)
         {
             if (!CheckProvinces(map, warnings))
                 return export;   // a broken province map must not reach the game
 
-            var touched = pixelsChanged ? TouchedProvinces(map, edits) : new HashSet<int>();
-            var coastal = RecomputeCoastal(map, touched);
+            if (pixelsChanged)
+            {
+                touched = TouchedProvinces(map, edits);
+                var crossings = XCrossings.InEdits(map, edits);
+                if (crossings.Count > 0)
+                {
+                    warnings.Add(
+                        $"{crossings.Count} X-crossings (four provinces meeting at one point) at " +
+                        string.Join(", ", crossings.Take(10).Select(c => $"({c.X}, {c.Y})")) +
+                        ". The game reports them as map errors; use Fix X-crossings in the Map Editor.");
+                }
+            }
+            coastal = RecomputeCoastal(map, touched);
             export.TextFiles.Add(new ExportFile("map/definition.csv", BuildDefinitions(map, coastal), false));
 
             if (pixelsChanged)
@@ -59,7 +77,7 @@ public static class MapExporter
                 int w = map.Provinces.Width, h = map.Provinces.Height;
                 export.BinaryFiles.Add(("map/provinces.bmp", stream => BmpWriter.Write24(stream, w, h, i => colors[ids[i]])));
 
-                if (BuildUnitStacks(map, sourceFolders, touched, warnings) is { } unitStacks)
+                if (BuildUnitStacks(map, sourceFolders, touched, heightmap, warnings) is { } unitStacks)
                     export.TextFiles.Add(new ExportFile("map/unitstacks.txt", unitStacks, false));
             }
         }
@@ -99,6 +117,27 @@ public static class MapExporter
             {
                 warnings.Add($"Strategic region {region.Id} ({region.FileName}) was not exported: {ex.Message}");
             }
+        }
+
+        // building positions follow new and reshaped provinces and changed states
+        var changedStates = export.StateProvinces.Keys.Concat(edits.NewStates.Keys).ToHashSet();
+        if (pixelsChanged || changedStates.Count > 0)
+        {
+            var reached = touched.Where(id => id > 0).ToHashSet();
+            for (int id = map.BaseMaxId + 1; id <= map.Provinces.MaxId; id++)
+                reached.Add(id);
+
+            var source = LastExisting(sourceFolders, "buildings.txt");
+            var buildings = BuildingPositions.Build(
+                map,
+                source is null ? null : File.ReadAllText(source),
+                heightmap,
+                reached,
+                changedStates,
+                id => coastal.TryGetValue(id, out var c) ? c : id < map.TableSize && map.DefinitionById[id] is { Coastal: true },
+                warnings);
+            if (buildings != null)
+                export.TextFiles.Add(new ExportFile("map/buildings.txt", buildings, false));
         }
 
         CheckMembership(map, warnings);
@@ -240,15 +279,73 @@ public static class MapExporter
 
     // The game's unit positions, with new positions for provinces whose old position is no
     // longer inside them (new, reused or reshaped provinces). Null when nothing needs it.
-    private static string? BuildUnitStacks(MapData map, IReadOnlyList<string> folders, HashSet<int> touched, List<string> warnings)
+    private static string? LastExisting(IReadOnlyList<string> folders, string mapFile)
     {
-        string? source = null;
-        for (int i = folders.Count - 1; i >= 0 && source is null; i--)
+        for (int i = folders.Count - 1; i >= 0; i--)
         {
-            var candidate = Path.Combine(folders[i], "map", "unitstacks.txt");
+            var candidate = Path.Combine(folders[i], "map", mapFile);
             if (File.Exists(candidate))
-                source = candidate;
+                return candidate;
         }
+        return null;
+    }
+
+    // map/heightmap.bmp, for the height of generated positions; null when missing or unreadable
+    private static IndexedImage? ReadHeightmap(IReadOnlyList<string> folders, List<string> warnings)
+    {
+        if (LastExisting(folders, "heightmap.bmp") is not { } path)
+            return null;
+        try
+        {
+            return IndexedImage.Read(path);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            warnings.Add($"map/heightmap.bmp could not be read ({ex.Message}); generated positions use a flat height.");
+            return null;
+        }
+    }
+
+    private static void AdjustCoast(
+        MapData map, MapEdits edits, IReadOnlyList<string> folders, IndexedImage? heightmap, MapExport export, List<string> warnings)
+    {
+        IndexedImage? rivers = null;
+        if (LastExisting(folders, "rivers.bmp") is { } riverPath)
+        {
+            try
+            {
+                rivers = IndexedImage.Read(riverPath);
+            }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                warnings.Add($"map/rivers.bmp could not be read ({ex.Message}); rivers were not adjusted.");
+            }
+        }
+
+        var result = CoastAdjuster.Adjust(map, edits, heightmap, rivers);
+
+        if (heightmap != null && result.Raised + result.Lowered > 0)
+        {
+            export.BinaryFiles.Add(("map/heightmap.bmp", heightmap.Write));
+            warnings.Add(
+                $"The heightmap was raised under {result.Raised} pixels of new land and lowered under {result.Lowered} pixels of new water. " +
+                "world_normal.bmp (the lighting) is not regenerated, so new coasts may look flat until it is.");
+        }
+
+        if (rivers != null && result.RiverPixelsChanged > 0)
+        {
+            export.BinaryFiles.Add(("map/rivers.bmp", rivers.Write));
+            if (result.RiversRemoved > 0)
+                warnings.Add($"{result.RiversRemoved} river pixels under new water were removed; check that the rivers still end at the coast.");
+            if (result.RiversCut > 0)
+                warnings.Add($"Rivers run into new land at {result.RiversCut} pixels; extend or end them in rivers.bmp so they reach the sea.");
+        }
+    }
+
+    private static string? BuildUnitStacks(
+        MapData map, IReadOnlyList<string> folders, HashSet<int> touched, IndexedImage? heightmap, List<string> warnings)
+    {
+        string? source = LastExisting(folders, "unitstacks.txt");
 
         var lines = source is null ? new List<string>() : File.ReadAllLines(source).ToList();
         int w = map.Provinces.Width, h = map.Provinces.Height;
@@ -291,47 +388,18 @@ public static class MapExporter
 
         foreach (var id in regenerate)
         {
-            var (px, py) = InsidePoint(map, id);
+            var (px, py) = BuildingPositions.InsidePoint(map, id);
             string x = px.ToString("0.00", CultureInfo.InvariantCulture);
             string z = (h - 1 - py).ToString("0.00", CultureInfo.InvariantCulture);
+            double height = heightmap is { } hm && hm.Width == w && hm.Height == h ? Math.Max(9.5, hm.Indexes[py * w + px] / 10.0) : 10.0;
+            string y = height.ToString("0.00", CultureInfo.InvariantCulture);
             foreach (var type in UnitStackTypes)
-                result.Append($"{id};{type};{x};10.00;{z};0.00;0.00\n");
+                result.Append($"{id};{type};{x};{y};{z};0.00;0.00\n");
         }
 
         if (regenerate.Count > 0)
             warnings.Add($"Generated unit positions for {regenerate.Count} new or reshaped provinces; check them in the game's nudger.");
 
         return result.ToString();
-    }
-
-    // the province pixel closest to the province's centre of mass
-    private static (int X, int Y) InsidePoint(MapData map, int id)
-    {
-        var box = map.Provinces.Bounds[id];
-        int w = map.Provinces.Width;
-        var ids = map.Provinces.Ids;
-        long sx = 0, sy = 0, n = 0;
-        for (int y = box.MinY; y <= box.MaxY; y++)
-            for (int x = box.MinX; x <= box.MaxX; x++)
-                if (ids[y * w + x] == id) { sx += x; sy += y; n++; }
-
-        double cx = (double)sx / n, cy = (double)sy / n;
-        (int, int) best = (box.MinX, box.MinY);
-        double bestD = double.MaxValue;
-        for (int y = box.MinY; y <= box.MaxY; y++)
-        {
-            for (int x = box.MinX; x <= box.MaxX; x++)
-            {
-                if (ids[y * w + x] != id)
-                    continue;
-                double d = (x - cx) * (x - cx) + (y - cy) * (y - cy);
-                if (d < bestD)
-                {
-                    bestD = d;
-                    best = (x, y);
-                }
-            }
-        }
-        return best;
     }
 }

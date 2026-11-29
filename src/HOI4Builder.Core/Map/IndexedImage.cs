@@ -5,9 +5,11 @@ namespace HOI4Builder.Core.Map;
 public sealed class IndexedImage
 {
     private readonly byte[] _header;   // everything before the pixel data
+    private readonly byte[] _trailer;  // anything after it (the game's files end with 2 padding bytes)
 
-    private IndexedImage(int width, int height, byte[] indexes, int[] palette, byte[] header, bool bottomUp)
+    private IndexedImage(int width, int height, byte[] indexes, int[] palette, byte[] header, byte[] trailer, bool bottomUp)
     {
+        _trailer = trailer;
         Width = width;
         Height = height;
         Indexes = indexes;
@@ -64,7 +66,8 @@ public sealed class IndexedImage
             Buffer.BlockCopy(bytes, source, indexes, y * width, width);
         }
 
-        return new IndexedImage(width, height, indexes, palette, bytes[..dataOffset], bottomUp);
+        int end = dataOffset + stride * height;
+        return new IndexedImage(width, height, indexes, palette, bytes[..dataOffset], bytes[end..], bottomUp);
     }
 
     // Writes the image with its original header and palette.
@@ -79,6 +82,7 @@ public sealed class IndexedImage
             Buffer.BlockCopy(Indexes, y * Width, row, 0, Width);
             stream.Write(row);
         }
+        stream.Write(_trailer);
     }
 }
 

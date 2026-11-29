@@ -44,6 +44,7 @@ public static class StateCatalog
             IsNew = true,
         };
         info.Cores.Add(s.Owner);
+        info.Details = new StateDetails(s.Manpower, s.Category, [], [], [], []);
         return info;
     }
 
@@ -60,6 +61,17 @@ public static class StateCatalog
         foreach (var info in NewStates(project))
             all.TryAdd(info.Id, info);
         return all;
+    }
+
+    // The provinces a state has with the project's province moves applied: the file's list
+    // minus provinces moved elsewhere, plus provinces moved in. Needs no loaded map.
+    public static List<int> CurrentProvinces(ModProject project, StateInfo state)
+    {
+        var moves = project.MapEdits.ProvinceState;
+        var result = state.Provinces.Where(p => !moves.TryGetValue(p, out var to) || to == state.Id).ToList();
+        result.AddRange(moves.Where(m => m.Value == state.Id && !state.Provinces.Contains(m.Key)).Select(m => m.Key));
+        result.Sort();
+        return result;
     }
 
     // HOI4 needs state ids 1..N with no gaps, so a new state always comes right after the highest.
@@ -186,28 +198,42 @@ public static class StateOperations
                 ownership[Shift(stateId)] = o;
         }
 
-        return new ReplaceStatesCommand(project, states, provinceState, ownership, $"Delete state {removed.Name}");
+        var details = new Dictionary<int, StateDetails>();
+        foreach (var (stateId, d) in project.StateDetailEdits)
+        {
+            if (stateId != id)
+                details[Shift(stateId)] = d;
+        }
+
+        return new ReplaceStatesCommand(project, states, provinceState, ownership, details, $"Delete state {removed.Name}");
     }
 }
 
-// Swaps the project's new states, province-to-state overrides and ownership edits for new
-// sets in one step (deleting a state renumbers the ones after it).
+// Swaps the project's new states, province-to-state overrides, ownership and detail edits
+// for new sets in one step (deleting a state renumbers the ones after it).
 public sealed class ReplaceStatesCommand : IEditCommand
 {
     private readonly ModProject _project;
-    private readonly (Dictionary<int, NewState>, Dictionary<int, int>, Dictionary<int, StateOwnership>) _before;
-    private readonly (Dictionary<int, NewState>, Dictionary<int, int>, Dictionary<int, StateOwnership>) _after;
+    private readonly Snapshot _before;
+    private readonly Snapshot _after;
+
+    private sealed record Snapshot(
+        Dictionary<int, NewState> States,
+        Dictionary<int, int> Provinces,
+        Dictionary<int, StateOwnership> Ownership,
+        Dictionary<int, StateDetails> Details);
 
     public ReplaceStatesCommand(
         ModProject project,
         Dictionary<int, NewState> states,
         Dictionary<int, int> provinceState,
         Dictionary<int, StateOwnership> ownership,
+        Dictionary<int, StateDetails> details,
         string description)
     {
         _project = project;
-        _before = (new(project.MapEdits.NewStates), new(project.MapEdits.ProvinceState), new(project.StateEdits));
-        _after = (states, provinceState, ownership);
+        _before = new Snapshot(new(project.MapEdits.NewStates), new(project.MapEdits.ProvinceState), new(project.StateEdits), new(project.StateDetailEdits));
+        _after = new Snapshot(states, provinceState, ownership, details);
         Description = description;
     }
 
@@ -217,11 +243,12 @@ public sealed class ReplaceStatesCommand : IEditCommand
 
     public void Undo() => Apply(_before);
 
-    private void Apply((Dictionary<int, NewState> States, Dictionary<int, int> Provinces, Dictionary<int, StateOwnership> Ownership) value)
+    private void Apply(Snapshot value)
     {
         Copy(value.States, _project.MapEdits.NewStates);
         Copy(value.Provinces, _project.MapEdits.ProvinceState);
         Copy(value.Ownership, _project.StateEdits);
+        Copy(value.Details, _project.StateDetailEdits);
         _project.MapEdits.Revision++;
     }
 

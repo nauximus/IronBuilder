@@ -247,7 +247,12 @@ public static class MapOperations
             .Select(t => (Key: of(t.Key), t.Value)).Where(t => t.Key > 0)
             .GroupBy(t => t.Key).OrderByDescending(g => g.Sum(t => t.Value)).Select(g => g.Key).FirstOrDefault();
 
-        int regionId = Majority(id => map.RegionOfProvince(id)?.Id ?? 0);
+        // strategic regions are either land or sea: only provinces of the same kind count
+        bool isWater = kind != ProvinceKind.Land;
+        bool SameKind(int id) => id > 0 && id < map.TableSize && map.DefinitionById[id] is { } d && (d.Kind != ProvinceKind.Land) == isWater;
+        int regionId = Majority(id => SameKind(id) ? map.RegionOfProvince(id)?.Id ?? 0 : 0);
+        if (regionId == 0)
+            regionId = NearbyRegion(map, outline, SameKind);
         var mainDef = taken.OrderByDescending(t => t.Value)
             .Select(t => t.Key > 0 && t.Key < map.TableSize ? map.DefinitionById[t.Key] : null)
             .FirstOrDefault(d => d != null && d.Kind == kind);
@@ -270,6 +275,26 @@ public static class MapOperations
         var counts = map.Provinces.PixelCounts;
         var covered = taken.Where(t => t.Key > 0 && t.Key < counts.Length && counts[t.Key] == t.Value).Select(t => t.Key).OrderBy(k => k).ToList();
         return (id, new CompositeCommand($"Draw province {id}", new[] { define, pixels }), covered);
+    }
+
+    // the region most same-kind pixels around the outline are in (within 32 pixels)
+    private static int NearbyRegion(MapData map, IReadOnlyList<(double X, double Y)> outline, Func<int, bool> sameKind)
+    {
+        const int Margin = 32;
+        int x0 = Math.Max(0, (int)outline.Min(p => p.X) - Margin), x1 = Math.Min(map.Provinces.Width - 1, (int)outline.Max(p => p.X) + Margin);
+        int y0 = Math.Max(0, (int)outline.Min(p => p.Y) - Margin), y1 = Math.Min(map.Provinces.Height - 1, (int)outline.Max(p => p.Y) + Margin);
+
+        var tally = new Dictionary<int, int>();
+        for (int y = y0; y <= y1; y++)
+        {
+            for (int x = x0; x <= x1; x++)
+            {
+                int id = map.Provinces.IdAt(x, y);
+                if (sameKind(id) && map.RegionOfProvince(id) is { } r)
+                    tally[r.Id] = tally.GetValueOrDefault(r.Id) + 1;
+            }
+        }
+        return tally.Count == 0 ? 0 : tally.MaxBy(t => t.Value).Key;
     }
 
     // Moves a province to another state (0 = none) and/or region, storing only differences

@@ -15,6 +15,20 @@
         </Style>
     </UserControl.Styles>
 
+    <UserControl.Resources>
+        <!-- a value with a name and a remove button: victory points, building levels -->
+        <DataTemplate x:Key="AmountRowTemplate" x:DataType="vm:AmountRow">
+            <Grid ColumnDefinitions="*,60,Auto" Margin="0,1">
+                <TextBlock Text="{Binding Label}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <NumericUpDown Grid.Column="1" Minimum="0" Maximum="1000" Increment="1" FormatString="0.##"
+                               Value="{Binding Value}" ShowButtonSpinner="False" HorizontalContentAlignment="Right" />
+                <Button Grid.Column="2" Content="×" Padding="6,0" Margin="4,0,0,0"
+                        Command="{Binding $parent[UserControl].((vm:StateEditorViewModel)DataContext).RemoveRowCommand}"
+                        CommandParameter="{Binding}" />
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+
     <!-- one state's start ownership; shared by the Map Editor and Map & states -->
     <StackPanel Spacing="4" IsVisible="{Binding HasState}">
         <StackPanel Orientation="Horizontal" Spacing="6">
@@ -29,16 +43,6 @@
             <Grid Classes="field" ColumnDefinitions="72,*">
                 <TextBlock Classes="form-label" Text="Name" />
                 <TextBox Grid.Column="1" Text="{Binding StateName, UpdateSourceTrigger=LostFocus}" />
-            </Grid>
-            <Grid Classes="field" ColumnDefinitions="72,*">
-                <TextBlock Classes="form-label" Text="Category" />
-                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
-                          ItemsSource="{Binding Categories}" SelectedItem="{Binding StateCategory}" />
-            </Grid>
-            <Grid Classes="field" ColumnDefinitions="72,*">
-                <TextBlock Classes="form-label" Text="Manpower" />
-                <NumericUpDown Grid.Column="1" Minimum="0" Maximum="100000000" Increment="1000" FormatString="N0"
-                               Value="{Binding StateManpower}" />
             </Grid>
             <Button Content="Delete state" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                     Command="{Binding DeleteStateCommand}"
@@ -119,6 +123,71 @@
             <Button Content="Revert to the game's ownership" Margin="0,8,0,0"
                     HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                     Command="{Binding RevertCommand}" IsVisible="{Binding IsEdited}" />
+        </StackPanel>
+
+        <!-- the state's history at game start: manpower, category, resources, victory points, buildings -->
+        <StackPanel Spacing="2" Margin="0,8,0,0">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Classes="column-header" Text="History" />
+                <TextBlock Classes="badge" Text="CHANGED" IsVisible="{Binding HasDetailEdits}" VerticalAlignment="Center" />
+            </StackPanel>
+            <Grid Classes="field" ColumnDefinitions="72,*">
+                <TextBlock Classes="form-label" Text="Category" />
+                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                          ItemsSource="{Binding Categories}" SelectedItem="{Binding StateCategory}" />
+            </Grid>
+            <Grid Classes="field" ColumnDefinitions="72,*">
+                <TextBlock Classes="form-label" Text="Manpower" />
+                <NumericUpDown Grid.Column="1" Minimum="0" Maximum="1000000000" Increment="1000" FormatString="N0"
+                               Value="{Binding StateManpower}" />
+            </Grid>
+
+            <TextBlock Classes="column-header" Text="Resources" Margin="0,6,0,0" />
+            <ItemsControl ItemsSource="{Binding Resources}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Columns="2" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:AmountRow">
+                        <Grid ColumnDefinitions="70,*" Margin="0,1,6,1">
+                            <TextBlock Classes="form-label" Text="{Binding Label}" />
+                            <NumericUpDown Grid.Column="1" Minimum="0" Maximum="100000" Increment="1" FormatString="0.##"
+                                           Value="{Binding Value}" ShowButtonSpinner="False" HorizontalContentAlignment="Right" />
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock Classes="column-header" Text="Victory points" Margin="0,6,0,0" />
+            <ItemsControl ItemsSource="{Binding VictoryPoints}" ItemTemplate="{StaticResource AmountRowTemplate}" />
+            <Grid ColumnDefinitions="*,4,60,4,Auto">
+                <NumericUpDown Minimum="1" Maximum="65535" Increment="1" FormatString="0" Value="{Binding NewProvince}"
+                               ShowButtonSpinner="False" ToolTip.Tip="Province (the selected one on the map)" />
+                <NumericUpDown Grid.Column="2" Minimum="0" Maximum="1000" Increment="1" FormatString="0.##" Value="{Binding NewVictoryPoints}"
+                               ShowButtonSpinner="False" ToolTip.Tip="Victory points" />
+                <Button Grid.Column="4" Content="Add" Command="{Binding AddVictoryPointCommand}" />
+            </Grid>
+
+            <TextBlock Classes="column-header" Text="State buildings" Margin="0,6,0,0" />
+            <ItemsControl ItemsSource="{Binding StateBuildings}" ItemTemplate="{StaticResource AmountRowTemplate}" />
+            <ComboBox HorizontalAlignment="Stretch" PlaceholderText="Add a building..."
+                      ItemsSource="{Binding StateBuildingTypes}" SelectedItem="{Binding StateBuildingToAdd}" />
+
+            <TextBlock Classes="column-header" Text="Province buildings" Margin="0,6,0,0" />
+            <ItemsControl ItemsSource="{Binding ProvinceBuildings}" ItemTemplate="{StaticResource AmountRowTemplate}" />
+            <Grid ColumnDefinitions="60,4,*,4,Auto">
+                <NumericUpDown Minimum="1" Maximum="65535" Increment="1" FormatString="0" Value="{Binding NewProvince}"
+                               ShowButtonSpinner="False" ToolTip.Tip="Province (the selected one on the map)" />
+                <ComboBox Grid.Column="2" HorizontalAlignment="Stretch" PlaceholderText="Building"
+                          ItemsSource="{Binding ProvinceBuildingTypes}" SelectedItem="{Binding ProvinceBuildingType}" />
+                <Button Grid.Column="4" Content="Add" Command="{Binding AddProvinceBuildingCommand}" />
+            </Grid>
+
+            <Button Content="Revert the history to the game's" Margin="0,8,0,0"
+                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                    Command="{Binding RevertDetailsCommand}" IsVisible="{Binding HasDetailEdits}" />
         </StackPanel>
     </StackPanel>
 </UserControl>

@@ -306,7 +306,7 @@ public partial class MapEditorViewModel : ViewModelBase
             SyncTools();
             SyncCountries();
             var index = await Task.Run(() => BaseGameIndex.For(_project));
-            Panel.SetCategories(index.Categories);
+            Panel.SetGameLists(index);
             SelectProvince(0);
 
             if (_pendingState is { } pending)
@@ -317,6 +317,7 @@ public partial class MapEditorViewModel : ViewModelBase
 
             Redraw();
             UpdateEditCount();
+            UpdateCrossings();
 
             StatusText = $"{map.Definitions.Count} provinces, {map.States.Count} states, loaded in {sw.Elapsed.TotalSeconds:0.0} s" +
                          (warnings.Count > 0 ? $", {warnings.Count} warnings (first: {warnings[0]})" : "");
@@ -429,6 +430,7 @@ public partial class MapEditorViewModel : ViewModelBase
             map.ApplyEdits(_project.MapEdits);
             _appliedRevision = _project.MapEdits.Revision;
             OnPropertyChanged(nameof(BrushProvinceText));
+            UpdateCrossings();
         }
 
         SyncCountries();
@@ -437,9 +439,59 @@ public partial class MapEditorViewModel : ViewModelBase
         Redraw();
     }
 
+    // ---- X-crossings (four provinces meeting at one point) in the edited areas ----
+
+    private List<(int X, int Y)> _crossings = new();
+    private int _crossingIndex;
+
+    [ObservableProperty] private string _crossingText = "";
+    [ObservableProperty] private bool _hasCrossings;
+
+    private void UpdateCrossings()
+    {
+        if (Map is not { } map)
+            return;
+        _crossings = XCrossings.InEdits(map, _project.MapEdits);
+        _crossingIndex = 0;
+        HasCrossings = _crossings.Count > 0;
+        CrossingText = _crossings.Count switch
+        {
+            0 => "",
+            1 => "1 X-crossing",
+            var n => $"{n} X-crossings",
+        };
+    }
+
+    // zooms to the next crossing and selects a province there
+    [RelayCommand]
+    private void NextCrossing()
+    {
+        if (Map is null || _crossings.Count == 0)
+            return;
+        var (x, y) = _crossings[_crossingIndex++ % _crossings.Count];
+        SelectProvince(Map.Provinces.IdAt(x, y));
+        FocusRequested?.Invoke(new PixelBox(x - 6, y - 6, x + 7, y + 7));
+        StatusText = $"X-crossing at ({x}, {y}): four provinces meet at one point. Fix them all, or move a pixel with the brush.";
+    }
+
+    [RelayCommand]
+    private void FixCrossings()
+    {
+        if (Map is not { } map)
+            return;
+        int before = _crossings.Count;
+        if (XCrossings.Fix(map, _project.MapEdits) is { } command)
+        {
+            _project.History.Execute(command);
+            StatusText = _crossings.Count == 0
+                ? $"Fixed {before} X-crossings by moving one pixel each."
+                : $"Fixed some X-crossings; {_crossings.Count} need fixing by hand.";
+        }
+    }
+
     private void UpdateEditCount()
     {
-        var states = _project.StateEdits.Count switch
+        var states = _project.StateEdits.Keys.Union(_project.StateDetailEdits.Keys).Count() switch
         {
             0 => "No states changed",
             1 => "1 state changed",
@@ -482,6 +534,7 @@ public partial class MapEditorViewModel : ViewModelBase
 
         Panel.State = SelectedState;
         Panel.Sync();
+        Panel.SuggestedProvince = SelectedProvince;
         CanCreateState = definition is { Kind: ProvinceKind.Land };
         OnPropertyChanged(nameof(TargetStateText));
         NoStateText = definition is not null && SelectedState is null ? "No state (sea or unassigned)" : "";

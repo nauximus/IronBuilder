@@ -46,7 +46,15 @@
                 <Button Grid.Column="4" Content="Fit" Click="OnFit" IsEnabled="{Binding HasMap}" />
                 <Button Grid.Column="6" Content="Reload" Command="{Binding ReloadCommand}" IsEnabled="{Binding !IsLoading}"
                         ToolTip.Tip="Read the map and state files from disk again" />
-                <TextBlock Grid.Column="8" Classes="hint" Text="{Binding EditCountText}" />
+                <StackPanel Grid.Column="8" Orientation="Horizontal" Spacing="6">
+                    <TextBlock Classes="hint" Text="{Binding EditCountText}" VerticalAlignment="Center" />
+                    <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding HasCrossings}">
+                        <Button Content="{Binding CrossingText}" Command="{Binding NextCrossingCommand}" Foreground="#d29922"
+                                ToolTip.Tip="Four provinces meet at one point here, which the game reports as a map error. Click to go to the next one." />
+                        <Button Content="Fix" Command="{Binding FixCrossingsCommand}"
+                                ToolTip.Tip="Move one pixel at each X-crossing so only three provinces meet there" />
+                    </StackPanel>
+                </StackPanel>
                 <TextBlock Grid.Column="10" Classes="hint" Text="{Binding StatusText}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
             </Grid>
         </Border>

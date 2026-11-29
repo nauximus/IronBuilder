@@ -40,6 +40,7 @@ internal sealed class ProjectDto
     public List<TreeDto>? FocusTrees { get; set; }
     public List<string>? ProtectedFiles { get; set; }
     public List<StateEditDto>? StateEdits { get; set; }
+    public List<StateDetailDto>? StateDetails { get; set; }
     public MapEditsDto? MapEdits { get; set; }
 }
 
@@ -60,6 +61,17 @@ internal sealed class NewStateDto
     public string Category { get; set; } = "";
     public long Manpower { get; set; }
     public string Owner { get; set; } = "";
+}
+
+internal sealed class StateDetailDto
+{
+    public int Id { get; set; }
+    public long Manpower { get; set; }
+    public string Category { get; set; } = "";
+    public Dictionary<string, decimal>? Resources { get; set; }
+    public Dictionary<int, decimal>? VictoryPoints { get; set; }        // province -> value
+    public Dictionary<string, int>? Buildings { get; set; }             // state buildings
+    public List<string>? ProvinceBuildings { get; set; }                // "province type level"
 }
 
 internal sealed class StateEditDto
@@ -190,6 +202,17 @@ public static class ProjectFile
                 Cores = e.Value.Cores.ToList(),
                 Claims = e.Value.Claims.ToList(),
             }).ToList(),
+            StateDetails = project.StateDetailEdits.Count == 0 ? null : project.StateDetailEdits.OrderBy(e => e.Key).Select(e => new StateDetailDto
+            {
+                Id = e.Key,
+                Manpower = e.Value.Manpower,
+                Category = e.Value.Category,
+                Resources = e.Value.Resources.Count == 0 ? null : e.Value.Resources.ToDictionary(r => r.Key, r => r.Value),
+                VictoryPoints = e.Value.VictoryPoints.Count == 0 ? null : e.Value.VictoryPoints.ToDictionary(v => v.Province, v => v.Value),
+                Buildings = e.Value.StateBuildings.Count == 0 ? null : e.Value.StateBuildings.ToDictionary(b => b.Key, b => b.Value),
+                ProvinceBuildings = e.Value.ProvinceBuildings.Count == 0 ? null
+                    : e.Value.ProvinceBuildings.Select(b => $"{b.Province} {b.Type} {b.Level}").ToList(),
+            }).ToList(),
         };
 
         foreach (var tree in project.FocusTrees)
@@ -290,6 +313,25 @@ public static class ProjectFile
         {
             if (edit.Id > 0 && !string.IsNullOrWhiteSpace(edit.Owner))
                 project.StateEdits[edit.Id] = new StateOwnership(edit.Owner, edit.Controller, edit.Cores ?? new(), edit.Claims ?? new());
+        }
+        foreach (var d in dto.StateDetails ?? new List<StateDetailDto>())
+        {
+            if (d.Id <= 0)
+                continue;
+            var provinceBuildings = new List<ProvinceBuilding>();
+            foreach (var line in d.ProvinceBuildings ?? new())
+            {
+                var f = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                if (f.Length == 3 && int.TryParse(f[0], out var p) && int.TryParse(f[2], out var level))
+                    provinceBuildings.Add(new ProvinceBuilding(p, f[1], level));
+            }
+            project.StateDetailEdits[d.Id] = new StateDetails(
+                d.Manpower,
+                d.Category,
+                d.Resources ?? new(),
+                (d.VictoryPoints ?? new()).Select(v => new VictoryPoint(v.Key, v.Value)),
+                d.Buildings ?? new(),
+                provinceBuildings);
         }
         project.EnsureCountriesForTrees();
 

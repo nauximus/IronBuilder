@@ -22,7 +22,7 @@ public static class StateExporter
         provinceLists ??= new Dictionary<int, List<int>>();
 
         var newStates = project.MapEdits.NewStates;
-        var ids = project.StateEdits.Keys.Concat(provinceLists.Keys).Concat(newStates.Keys).Distinct().OrderBy(id => id).ToList();
+        var ids = project.StateEdits.Keys.Concat(project.StateDetailEdits.Keys).Concat(provinceLists.Keys).Concat(newStates.Keys).Distinct().OrderBy(id => id).ToList();
         if (ids.Count == 0)
             return files;
 
@@ -46,11 +46,11 @@ public static class StateExporter
             try
             {
                 var provinces = provinceLists.GetValueOrDefault(id);
-                var text = Rewrite(File.ReadAllText(path), project.StateEdits.GetValueOrDefault(id), provinces);
+                var text = Rewrite(File.ReadAllText(path), project.StateEdits.GetValueOrDefault(id), provinces,
+                    project.StateDetailEdits.GetValueOrDefault(id));
                 files.Add(new ExportFile($"history/states/{state.FileName}", text, false));
 
-                if (provinces != null)
-                    WarnAboutLeftBehind(state, File.ReadAllText(path), provinces, warnings);
+                WarnAboutLeftBehind(state, text, provinces ?? state.Provinces, warnings);
             }
             catch (Exception ex) when (ex is PdxParseException or IOException or UnauthorizedAccessException or InvalidDataException)
             {
@@ -90,8 +90,11 @@ public static class StateExporter
             "\tlocal_supplies=0.0\n" +
             "}\n";
 
-        var ownership = StateEditing.Effective(project, StateCatalog.InfoFor(state))!;
-        return new ExportFile($"history/states/{state.FileName}", Rewrite(template, ownership, provinces), false);
+        var info = StateCatalog.InfoFor(state);
+        var ownership = StateEditing.Effective(project, info)!;
+        var text = Rewrite(template, ownership, provinces, StateDetailsEditing.Effective(project, info));
+        WarnAboutLeftBehind(info, text, provinces, warnings);
+        return new ExportFile($"history/states/{state.FileName}", text, false);
     }
 
     private static ExportFile NameFile(ModProject project)
@@ -102,10 +105,10 @@ public static class StateExporter
         return new ExportFile(NameFilePath(project), string.Join("\n", lines) + "\n", true);
     }
 
-    // Victory points and province buildings that name a province the state no longer has.
-    private static void WarnAboutLeftBehind(StateInfo state, string original, List<int> provinces, List<string> warnings)
+    // Victory points and province buildings (in the written file) that name a province the state does not have.
+    private static void WarnAboutLeftBehind(StateInfo state, string written, IReadOnlyList<int> provinces, List<string> warnings)
     {
-        var history = PdxParser.Parse(original).GetBlock("state")?.GetBlock("history");
+        var history = PdxParser.Parse(written).GetBlock("state")?.GetBlock("history");
         if (history is null)
             return;
 
@@ -130,15 +133,15 @@ public static class StateExporter
         if (lost.Count > 0)
         {
             warnings.Add(
-                $"{state.Name} ({state.FileName}) still has victory points or buildings in province {string.Join(", ", lost)}, " +
-                "which is no longer part of it. Move them by hand in the exported file.");
+                $"{state.Name} ({state.FileName}) has victory points or buildings in province {string.Join(", ", lost)}, " +
+                "which is not part of it. Move them in the state's history on the Map Editor or Map & states page.");
         }
     }
 
     public static string Rewrite(string original, StateOwnership ownership) => Rewrite(original, ownership, null);
 
-    // The state file text with its start ownership and/or provinces list replaced.
-    public static string Rewrite(string original, StateOwnership? ownership, IReadOnlyList<int>? provinces)
+    // The state file text with its start ownership, provinces list and/or details replaced.
+    public static string Rewrite(string original, StateOwnership? ownership, IReadOnlyList<int>? provinces, StateDetails? details = null)
     {
         var root = PdxParser.Parse(original);
         if (root.GetBlock("state") is not { } state)
@@ -146,6 +149,8 @@ public static class StateExporter
 
         if (provinces != null)
             StrategicRegions.ReplaceProvinces(state, provinces);
+
+        details?.WriteTo(state);
 
         if (ownership is null)
             return GeneratedMarker + "\n" + PdxWriter.Write(root);

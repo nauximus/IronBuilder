@@ -14,9 +14,15 @@ public sealed class BaseGameIndex
         IReadOnlySet<string> tags,
         IReadOnlyDictionary<string, string> countryNames,
         IReadOnlyList<string> categories,
+        IReadOnlyList<string> resources,
+        IReadOnlyList<string> stateBuildings,
+        IReadOnlyList<string> provinceBuildings,
         IReadOnlyList<string> warnings)
     {
         Categories = categories;
+        Resources = resources;
+        StateBuildingTypes = stateBuildings;
+        ProvinceBuildingTypes = provinceBuildings;
         States = states;
         Tags = tags;
         CountryNames = countryNames;
@@ -33,6 +39,13 @@ public sealed class BaseGameIndex
 
     // state categories from common/state_category (rural, town, city, ...)
     public IReadOnlyList<string> Categories { get; }
+
+    // resource types (oil, steel, ...) from common/resources
+    public IReadOnlyList<string> Resources { get; }
+
+    // building types from common/buildings: per state (infrastructure, arms_factory...) and per province (naval_base, bunker...)
+    public IReadOnlyList<string> StateBuildingTypes { get; }
+    public IReadOnlyList<string> ProvinceBuildingTypes { get; }
 
     public IReadOnlyList<string> Warnings { get; }
 
@@ -92,7 +105,69 @@ public sealed class BaseGameIndex
         foreach (var folder in folders.Where(Directory.Exists))
             MapData.ReadCountries(folder, colors, countryNames, warnings);
 
-        return new BaseGameIndex(states, tags, countryNames, ReadCategories(folders, warnings), warnings);
+        var (stateBuildings, provinceBuildings) = ReadBuildingTypes(folders, warnings);
+        return new BaseGameIndex(states, tags, countryNames, ReadCategories(folders, warnings),
+            ReadBlockKeys(folders, Path.Combine("common", "resources"), "resources", warnings), stateBuildings, provinceBuildings, warnings);
+    }
+
+    // the keys of the named top-level block in every file of a folder
+    internal static List<string> ReadBlockKeys(IReadOnlyList<string> folders, string dir, string blockName, List<string> warnings)
+    {
+        var result = new List<string>();
+        foreach (var block in ReadBlocks(folders, dir, blockName, warnings))
+        {
+            foreach (var entry in block.Entries)
+            {
+                if (entry.Key is { } key && entry.Value is Script.PdxBlock && !result.Contains(key))
+                    result.Add(key);
+            }
+        }
+        return result;
+    }
+
+    // Building types the editor can set by level: landmarks (scripted) and spawn markers are left out.
+    // A building with level_cap = { province_max = ... } is built per province.
+    internal static (List<string> State, List<string> Province) ReadBuildingTypes(IReadOnlyList<string> folders, List<string> warnings)
+    {
+        var state = new List<string>();
+        var province = new List<string>();
+        foreach (var block in ReadBlocks(folders, Path.Combine("common", "buildings"), "buildings", warnings))
+        {
+            foreach (var entry in block.Entries)
+            {
+                if (entry.Key is not { } key || entry.Value is not Script.PdxBlock def
+                    || key.EndsWith("_spawn", StringComparison.Ordinal) || key.StartsWith("landmark_", StringComparison.Ordinal)
+                    || state.Contains(key) || province.Contains(key))
+                    continue;
+                bool perProvince = def.GetBlock("level_cap")?.Find("province_max") != null;
+                (perProvince ? province : state).Add(key);
+            }
+        }
+        return (state, province);
+    }
+
+    private static IEnumerable<Script.PdxBlock> ReadBlocks(IReadOnlyList<string> folders, string dir, string blockName, List<string> warnings)
+    {
+        foreach (var folder in folders)
+        {
+            var full = Path.Combine(folder, dir);
+            if (!Directory.Exists(full))
+                continue;
+            foreach (var file in Directory.EnumerateFiles(full, "*.txt").OrderBy(f => f, StringComparer.Ordinal))
+            {
+                Script.PdxBlock? block = null;
+                try
+                {
+                    block = Script.PdxParser.Parse(File.ReadAllText(file)).GetBlock(blockName);
+                }
+                catch (Exception ex) when (ex is Script.PdxParseException or IOException or UnauthorizedAccessException)
+                {
+                    warnings.Add($"{dir.Replace('\\', '/')}/{Path.GetFileName(file)}: {ex.Message}");
+                }
+                if (block != null)
+                    yield return block;
+            }
+        }
     }
 
     internal static List<string> ReadCategories(IReadOnlyList<string> folders, List<string> warnings)

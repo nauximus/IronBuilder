@@ -258,7 +258,7 @@ public sealed class MapEditTests : IDisposable
         var result = ModExporter.Export(project);
 
         Assert.Contains(result.Warnings, w => w.Contains("Provinces 2 have no pixels"));
-        Assert.Contains(result.Warnings, w => w.Contains("province 2") && w.Contains("no longer part of it"));
+        Assert.Contains(result.Warnings, w => w.Contains("province 2") && w.Contains("is not part of it"));
     }
 
     [Fact]
@@ -372,7 +372,7 @@ public sealed class MapEditTests : IDisposable
         Assert.Equal(new[] { "AAA" }, state.Cores);
         Assert.Equal(new[] { 2 }, state.Provinces);
         Assert.Equal(new[] { 1 }, StateFiles.Parse("1.txt", File.ReadAllText(ModFile("history/states/1-Alpha.txt")), new())!.Provinces);
-        Assert.Contains(result.Warnings, w => w.Contains("province 2") && w.Contains("no longer part of it"));
+        Assert.Contains(result.Warnings, w => w.Contains("province 2") && w.Contains("is not part of it"));
 
         var names = File.ReadAllBytes(ModFile("localisation/english/test_mod_states_l_english.yml"));
         Assert.Equal(new byte[] { 0xEF, 0xBB, 0xBF }, names.Take(3));
@@ -448,5 +448,149 @@ public sealed class MapEditTests : IDisposable
         Assert.Equal(new[] { 2 }, drawn.Covered);
         Assert.Equal("forest", map.DefinitionById[drawn.Id]!.Terrain);
         Assert.Null(MapOperations.DrawProvince(project, map, new[] { (0.2, 0.2), (0.4, 0.2), (0.3, 0.4) }, ProvinceKind.Land, new Random(6)));
+    }
+    // ---- building positions ----
+
+    [Fact]
+    public void ExportGivesANewProvinceItsBuildingPositions()
+    {
+        var (project, map) = Setup();
+        var (id, command) = MapOperations.NewProvince(project, map, ProvinceKind.Land, "forest", 1, 2, 1, new Random(3));
+        Run(project, map, command);
+        var stroke = new PixelStroke(map, project.MapEdits, false);
+        stroke.Brush(0, 1, 0, id);
+        Run(project, map, stroke.Finish("Paint"));
+
+        ModExporter.Export(project);
+
+        var lines = File.ReadAllLines(ModFile("map/buildings.txt"));
+        Assert.Equal(
+            new[] { "2;bunker;0.00;10.00;0.00;0.00;0", "2;special_project_facility_spawn;0.00;10.00;0.00;0.00;0", "2;supply_node;0.00;10.00;0.00;0.00;0" },
+            lines.Where(l => l.Contains(";0.00;10.00;0.00;")).OrderBy(l => l));
+    }
+
+    [Fact]
+    public void ExportMovesBuildingPositionsWithANewState()
+    {
+        var (project, map) = Setup();
+        File.WriteAllText(Path.Combine(_root, "game", "map", "buildings.txt"),
+            "1;arms_factory;0.00;11.00;1.00;0.50;0\n" +      // province 1
+            "1;bunker;2.00;10.20;1.00;0.00;0\n" +            // province 2
+            "1;naval_base_spawn;2.00;9.50;0.00;1.00;3\n");   // province 2, by the sea
+        Run(project, map, StateOperations.CreateState(project, map, 2, "AAA", "Gamma").Command);
+
+        ModExporter.Export(project);
+
+        var lines = File.ReadAllLines(ModFile("map/buildings.txt"));
+        Assert.Contains("1;arms_factory;0.00;11.00;1.00;0.50;0", lines);           // unchanged line kept as it was
+        Assert.Contains("3;bunker;2.00;10.20;1.00;0.00;0", lines);                 // follows its province
+        Assert.Contains("3;naval_base_spawn;2.00;9.50;0.00;1.00;3", lines);
+        Assert.Single(lines, l => l.StartsWith("3;arms_factory;2.00;"));           // the new state gets its own
+    }
+    // ---- heightmap and rivers ----
+
+    private void CoastFiles(byte[] riverRow0)
+    {
+        var map = Path.Combine(_root, "game", "map");
+        File.WriteAllBytes(Path.Combine(map, "heightmap.bmp"), Bmp8(new[] { new byte[] { 100, 100, 100, 88 }, new byte[] { 100, 100, 100, 88 } }));
+        File.WriteAllBytes(Path.Combine(map, "rivers.bmp"), Bmp8(new[] { riverRow0, new byte[] { 255, 255, 255, 254 } }));
+    }
+
+    [Fact]
+    public void NewWaterLowersTheGroundAndRemovesRivers()
+    {
+        var (project, map) = Setup();
+        CoastFiles(new byte[] { 255, 3, 255, 254 });
+        var outline = new[] { (0.0, 0.0), (2.0, 0.0), (2.0, 2.0), (0.0, 2.0) };
+        Run(project, map, MapOperations.DrawProvince(project, map, outline, ProvinceKind.Sea, new Random(7))!.Value.Command);
+
+        var result = ModExporter.Export(project);
+
+        Assert.Equal(new byte[] { 90, 90, 100, 88 }, IndexedImage.Read(ModFile("map/heightmap.bmp")).Indexes.Take(4));
+        Assert.Equal(new byte[] { 254, 254, 255, 254 }, IndexedImage.Read(ModFile("map/rivers.bmp")).Indexes.Take(4));
+        Assert.Contains(result.Warnings, w => w.Contains("1 river pixels under new water were removed"));
+    }
+
+    [Fact]
+    public void NewLandRaisesTheGroundAndWarnsAboutRiversRunningIntoIt()
+    {
+        var (project, map) = Setup();
+        CoastFiles(new byte[] { 255, 255, 3, 254 });
+        var outline = new[] { (3.0, 0.0), (4.0, 0.0), (4.0, 2.0), (3.0, 2.0) };
+        Run(project, map, MapOperations.DrawProvince(project, map, outline, ProvinceKind.Land, new Random(8))!.Value.Command);
+
+        var result = ModExporter.Export(project);
+
+        Assert.Equal(new byte[] { 100, 100, 100, 97, 100, 100, 100, 97 }, IndexedImage.Read(ModFile("map/heightmap.bmp")).Indexes);
+        Assert.Equal(new byte[] { 255, 255, 3, 255 }, IndexedImage.Read(ModFile("map/rivers.bmp")).Indexes.Take(4));
+        Assert.Contains(result.Warnings, w => w.Contains("Rivers run into new land at 1 pixels"));
+    }
+
+    [Fact]
+    public void LandOnlyEditsLeaveHeightmapAndRiversAlone()
+    {
+        var (project, map) = Setup();
+        CoastFiles(new byte[] { 255, 3, 255, 254 });
+        var stroke = new PixelStroke(map, project.MapEdits, false);
+        stroke.Brush(1, 0, 0, 2);
+        Run(project, map, stroke.Finish("Brush"));
+
+        ModExporter.Export(project);
+
+        Assert.False(File.Exists(ModFile("map/heightmap.bmp")));
+        Assert.False(File.Exists(ModFile("map/rivers.bmp")));
+    }
+    // ---- X-crossings ----
+
+    // rows become 1 1 2 3 / 1 3 4 3: provinces 1, 2, 3 and 4 meet at the block from (1, 0)
+    private (ModProject Project, MapData Map) WithCrossing()
+    {
+        var (project, map) = Setup();
+        var (id, command) = MapOperations.NewProvince(project, map, ProvinceKind.Land, "plains", 1, 1, 1, new Random(9));
+        Run(project, map, command);
+        var stroke = new PixelStroke(map, project.MapEdits, false);
+        stroke.Brush(1, 1, 0, 3);
+        stroke.Brush(2, 1, 0, id);
+        Run(project, map, stroke.Finish("Paint"));
+        return (project, map);
+    }
+
+    [Fact]
+    public void FindsFourProvincesMeetingAtAPoint()
+    {
+        var (project, map) = WithCrossing();
+
+        Assert.Equal(new[] { (1, 0) }, XCrossings.InEdits(map, project.MapEdits));
+        Assert.Contains(ModExporter.Export(project).Warnings, w => w.Contains("1 X-crossings") && w.Contains("(1, 0)"));
+    }
+
+    [Fact]
+    public void FixMovesOnePixelAndUndoes()
+    {
+        var (project, map) = WithCrossing();
+
+        Run(project, map, XCrossings.Fix(map, project.MapEdits));
+
+        Assert.Empty(XCrossings.InEdits(map, project.MapEdits));
+        Assert.Equal(new ushort[] { 1, 3, 2, 3 }, Row(map, 1));
+        Assert.Null(XCrossings.Fix(map, project.MapEdits));
+
+        project.History.Undo();
+        map.ApplyEdits(project.MapEdits);
+        Assert.Single(XCrossings.InEdits(map, project.MapEdits));
+    }
+    [Fact]
+    public void CurrentProvincesFollowProvinceMovesWithoutAMap()
+    {
+        var (project, map) = Setup();
+        var alpha = map.States.First(s => s.Id == 1);
+        Run(project, map, StateOperations.CreateState(project, map, 2, "AAA", "Gamma").Command);
+        var gamma = map.States.First(s => s.Id == 3);
+
+        Assert.Equal(new[] { 1 }, StateCatalog.CurrentProvinces(project, alpha));
+        Assert.Equal(new[] { 2 }, StateCatalog.CurrentProvinces(project, gamma));
+
+        project.History.Undo();
+        Assert.Equal(new[] { 1, 2 }, StateCatalog.CurrentProvinces(project, alpha));
     }
 }

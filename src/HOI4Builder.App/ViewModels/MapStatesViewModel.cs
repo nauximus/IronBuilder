@@ -118,7 +118,7 @@ public partial class MapStatesViewModel : ViewModelBase
         }
 
         _index = index;
-        Panel.SetCategories(index.Categories);
+        Panel.SetGameLists(index);
         SyncCountries();
         Refresh();
     }
@@ -184,7 +184,8 @@ public partial class MapStatesViewModel : ViewModelBase
         foreach (var state in states.Values)
         {
             var o = StateEditing.Effective(_project, state);
-            bool edited = state.IsNew || _project.StateEdits.ContainsKey(state.Id);
+            bool edited = state.IsNew || _project.StateEdits.ContainsKey(state.Id) || _project.StateDetailEdits.ContainsKey(state.Id);
+            var details = StateDetailsEditing.Effective(_project, state);
 
             if (ChangedOnly && !edited)
                 continue;
@@ -201,8 +202,8 @@ public partial class MapStatesViewModel : ViewModelBase
                 o?.Controller ?? "",
                 o is null ? "" : string.Join(" ", o.Cores),
                 o is null ? "" : string.Join(" ", o.Claims),
-                state.Category,
-                state.Manpower.ToString("N0"),
+                details.Category,
+                details.Manpower.ToString("N0"),
                 edited));
         }
 
@@ -215,7 +216,8 @@ public partial class MapStatesViewModel : ViewModelBase
             Panel.State = selectedId is { } keep && states.TryGetValue(keep, out var kept) ? kept : null;   // still editable even when a filter hides it
 
         var added = _project.MapEdits.NewStates.Count;
-        Summary = $"{Rows.Count} of {states.Count} states shown · {_project.StateEdits.Count} changed" + (added > 0 ? $" · {added} new" : "");
+        var changed = _project.StateEdits.Keys.Union(_project.StateDetailEdits.Keys).Count();
+        Summary = $"{Rows.Count} of {states.Count} states shown · {changed} changed" + (added > 0 ? $" · {added} new" : "");
     }
 
     private static bool Matches(StateInfo state, StateOwnership? o, string search) =>
