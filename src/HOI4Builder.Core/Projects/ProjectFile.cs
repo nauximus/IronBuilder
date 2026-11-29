@@ -37,6 +37,7 @@ internal sealed class ProjectDto
     public List<string>? Tags { get; set; }
     public List<CountryDto>? Countries { get; set; }
     public List<IdeologyDto>? Ideologies { get; set; }
+    public List<Character>? Characters { get; set; }
     public List<TreeDto>? FocusTrees { get; set; }
     public List<string>? ProtectedFiles { get; set; }
     public List<StateEditDto>? StateEdits { get; set; }
@@ -191,6 +192,7 @@ public static class ProjectFile
             Tags = new List<string>(project.Tags),
             Ideologies = project.Ideologies.Select(ToDto).ToList(),
             Countries = project.Countries.Select(ToDto).ToList(),
+            Characters = project.Characters.Count == 0 ? null : project.Characters.ToList(),
             FocusTrees = new List<TreeDto>(),
             ProtectedFiles = project.ProtectedFiles.OrderBy(f => f, StringComparer.Ordinal).ToList(),
             MapEdits = project.MapEdits.IsEmpty ? null : ToDto(project.MapEdits),
@@ -303,6 +305,16 @@ public static class ProjectFile
         foreach (var countryDto in dto.Countries ?? new List<CountryDto>())
             project.Countries.Add(FromDto(countryDto));
         
+        foreach (var character in dto.Characters ?? new List<Character>())
+        {
+            // older or hand-edited files may hold nulls where the model expects objects
+            character.Id ??= "";
+            character.Name ??= "";
+            character.CountryTag ??= "";
+            character.Portraits ??= new CharacterPortraits();
+            project.Characters.Add(character);
+        }
+
         foreach (var file in dto.ProtectedFiles ?? new List<string>())
             project.ProtectedFiles.Add(file);
 

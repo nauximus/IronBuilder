@@ -1,0 +1,346 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:HOI4Builder.App.ViewModels"
+             xmlns:core="using:HOI4Builder.Core.Projects"
+             x:Class="HOI4Builder.App.Views.CharactersView"
+             x:DataType="vm:CharactersViewModel">
+
+    <UserControl.Styles>
+        <!-- one form field per row: label | input | hint -->
+        <Style Selector="Grid.field">
+            <Setter Property="Margin" Value="0,2" />
+        </Style>
+        <Style Selector="Grid.field > TextBlock.hint">
+            <Setter Property="Margin" Value="8,0,0,0" />
+        </Style>
+        <Style Selector="StackPanel.section">
+            <Setter Property="Spacing" Value="2" />
+            <Setter Property="Margin" Value="0,0,0,12" />
+        </Style>
+        <Style Selector="TextBox.code">
+            <Setter Property="FontFamily" Value="Cascadia Mono,Consolas,DejaVu Sans Mono,monospace" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="AcceptsReturn" Value="True" />
+            <Setter Property="AcceptsTab" Value="True" />
+            <Setter Property="TextWrapping" Value="NoWrap" />
+            <Setter Property="VerticalContentAlignment" Value="Top" />
+        </Style>
+        <Style Selector="TextBox.skill">
+            <Setter Property="Width" Value="56" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+        </Style>
+    </UserControl.Styles>
+
+    <Grid ColumnDefinitions="240,*">
+
+        <!-- Country picker, character list and add / duplicate / delete -->
+        <DockPanel Grid.Column="0" Margin="8">
+            <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,6">
+                <TextBlock Classes="page-title" Text="Characters" />
+                <ComboBox ItemsSource="{Binding Selection.All}"
+                          SelectedItem="{Binding Selection.Selected}"
+                          HorizontalAlignment="Stretch"
+                          PlaceholderText="Choose a country">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="core:Country">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock Text="{Binding Tag}" FontWeight="Bold" />
+                                <TextBlock Text="{Binding Name}" Opacity="0.7" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <TextBlock Classes="hint" Text="{Binding CountText}" />
+            </StackPanel>
+
+            <StackPanel DockPanel.Dock="Bottom" Spacing="4" Margin="0,8,0,0">
+                <TextBlock Classes="section-heading" Text="Add character" />
+                <TextBox Text="{Binding NewName}" PlaceholderText="Name, e.g. John Smith" />
+                <Button Content="Add character"
+                        Command="{Binding AddCharacterCommand}"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center" />
+                <Grid ColumnDefinitions="*,4,*" Margin="0,4,0,0">
+                    <Button Grid.Column="0" Content="Duplicate" Command="{Binding DuplicateCommand}"
+                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                    <Button Grid.Column="2" Content="Delete" Command="{Binding DeleteCommand}"
+                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                </Grid>
+                <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" />
+            </StackPanel>
+
+            <ListBox ItemsSource="{Binding Characters}" SelectedItem="{Binding SelectedRow}">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:CharacterRow">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding Subtitle}" Classes="hint" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+
+        <TextBlock Grid.Column="1" Margin="16" Classes="hint" FontSize="13"
+                   IsVisible="{Binding !HasCharacter}"
+                   Text="Pick a country, then add a character with the form on the left." />
+
+        <!-- Editor for the selected character -->
+        <Border Grid.Column="1" IsVisible="{Binding HasCharacter}">
+        <DockPanel Margin="0,8,8,8"
+                   DataContext="{Binding Editor}"
+                   x:DataType="vm:CharacterEditorViewModel">
+
+            <TextBlock DockPanel.Dock="Bottom" Classes="error" Margin="8,4,0,0"
+                       Text="{Binding Error}" IsVisible="{Binding HasError}" />
+
+            <TabControl>
+
+                <TabItem Header="Basics">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" MaxWidth="760" HorizontalAlignment="Left">
+                            <StackPanel Classes="section">
+                                <Grid Classes="field" ColumnDefinitions="140,240,*">
+                                    <TextBlock Classes="form-label" Text="Name" />
+                                    <TextBox Grid.Column="1" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" />
+                                    <TextBlock Grid.Column="2" Classes="hint" Text="Shown in game; exported as localisation." />
+                                </Grid>
+                                <Grid Classes="field" ColumnDefinitions="140,240,*">
+                                    <TextBlock Classes="form-label" Text="Id" />
+                                    <TextBox Grid.Column="1" Text="{Binding Id, UpdateSourceTrigger=LostFocus}" FontWeight="Bold" />
+                                    <TextBlock Grid.Column="2" Classes="hint" Text="Used by recruit_character and effects." />
+                                </Grid>
+                                <Grid Classes="field" ColumnDefinitions="140,240,*">
+                                    <TextBlock Classes="form-label" Text="Country" />
+                                    <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                                              ItemsSource="{Binding OwnerOptions}"
+                                              SelectedItem="{Binding Owner}" />
+                                </Grid>
+                                <Grid Classes="field" ColumnDefinitions="140,240,*">
+                                    <TextBlock Classes="form-label" Text="At game start" />
+                                    <CheckBox Grid.Column="1" Content="Recruited" IsChecked="{Binding RecruitedAtStart}" />
+                                    <TextBlock Grid.Column="2" Classes="hint" Text="Adds recruit_character to the country's history." />
+                                </Grid>
+                            </StackPanel>
+
+                            <StackPanel Classes="section">
+                                <TextBlock Classes="section-heading" Text="Portraits" />
+                                <TextBlock Classes="hint" Margin="0,0,0,4"
+                                           Text="Browse to an image (.dds, .png or .tga), which export copies into gfx/leaders, or type a GFX sprite name or a path inside the mod. Leaders and political advisors use civilian, generals army, admirals navy." />
+                                <Grid ColumnDefinitions="140,*,8,*" RowDefinitions="Auto,Auto,Auto,Auto">
+                                    <TextBlock Grid.Column="1" Classes="column-header" Text="Large" />
+                                    <TextBlock Grid.Column="3" Classes="column-header" Text="Small" />
+
+                                    <TextBlock Grid.Row="1" Classes="form-label" Text="Civilian" />
+                                    <Grid Grid.Row="1" Grid.Column="1" ColumnDefinitions="*,Auto" Margin="0,2">
+                                        <TextBox Text="{Binding CivilianLarge, UpdateSourceTrigger=LostFocus}" />
+                                        <Button Grid.Column="1" Content="..." Tag="CivilianLarge" Click="OnBrowsePortrait"
+                                                Padding="8,0" Margin="4,0,0,0" ToolTip.Tip="Choose an image" />
+                                    </Grid>
+                                    <Grid Grid.Row="1" Grid.Column="3" ColumnDefinitions="*,Auto" Margin="0,2">
+                                        <TextBox Text="{Binding CivilianSmall, UpdateSourceTrigger=LostFocus}" />
+                                        <Button Grid.Column="1" Content="..." Tag="CivilianSmall" Click="OnBrowsePortrait"
+                                                Padding="8,0" Margin="4,0,0,0" ToolTip.Tip="Choose an image" />
+                                    </Grid>
+
+                                    <TextBlock Grid.Row="2" Classes="form-label" Text="Army" />
+                                    <Grid Grid.Row="2" Grid.Column="1" ColumnDefinitions="*,Auto" Margin="0,2">
+                                        <TextBox Text="{Binding ArmyLarge, UpdateSourceTrigger=LostFocus}" />
+                                        <Button Grid.Column="1" Content="..." Tag="ArmyLarge" Click="OnBrowsePortrait"
+                                                Padding="8,0" Margin="4,0,0,0" ToolTip.Tip="Choose an image" />
+                                    </Grid>
+                                    <Grid Grid.Row="2" Grid.Column="3" ColumnDefinitions="*,Auto" Margin="0,2">
+                                        <TextBox Text="{Binding ArmySmall, UpdateSourceTrigger=LostFocus}" />
+                                        <Button Grid.Column="1" Content="..." Tag="ArmySmall" Click="OnBrowsePortrait"
+                                                Padding="8,0" Margin="4,0,0,0" ToolTip.Tip="Choose an image" />
+                                    </Grid>
+
+                                    <TextBlock Grid.Row="3" Classes="form-label" Text="Navy" />
+                                    <Grid Grid.Row="3" Grid.Column="1" ColumnDefinitions="*,Auto" Margin="0,2">
+                                        <TextBox Text="{Binding NavyLarge, UpdateSourceTrigger=LostFocus}" />
+                                        <Button Grid.Column="1" Content="..." Tag="NavyLarge" Click="OnBrowsePortrait"
+                                                Padding="8,0" Margin="4,0,0,0" ToolTip.Tip="Choose an image" />
+                                    </Grid>
+                                    <Grid Grid.Row="3" Grid.Column="3" ColumnDefinitions="*,Auto" Margin="0,2">
+                                        <TextBox Text="{Binding NavySmall, UpdateSourceTrigger=LostFocus}" />
+                                        <Button Grid.Column="1" Content="..." Tag="NavySmall" Click="OnBrowsePortrait"
+                                                Padding="8,0" Margin="4,0,0,0" ToolTip.Tip="Choose an image" />
+                                    </Grid>
+                                </Grid>
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <TabItem Header="Country leader">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" MaxWidth="760" HorizontalAlignment="Left" Spacing="2">
+                            <CheckBox Content="This character can lead the country" IsChecked="{Binding IsLeader}" Margin="0,0,0,6" />
+                            <StackPanel IsEnabled="{Binding IsLeader}" Spacing="2">
+                                <Grid Classes="field" ColumnDefinitions="140,240,*">
+                                    <TextBlock Classes="form-label" Text="Ideology" />
+                                    <AutoCompleteBox Grid.Column="1" HorizontalAlignment="Stretch"
+                                                     ItemsSource="{Binding SubIdeologyOptions}"
+                                                     Text="{Binding LeaderSubIdeology, Mode=OneWay}"
+                                                     LostFocus="OnSubIdeologyLostFocus"
+                                                     DropDownClosed="OnSubIdeologyDropDownClosed"
+                                                     FilterMode="StartsWith"
+                                                     MinimumPrefixLength="0"
+                                                     MaxDropDownHeight="260"
+                                                     PlaceholderText="e.g. conservatism" />
+                                    <TextBlock Grid.Column="2" Classes="hint" Text="{Binding SubIdeologyGroupHint}" />
+                                </Grid>
+                                <TextBlock Classes="hint" Margin="140,0,0,2" Text="{Binding StartingLeaderHint}"
+                                           IsVisible="{Binding StartingLeaderHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                <Grid Classes="field" ColumnDefinitions="140,400,*">
+                                    <TextBlock Classes="form-label" Text="Traits" />
+                                    <TextBox Grid.Column="1" Text="{Binding LeaderTraits, UpdateSourceTrigger=LostFocus}"
+                                             PlaceholderText="e.g. british_bulldog" />
+                                    <TextBlock Grid.Column="2" Classes="hint" Text="Trait ids, separated by spaces." />
+                                </Grid>
+                                <Grid Classes="field" ColumnDefinitions="140,240,*">
+                                    <TextBlock Classes="form-label" Text="Expires" />
+                                    <TextBox Grid.Column="1" Text="{Binding LeaderExpire, UpdateSourceTrigger=LostFocus}"
+                                             PlaceholderText="e.g. 1965.1.1" />
+                                    <TextBlock Grid.Column="2" Classes="hint" Text="Optional date the leader retires." />
+                                </Grid>
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <TabItem Header="Advisor">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" MaxWidth="760" HorizontalAlignment="Left" Spacing="2">
+                            <CheckBox Content="This character can be hired as an advisor" IsChecked="{Binding IsAdvisor}" Margin="0,0,0,6" />
+                            <StackPanel IsEnabled="{Binding IsAdvisor}" Spacing="2">
+                                <Grid Classes="field" ColumnDefinitions="140,240,*">
+                                    <TextBlock Classes="form-label" Text="Slot" />
+                                    <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                                              ItemsSource="{Binding SlotOptions}" SelectedItem="{Binding Slot}" />
+                                </Grid>
+                                <Grid Classes="field" ColumnDefinitions="140,240,*">
+                                    <TextBlock Classes="form-label" Text="Ledger" />
+                                    <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                                              ItemsSource="{Binding LedgerOptions}" SelectedItem="{Binding Ledger}" />
+                                    <TextBlock Grid.Column="2" Classes="hint" Text="Military advisors only: army, navy or air." />
+                                </Grid>
+                                <Grid Classes="field" ColumnDefinitions="140,240,*">
+                                    <TextBlock Classes="form-label" Text="Idea token" />
+                                    <TextBox Grid.Column="1" Text="{Binding IdeaToken, UpdateSourceTrigger=LostFocus}"
+                                             PlaceholderText="same as the id" />
+                                </Grid>
+                                <Grid Classes="field" ColumnDefinitions="140,240,*">
+                                    <TextBlock Classes="form-label" Text="Cost" />
+                                    <TextBox Grid.Column="1" Text="{Binding Cost, UpdateSourceTrigger=LostFocus}"
+                                             PlaceholderText="game default" />
+                                    <TextBlock Grid.Column="2" Classes="hint" Text="Political power to hire." />
+                                </Grid>
+                                <Grid Classes="field" ColumnDefinitions="140,400,*">
+                                    <TextBlock Classes="form-label" Text="Traits" />
+                                    <TextBox Grid.Column="1" Text="{Binding AdvisorTraits, UpdateSourceTrigger=LostFocus}"
+                                             PlaceholderText="e.g. economic_organizer" />
+                                    <TextBlock Grid.Column="2" Classes="hint" Text="Trait ids, separated by spaces." />
+                                </Grid>
+                                <Grid Classes="field" ColumnDefinitions="140,*">
+                                    <TextBlock Classes="form-label" Text="Allowed" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                    <TextBox Grid.Column="1" Classes="code" MinHeight="60"
+                                             Text="{Binding AllowedScript, UpdateSourceTrigger=LostFocus}"
+                                             PlaceholderText="{Binding AllowedPlaceholder}" />
+                                </Grid>
+                                <Grid Classes="field" ColumnDefinitions="140,*">
+                                    <TextBlock Classes="form-label" Text="Available" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                    <TextBox Grid.Column="1" Classes="code" MinHeight="60"
+                                             Text="{Binding AvailableScript, UpdateSourceTrigger=LostFocus}"
+                                             PlaceholderText="always, e.g. has_government = democratic" />
+                                </Grid>
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <TabItem Header="Army">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" MaxWidth="760" HorizontalAlignment="Left" Spacing="2">
+                            <CheckBox Content="This character commands armies" IsChecked="{Binding IsArmyLeader}" Margin="0,0,0,6" />
+                            <StackPanel IsEnabled="{Binding IsArmyLeader}" Spacing="2">
+                                <Grid Classes="field" ColumnDefinitions="140,240,*">
+                                    <TextBlock Classes="form-label" Text="Rank" />
+                                    <ToggleSwitch Grid.Column="1" IsChecked="{Binding IsFieldMarshal}"
+                                                  OnContent="Field marshal" OffContent="Corps commander" />
+                                </Grid>
+                                <Grid Classes="field" ColumnDefinitions="140,*">
+                                    <TextBlock Classes="form-label" Text="Skill" />
+                                    <TextBox Grid.Column="1" Classes="skill" Text="{Binding ArmySkill, UpdateSourceTrigger=LostFocus}" />
+                                </Grid>
+                                <Grid Classes="field" ColumnDefinitions="140,*">
+                                    <TextBlock Classes="form-label" Text="Attack" />
+                                    <TextBox Grid.Column="1" Classes="skill" Text="{Binding ArmyAttack, UpdateSourceTrigger=LostFocus}" />
+                                </Grid>
+                                <Grid Classes="field" ColumnDefinitions="140,*">
+                                    <TextBlock Classes="form-label" Text="Defense" />
+                                    <TextBox Grid.Column="1" Classes="skill" Text="{Binding ArmyDefense, UpdateSourceTrigger=LostFocus}" />
+                                </Grid>
+                                <Grid Classes="field" ColumnDefinitions="140,*">
+                                    <TextBlock Classes="form-label" Text="Planning" />
+                                    <TextBox Grid.Column="1" Classes="skill" Text="{Binding ArmyPlanning, UpdateSourceTrigger=LostFocus}" />
+                                </Grid>
+                                <Grid Classes="field" ColumnDefinitions="140,*">
+                                    <TextBlock Classes="form-label" Text="Logistics" />
+                                    <TextBox Grid.Column="1" Classes="skill" Text="{Binding ArmyLogistics, UpdateSourceTrigger=LostFocus}" />
+                                </Grid>
+                                <Grid Classes="field" ColumnDefinitions="140,400,*">
+                                    <TextBlock Classes="form-label" Text="Traits" />
+                                    <TextBox Grid.Column="1" Text="{Binding ArmyTraits, UpdateSourceTrigger=LostFocus}"
+                                             PlaceholderText="e.g. career_officer" />
+                                    <TextBlock Grid.Column="2" Classes="hint" Text="Trait ids, separated by spaces." />
+                                </Grid>
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <TabItem Header="Navy">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" MaxWidth="760" HorizontalAlignment="Left" Spacing="2">
+                            <CheckBox Content="This character commands fleets" IsChecked="{Binding IsNavyLeader}" Margin="0,0,0,6" />
+                            <StackPanel IsEnabled="{Binding IsNavyLeader}" Spacing="2">
+                                <Grid Classes="field" ColumnDefinitions="140,*">
+                                    <TextBlock Classes="form-label" Text="Skill" />
+                                    <TextBox Grid.Column="1" Classes="skill" Text="{Binding NavySkill, UpdateSourceTrigger=LostFocus}" />
+                                </Grid>
+                                <Grid Classes="field" ColumnDefinitions="140,*">
+                                    <TextBlock Classes="form-label" Text="Attack" />
+                                    <TextBox Grid.Column="1" Classes="skill" Text="{Binding NavyAttack, UpdateSourceTrigger=LostFocus}" />
+                                </Grid>
+                                <Grid Classes="field" ColumnDefinitions="140,*">
+                                    <TextBlock Classes="form-label" Text="Defense" />
+                                    <TextBox Grid.Column="1" Classes="skill" Text="{Binding NavyDefense, UpdateSourceTrigger=LostFocus}" />
+                                </Grid>
+                                <Grid Classes="field" ColumnDefinitions="140,*">
+                                    <TextBlock Classes="form-label" Text="Maneuvering" />
+                                    <TextBox Grid.Column="1" Classes="skill" Text="{Binding NavyManeuvering, UpdateSourceTrigger=LostFocus}" />
+                                </Grid>
+                                <Grid Classes="field" ColumnDefinitions="140,*">
+                                    <TextBlock Classes="form-label" Text="Coordination" />
+                                    <TextBox Grid.Column="1" Classes="skill" Text="{Binding NavyCoordination, UpdateSourceTrigger=LostFocus}" />
+                                </Grid>
+                                <Grid Classes="field" ColumnDefinitions="140,400,*">
+                                    <TextBlock Classes="form-label" Text="Traits" />
+                                    <TextBox Grid.Column="1" Text="{Binding NavyTraits, UpdateSourceTrigger=LostFocus}"
+                                             PlaceholderText="e.g. superior_tactician" />
+                                    <TextBlock Grid.Column="2" Classes="hint" Text="Trait ids, separated by spaces." />
+                                </Grid>
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <TabItem Header="Preview">
+                    <TextBox Classes="code" Margin="8" IsReadOnly="True" Text="{Binding Preview, Mode=OneWay}" />
+                </TabItem>
+            </TabControl>
+        </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

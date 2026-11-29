@@ -24,6 +24,23 @@ public sealed class ModProject
 
     public List<Country> Countries { get; } = new();
 
+    public List<Character> Characters { get; } = new();
+
+    public Character? FindCharacter(string id) => Characters.FirstOrDefault(c => c.Id == id);
+
+    public IEnumerable<Character> CharactersOf(string tag) => Characters.Where(c => c.CountryTag == tag);
+
+    // the id itself when free, otherwise id_2, id_3, ...
+    public string MakeUniqueCharacterId(string id)
+    {
+        if (FindCharacter(id) is null)
+            return id;
+        int n = 2;
+        while (FindCharacter($"{id}_{n}") != null)
+            n++;
+        return $"{id}_{n}";
+    }
+
     public List<IdeologyGroup> Ideologies { get; } = IdeologyGroup.CreateVanilla();
 
     public IdeologyGroup? FindIdeology(string id) => Ideologies.FirstOrDefault(i => i.Id == id);

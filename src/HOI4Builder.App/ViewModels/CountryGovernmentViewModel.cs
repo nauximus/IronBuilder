@@ -92,6 +92,28 @@ public sealed class CountryGovernmentViewModel : CountryTabViewModel
         }
     }
 
+    // ---- Starting leader (from Country > Characters) ----
+    public string StartingLeaderText
+    {
+        get
+        {
+            var groups = LeaderIdeologies.For(_project);
+            var leaders = _project.CharactersOf(Country.Tag)
+                .Where(c => c.RecruitedAtStart && c.Leader != null)
+                .ToList();
+
+            if (leaders.FirstOrDefault(c => groups.TryGetValue(c.Leader!.SubIdeology, out var g) && g == Country.RulingIdeology) is { } leader)
+                return $"Starting leader: {leader} ({leader.Leader!.SubIdeology}), from Country > Characters.";
+
+            if (leaders.Count == 0)
+                return "No leader on Country > Characters, so the game makes one up with the sub-ideology above.";
+
+            return Country.RulingIdeology.Length == 0
+                ? $"Recruited leaders: {string.Join(", ", leaders)}. Choose a ruling ideology to make one of them the starting leader."
+                : $"None of the recruited leaders ({string.Join(", ", leaders)}) belongs to the ruling ideology, so the game makes one up.";
+        }
+    }
+
     // ---- Elections ----
     public bool ElectionsAllowed
     {

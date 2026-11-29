@@ -89,6 +89,12 @@ public static class ModExporter
 
         RetireStaleCountryFiles(project, modFolder, countryFiles, warnings);
 
+        var characterFiles = CharacterExporter.BuildFiles(project, existingTags, warnings);
+        foreach (var file in characterFiles)
+            Write(SafeCombine(modFolder, file.RelativePath), file.Text, file.Utf8Bom ? WithBom : NoBom);
+
+        RetireStaleCharacterFiles(project, modFolder, characterFiles, warnings);
+
         var gameIdeologies = GameIdeologies.Load(project.GameInstallFolder, warnings);
         var ideologyFiles = IdeologyExporter.BuildFiles(project, gameIdeologies, warnings);
         foreach (var file in ideologyFiles)
@@ -96,8 +102,9 @@ public static class ModExporter
 
         RetireStaleIdeologyFiles(project, modFolder, ideologyFiles, warnings);
 
-        // flags are images, copied as they are
-        foreach (var copy in CountryExporter.FlagCopies(project, existingTags, warnings))
+        // flags and portrait images are copied as they are
+        foreach (var copy in CountryExporter.FlagCopies(project, existingTags, warnings)
+                     .Concat(CharacterExporter.PortraitCopies(project, warnings)))
         {
             var target = SafeCombine(modFolder, copy.RelativePath);
             var bytes = File.ReadAllBytes(copy.SourcePath);
@@ -285,6 +292,42 @@ public static class ModExporter
         {
             File.Move(file, file + ".bak", overwrite: true);
             warnings.Add($"Retired {Path.GetRelativePath(modFolder, file).Replace('\\', '/')} (its country was renamed or removed); kept as .bak.");
+        }
+    }
+
+    // Character files of countries that no longer have characters, and the names file once
+    // no characters are left. Only files carrying the generated marker are retired.
+    private static void RetireStaleCharacterFiles(
+        ModProject project, string modFolder, IReadOnlyList<ExportFile> current, List<string> warnings)
+    {
+        var keep = current.Select(f => Path.GetFullPath(SafeCombine(modFolder, f.RelativePath))).ToHashSet(StringComparer.Ordinal);
+        var candidates = new List<string>();
+
+        var dir = SafeCombine(modFolder, "common/characters");
+        if (Directory.Exists(dir))
+        {
+            foreach (var file in Directory.EnumerateFiles(dir, "*.txt"))
+            {
+                using var reader = new StreamReader(file);
+                if (reader.ReadLine() == CountryExporter.GeneratedMarker)
+                    candidates.Add(file);
+            }
+        }
+
+        candidates.Add(SafeCombine(modFolder, CharacterExporter.LocalisationPath(project)));
+
+        var onActions = SafeCombine(modFolder, CharacterExporter.OnActionsPath(project));
+        if (File.Exists(onActions))
+        {
+            using var reader = new StreamReader(onActions);
+            if (reader.ReadLine() == CountryExporter.GeneratedMarker)
+                candidates.Add(onActions);
+        }
+
+        foreach (var file in candidates.Where(f => File.Exists(f) && !keep.Contains(Path.GetFullPath(f))))
+        {
+            File.Move(file, file + ".bak", overwrite: true);
+            warnings.Add($"Retired {Path.GetRelativePath(modFolder, file).Replace('\\', '/')} (its characters were removed or moved); kept as .bak.");
         }
     }
 

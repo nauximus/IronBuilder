@@ -228,7 +228,9 @@ public partial class IdeologyEditorViewModel : ViewModelBase, IDisposable
 
     public void RemoveSub(SubIdeology sub)
     {
-        var users = _project.Countries.Where(c => c.InitialLeaderSubIdeology == sub.Id).Select(c => c.Tag).ToList();
+        var users = _project.Countries.Where(c => c.InitialLeaderSubIdeology == sub.Id).Select(c => c.Tag)
+            .Concat(_project.Characters.Where(c => c.Leader?.SubIdeology == sub.Id).Select(c => c.Id))
+            .ToList();
         if (users.Count > 0)
         {
             Error = $"{string.Join(", ", users)} {(users.Count == 1 ? "has" : "have")} a leader of {sub.Id}. Change that first.";

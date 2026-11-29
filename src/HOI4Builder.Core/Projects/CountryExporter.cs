@@ -13,7 +13,7 @@ public sealed record ExportCopy(string SourcePath, string RelativePath);
 // Builds the game files for the project's own countries:
 //   common/country_tags/<mod>_countries.txt   registers the tags
 //   common/countries/<TAG> - <Name>.txt       graphical culture and map colour
-//   history/countries/<TAG> - <Name>.txt      capital, politics, stats, subjects
+//   history/countries/<TAG> - <Name>.txt      capital, politics, stats, subjects, recruited characters
 //   localisation/english/<mod>_countries_l_english.yml   names, adjectives, parties
 //
 // Countries that already exist in the base game (or, for a submod, in the mod it builds on)
@@ -283,6 +283,15 @@ public static class CountryExporter
                 sb.Append($"\tfreedom_level = {Fraction(subject.FreedomPercent)}\n");
                 sb.Append("}\n");
             }
+        }
+
+        // characters from the Characters page that the country starts with
+        var recruits = CharacterExporter.RecruitIds(project, country.Tag).ToList();
+        if (recruits.Count > 0)
+        {
+            sb.Append('\n');
+            foreach (var id in recruits)
+                sb.Append($"recruit_character = {id}\n");
         }
 
         // anything the forms don't cover yet, written by hand

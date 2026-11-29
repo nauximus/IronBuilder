@@ -183,6 +183,7 @@
                                                  PlaceholderText="e.g. conservatism" />
                                     </Grid>
                                     <TextBlock Classes="hint" Margin="150,0,0,2" Text="{Binding SubIdeologyHint}" />
+                                    <TextBlock Classes="hint" Margin="150,0,0,2" Text="{Binding StartingLeaderText}" />
 
                                     <Grid Classes="field" ColumnDefinitions="150,*">
                                         <TextBlock Classes="form-label" Text="Elections" />

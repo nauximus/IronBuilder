@@ -16,10 +16,11 @@ public enum HealthArea
     FocusTree,  // Country > Focus tree
     Ideology,   // Politics > Ideologies
     Map,        // World Setup > Map Editor
+    Character,  // Country > Characters
 }
 
 // Where an issue can be fixed. CountryTag / TreeId narrow it down when the area has a list.
-public sealed record HealthTarget(HealthArea Area, string? CountryTag = null, string? TreeId = null, string? IdeologyId = null, int? StateId = null);
+public sealed record HealthTarget(HealthArea Area, string? CountryTag = null, string? TreeId = null, string? IdeologyId = null, int? StateId = null, string? CharacterId = null);
 
 public sealed record HealthIssue(HealthSeverity Severity, string Message, HealthTarget Target);
 
@@ -43,10 +44,12 @@ public static class ProjectHealth
         CheckFocusTrees(project, issues);
         CheckIdeologies(project, issues);
         CheckStates(project, issues);
+        CheckCharacters(project, issues);
 
         int authored = project.Countries.Count
             + project.FocusTrees.Count
-            + project.FocusTrees.Sum(t => t.Focuses.Count);
+            + project.FocusTrees.Sum(t => t.Focuses.Count)
+            + project.Characters.Count;
 
         // errors first, otherwise keep the order the checks found them in
         var ordered = issues.OrderBy(i => i.Severity).ToList();
@@ -420,6 +423,120 @@ public static class ProjectHealth
                 new HealthTarget(HealthArea.Map, StateId: newIds[0])));
         }
     }
+
+    private static void CheckCharacters(ModProject project, List<HealthIssue> issues)
+    {
+        foreach (var group in project.Characters.Where(c => c.Id.Length > 0).GroupBy(c => c.Id).Where(g => g.Count() > 1))
+        {
+            var first = group.First();
+            issues.Add(new HealthIssue(HealthSeverity.Error,
+                $"The character id {group.Key} is used by {group.Count()} characters.",
+                new HealthTarget(HealthArea.Character, NullIfBlank(first.CountryTag), CharacterId: first.Id)));
+        }
+
+        foreach (var group in project.Characters.Where(c => c.Advisor != null)
+                     .GroupBy(c => string.IsNullOrWhiteSpace(c.Advisor!.IdeaToken) ? c.Id : c.Advisor.IdeaToken.Trim())
+                     .Where(g => g.Count() > 1))
+        {
+            var first = group.First();
+            issues.Add(new HealthIssue(HealthSeverity.Warning,
+                $"{string.Join(", ", group.Select(c => c.Id))} use the same advisor idea token {group.Key}; hiring one would hire the other.",
+                new HealthTarget(HealthArea.Character, NullIfBlank(first.CountryTag), CharacterId: first.Id)));
+        }
+
+        var subIdeologies = LeaderIdeologies.For(project);
+        var incomplete = LeaderIdeologies.IsIncomplete(project);
+
+        foreach (var c in project.Characters)
+        {
+            var label = c.Id.Length > 0 ? c.Id : "A character";
+            var target = new HealthTarget(HealthArea.Character, NullIfBlank(c.CountryTag), CharacterId: c.Id);
+            void Error(string m) => issues.Add(new HealthIssue(HealthSeverity.Error, m, target));
+            void Warning(string m) => issues.Add(new HealthIssue(HealthSeverity.Warning, m, target));
+
+            if (c.Id.Length == 0)
+                Error("A character has no id.");
+            else if (!GameLists.IsScriptId(c.Id))
+                Error($"The character id '{c.Id}' may only use letters, digits, underscores, dots and dashes.");
+
+            if (string.IsNullOrWhiteSpace(c.CountryTag))
+                Error($"{label} belongs to no country.");
+            else if (CountryTagRules.Validate(c.CountryTag) is { } tagError)
+                Error($"{label}: {tagError}");
+            else if (project.FindCountry(c.CountryTag) is null)
+                Warning($"{label} belongs to {c.CountryTag}, which is not a country in this project.");
+
+            if (string.IsNullOrWhiteSpace(c.Name))
+                Warning($"{label} has no name, so the game shows the id.");
+
+            if (!c.HasAnyRole)
+                Warning($"{label} has no role (leader, advisor, general or admiral), so it is not exported.");
+
+            if (c.Leader is { } leader)
+            {
+                if (string.IsNullOrWhiteSpace(leader.SubIdeology))
+                    Error($"{label} is a country leader without an ideology.");
+                else if (!subIdeologies.ContainsKey(leader.SubIdeology) && !incomplete)
+                    Warning($"{label} leads as {leader.SubIdeology}, which is not a sub-ideology in this project.");
+            }
+
+            if (c.Advisor is { } advisor)
+            {
+                if (string.IsNullOrWhiteSpace(advisor.Slot))
+                    Error($"{label} is an advisor without a slot.");
+                else if (!AdvisorRole.Slots.Contains(advisor.Slot))
+                    Warning($"{label} uses the advisor slot {advisor.Slot}, which the base game does not have.");
+
+                if (advisor.Cost is < 0)
+                    Warning($"{label} costs {advisor.Cost} political power to hire.");
+            }
+
+            if (c.ArmyLeader is { } army
+                && new[] { army.Skill, army.Attack, army.Defense, army.Planning, army.Logistics }.Any(v => v < 1))
+                Warning($"{label} has a general skill below 1.");
+
+            if (c.NavyLeader is { } navy
+                && new[] { navy.Skill, navy.Attack, navy.Defense, navy.Maneuvering, navy.Coordination }.Any(v => v < 1))
+                Warning($"{label} has an admiral skill below 1.");
+
+            var p = c.Portraits;
+            foreach (var file in new[] { p.CivilianLarge, p.CivilianSmall, p.ArmyLarge, p.ArmySmall, p.NavyLarge, p.NavySmall }
+                         .Where(CharacterExporter.IsLocalFile).Select(f => f.Trim()).Distinct())
+            {
+                if (!File.Exists(file))
+                    Warning($"{label}'s portrait file {file} was not found.");
+                else if (!CharacterExporter.PortraitExtensions.Contains(Path.GetExtension(file).ToLowerInvariant()))
+                    Warning($"{label}'s portrait {Path.GetFileName(file)} is not a .dds, .png or .tga image, which the game may not load.");
+            }
+
+            var traits = (c.Leader?.Traits ?? new()).Concat(c.Advisor?.Traits ?? new())
+                .Concat(c.ArmyLeader?.Traits ?? new()).Concat(c.NavyLeader?.Traits ?? new());
+            var badTraits = traits.Where(t => !GameLists.IsScriptId(t)).Distinct().ToList();
+            if (badTraits.Count > 0)
+                Warning($"{label} has trait ids that are not valid and are left out: {string.Join(", ", badTraits)}.");
+        }
+
+        // the game takes the first recruited leader of the ruling ideology; a second one is ignored
+        foreach (var country in project.Countries)
+        {
+            var group = project.FindIdeology(country.RulingIdeology);
+            if (group is null)
+                continue;
+
+            var leaders = project.CharactersOf(country.Tag)
+                .Where(c => c.RecruitedAtStart && c.Leader is { } l
+                            && subIdeologies.TryGetValue(l.SubIdeology, out var g) && g == group.Id)
+                .ToList();
+            if (leaders.Count > 1)
+            {
+                issues.Add(new HealthIssue(HealthSeverity.Warning,
+                    $"{country.Tag} starts with {leaders.Count} {group.Id} leaders ({string.Join(", ", leaders.Select(l => l.Id))}); only the first one leads.",
+                    new HealthTarget(HealthArea.Character, country.Tag, CharacterId: leaders[1].Id)));
+            }
+        }
+    }
+
+    private static string? NullIfBlank(string text) => string.IsNullOrWhiteSpace(text) ? null : text;
 
     private static void CheckIdeologies(ModProject project, List<HealthIssue> issues)
     {

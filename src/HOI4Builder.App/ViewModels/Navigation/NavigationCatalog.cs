@@ -53,7 +53,10 @@ public static class NavigationCatalog
                         Placeholder("focus-tree", "Focus tree", "Visual node editor")
                         : new NavPage("focus-tree", "Focus tree", "Visual node editor",
                             new FocusEditorViewModel(project, selection)),
-                    Placeholder("characters", "Characters", "Leaders & advisors"),
+                    project is null || selection is null
+                        ? Placeholder("characters", "Characters", "Leaders & advisors")
+                        : new NavPage("characters", "Characters", "Leaders & advisors",
+                            new CharactersViewModel(project, selection)),
                     Placeholder("traits", "Traits", "Political & commander traits"),
                     Placeholder("national-spirits", "National spirits", "Ideas & modifiers"),
                     Placeholder("events", "Events", "Country & news events"),
