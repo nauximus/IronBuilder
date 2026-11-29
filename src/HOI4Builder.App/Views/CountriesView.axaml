@@ -1,76 +1,335 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:HOI4Builder.App.ViewModels"
+             xmlns:core="using:HOI4Builder.Core.Projects"
              x:Class="HOI4Builder.App.Views.CountriesView"
              x:DataType="vm:CountriesViewModel">
 
-    <Grid ColumnDefinitions="280,*">
+    <UserControl.Styles>
+        <!-- one form field per row: label | input | hint -->
+        <Style Selector="Grid.field">
+            <Setter Property="Margin" Value="0,2" />
+        </Style>
+        <Style Selector="Grid.field > TextBlock.hint">
+            <Setter Property="Margin" Value="8,0,0,0" />
+        </Style>
+        <!-- a block of the editor (Government, Parties, ...) -->
+        <Style Selector="StackPanel.section">
+            <Setter Property="Spacing" Value="2" />
+            <Setter Property="Margin" Value="0,0,0,12" />
+        </Style>
+        <!-- inputs inside tables -->
+        <Style Selector="ItemsControl.table TextBox">
+            <Setter Property="Margin" Value="0,0,4,0" />
+        </Style>
+    </UserControl.Styles>
+
+    <Grid ColumnDefinitions="220,*">
 
         <!-- Country list, add form and remove -->
-        <DockPanel Grid.Column="0" Margin="12">
+        <DockPanel Grid.Column="0" Margin="8">
             <TextBlock DockPanel.Dock="Top"
+                       Classes="page-title"
                        Text="Countries"
-                       FontSize="18"
-                       FontWeight="Bold"
-                       Margin="0,0,0,8" />
+                       Margin="0,0,0,6" />
 
-            <StackPanel DockPanel.Dock="Bottom" Spacing="6" Margin="0,10,0,0">
-                <TextBlock Text="Add country" FontWeight="Bold" />
-                <TextBox Text="{Binding Selection.NewTag}" PlaceholderText="Tag (e.g. GER)" />
-                <TextBox Text="{Binding Selection.NewName}" PlaceholderText="Name (optional)" />
+            <StackPanel DockPanel.Dock="Bottom" Spacing="4" Margin="0,8,0,0">
+                <TextBlock Classes="section-heading" Text="Add country" />
+                <Grid ColumnDefinitions="70,4,*">
+                    <TextBox Grid.Column="0" Text="{Binding Selection.NewTag}" PlaceholderText="Tag" />
+                    <TextBox Grid.Column="2" Text="{Binding Selection.NewName}" PlaceholderText="Name (optional)" />
+                </Grid>
                 <Button Content="Add country"
                         Command="{Binding Selection.AddCountryCommand}"
                         HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Center" />
-                <TextBlock Text="{Binding Selection.AddError}"
-                           IsVisible="{Binding Selection.HasAddError}"
-                           Foreground="#e5534b"
-                           TextWrapping="Wrap" />
+                <TextBlock Classes="error"
+                           Text="{Binding Selection.AddError}"
+                           IsVisible="{Binding Selection.HasAddError}" />
 
                 <Button Content="Remove selected country"
                         Command="{Binding RemoveCountryCommand}"
                         HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Center"
-                        Margin="0,8,0,0" />
-                <TextBlock Text="{Binding RemoveError}"
-                           IsVisible="{Binding HasRemoveError}"
-                           Foreground="#e5534b"
-                           TextWrapping="Wrap" />
+                        Margin="0,6,0,0" />
+                <TextBlock Classes="error"
+                           Text="{Binding RemoveError}"
+                           IsVisible="{Binding HasRemoveError}" />
             </StackPanel>
 
             <ListBox ItemsSource="{Binding Selection.All}"
-                     SelectedItem="{Binding Selection.Selected}" />
+                     SelectedItem="{Binding Selection.Selected}">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="core:Country">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <TextBlock Text="{Binding Tag}" FontWeight="Bold" />
+                            <TextBlock Text="{Binding Name}" Opacity="0.7" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
         </DockPanel>
 
         <!-- Editor for the selected country -->
-        <Grid Grid.Column="1" Margin="0,12,12,12">
-            <TabControl IsVisible="{Binding HasSelection}" FontSize="14">
-                <TabItem Header="Basics" FontSize="18">
-                    <TextBlock Text="Coming in the next step." Margin="12" Opacity="0.6" />
+        <Grid Grid.Column="1" Margin="0,8,8,8">
+            <TabControl IsVisible="{Binding HasSelection}">
+
+                <TabItem Header="Basics">
+                    <ScrollViewer>
+                        <StackPanel DataContext="{Binding Basics}"
+                                    x:DataType="vm:CountryBasicsViewModel"
+                                    Margin="8"
+                                    Spacing="2"
+                                    MaxWidth="720"
+                                    HorizontalAlignment="Left">
+                            <Grid Classes="field" ColumnDefinitions="130,200,*">
+                                <TextBlock Classes="form-label" Text="Tag" />
+                                <TextBox Grid.Column="1" Text="{Binding Tag, Mode=OneWay}" IsReadOnly="True" FontWeight="Bold" />
+                                <TextBlock Grid.Column="2" Classes="hint" Text="Identifies the country everywhere, so it can't be changed." />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="130,200,*">
+                                <TextBlock Classes="form-label" Text="Name" />
+                                <TextBox Grid.Column="1" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" />
+                                <TextBlock Grid.Column="2" Classes="hint" Text="Leave empty to use the tag." />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="130,200,*">
+                                <TextBlock Classes="form-label" Text="Definite name" />
+                                <TextBox Grid.Column="1" Text="{Binding DefiniteName, UpdateSourceTrigger=LostFocus}"
+                                         PlaceholderText="e.g. German Reich" />
+                                <TextBlock Grid.Column="2" Classes="hint" Text="The form used inside sentences." />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="130,200,*">
+                                <TextBlock Classes="form-label" Text="Adjective" />
+                                <TextBox Grid.Column="1" Text="{Binding Adjective, UpdateSourceTrigger=LostFocus}"
+                                         PlaceholderText="e.g. German" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="130,200,*">
+                                <TextBlock Classes="form-label" Text="Capital state id" />
+                                <TextBox Grid.Column="1" Text="{Binding CapitalStateId, UpdateSourceTrigger=LostFocus}"
+                                         PlaceholderText="e.g. 64" />
+                            </Grid>
+
+                            <TextBlock Classes="error"
+                                       Text="{Binding Error}"
+                                       IsVisible="{Binding HasError}"
+                                       Margin="0,4,0,0" />
+                        </StackPanel>
+                    </ScrollViewer>
                 </TabItem>
-                <TabItem Header="Government" FontSize="18">
-                    <TextBlock Text="Coming soon." Margin="12" Opacity="0.6" />
+
+                <TabItem Header="Politics">
+                    <ScrollViewer>
+                        <StackPanel Margin="8">
+
+                            <!-- Government and Stats are short forms, so they share a row -->
+                            <Grid ColumnDefinitions="*,24,*">
+
+                                <StackPanel Grid.Column="0"
+                                            Classes="section"
+                                            DataContext="{Binding Government}"
+                                            x:DataType="vm:CountryGovernmentViewModel">
+                                    <TextBlock Classes="section-heading" Text="Government" />
+
+                                    <Grid Classes="field" ColumnDefinitions="150,*">
+                                        <TextBlock Classes="form-label" Text="Ruling ideology" />
+                                        <ComboBox Grid.Column="1"
+                                                  HorizontalAlignment="Stretch"
+                                                  ItemsSource="{Binding RulingOptions}"
+                                                  SelectedItem="{Binding SelectedRuling}">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:IdeologyOption">
+                                                    <TextBlock Text="{Binding Display}" />
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+                                    </Grid>
+                                    <Grid Classes="field" ColumnDefinitions="150,*">
+                                        <TextBlock Classes="form-label" Text="Leader sub-ideology" />
+                                        <TextBox Grid.Column="1"
+                                                 Text="{Binding LeaderSubIdeology, UpdateSourceTrigger=LostFocus}"
+                                                 PlaceholderText="e.g. conservatism" />
+                                    </Grid>
+                                    <TextBlock Classes="hint" Margin="150,0,0,2" Text="{Binding SubIdeologyHint}" />
+
+                                    <Grid Classes="field" ColumnDefinitions="150,*">
+                                        <TextBlock Classes="form-label" Text="Elections" />
+                                        <ToggleSwitch Grid.Column="1"
+                                                      IsChecked="{Binding ElectionsAllowed}"
+                                                      OnContent="Allowed"
+                                                      OffContent="Not allowed" />
+                                    </Grid>
+                                    <StackPanel IsEnabled="{Binding ElectionsAllowed}" Spacing="2">
+                                        <Grid Classes="field" ColumnDefinitions="150,*">
+                                            <TextBlock Classes="form-label" Text="Frequency (months)" />
+                                            <TextBox Grid.Column="1"
+                                                     Text="{Binding ElectionFrequency, UpdateSourceTrigger=LostFocus}"
+                                                     PlaceholderText="48" />
+                                        </Grid>
+                                        <Grid Classes="field" ColumnDefinitions="150,*">
+                                            <TextBlock Classes="form-label" Text="Last election" />
+                                            <TextBox Grid.Column="1"
+                                                     Text="{Binding LastElection, UpdateSourceTrigger=LostFocus}"
+                                                     PlaceholderText="year.month.day, e.g. 1936.11.3" />
+                                        </Grid>
+                                    </StackPanel>
+
+                                    <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="2"
+                                            Classes="section"
+                                            DataContext="{Binding Stats}"
+                                            x:DataType="vm:CountryStatsViewModel">
+                                    <TextBlock Classes="section-heading" Text="Stats" />
+
+                                    <Grid Classes="field" ColumnDefinitions="150,90,*">
+                                        <TextBlock Classes="form-label" Text="Stability (%)" />
+                                        <TextBox Grid.Column="1" Text="{Binding Stability, UpdateSourceTrigger=LostFocus}"
+                                                 PlaceholderText="100" />
+                                        <TextBlock Grid.Column="2" Classes="hint" Text="0 to 100" />
+                                    </Grid>
+                                    <Grid Classes="field" ColumnDefinitions="150,90,*">
+                                        <TextBlock Classes="form-label" Text="War support (%)" />
+                                        <TextBox Grid.Column="1" Text="{Binding WarSupport, UpdateSourceTrigger=LostFocus}"
+                                                 PlaceholderText="50" />
+                                        <TextBlock Grid.Column="2" Classes="hint" Text="0 to 100" />
+                                    </Grid>
+                                    <Grid Classes="field" ColumnDefinitions="150,90,*">
+                                        <TextBlock Classes="form-label" Text="Research slots" />
+                                        <TextBox Grid.Column="1" Text="{Binding ResearchSlots, UpdateSourceTrigger=LostFocus}"
+                                                 PlaceholderText="3" />
+                                        <TextBlock Grid.Column="2" Classes="hint" Text="Whole number, 0 or more" />
+                                    </Grid>
+                                    <Grid Classes="field" ColumnDefinitions="150,90,*">
+                                        <TextBlock Classes="form-label" Text="Convoys" />
+                                        <TextBox Grid.Column="1" Text="{Binding Convoys, UpdateSourceTrigger=LostFocus}"
+                                                 PlaceholderText="0" />
+                                        <TextBlock Grid.Column="2" Classes="hint" Text="Whole number, 0 or more" />
+                                    </Grid>
+
+                                    <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" />
+                                </StackPanel>
+                            </Grid>
+
+                            <!-- Parties -->
+                            <StackPanel Classes="section"
+                                        DataContext="{Binding Parties}"
+                                        x:DataType="vm:CountryPartiesViewModel">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <TextBlock Classes="section-heading" Text="Parties" />
+                                    <TextBlock Classes="hint" Text="One party per ideology; popularity is its starting share in percent." />
+                                </StackPanel>
+
+                                <Grid ColumnDefinitions="120,90,*,*,*">
+                                    <TextBlock Grid.Column="0" Classes="column-header" Text="Ideology" />
+                                    <TextBlock Grid.Column="1" Classes="column-header" Text="Popularity %" />
+                                    <TextBlock Grid.Column="2" Classes="column-header" Text="Party name" />
+                                    <TextBlock Grid.Column="3" Classes="column-header" Text="Long name" />
+                                    <TextBlock Grid.Column="4" Classes="column-header" Text="Ideology name" />
+                                </Grid>
+
+                                <ItemsControl Classes="table" ItemsSource="{Binding Rows}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:PartyRowViewModel">
+                                            <Grid ColumnDefinitions="120,90,*,*,*" Margin="0,1">
+                                                <TextBlock Grid.Column="0" Text="{Binding Display}" VerticalAlignment="Center" />
+                                                <TextBox Grid.Column="1" Text="{Binding Popularity, UpdateSourceTrigger=LostFocus}" />
+                                                <TextBox Grid.Column="2" Text="{Binding ShortName, UpdateSourceTrigger=LostFocus}" />
+                                                <TextBox Grid.Column="3" Text="{Binding LongName, UpdateSourceTrigger=LostFocus}" />
+                                                <TextBox Grid.Column="4" Margin="0" Text="{Binding IdeologyName, UpdateSourceTrigger=LostFocus}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <TextBlock Text="{Binding TotalText}"
+                                           IsVisible="{Binding TotalIsValid}"
+                                           Foreground="#2e9e5b"
+                                           FontWeight="SemiBold"
+                                           Margin="0,2,0,0" />
+                                <TextBlock Classes="error"
+                                           Text="{Binding TotalText}"
+                                           IsVisible="{Binding !TotalIsValid}"
+                                           Margin="0,2,0,0" />
+                                <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" />
+                            </StackPanel>
+
+                            <!-- Subjects -->
+                            <StackPanel Classes="section"
+                                        DataContext="{Binding Subjects}"
+                                        x:DataType="vm:CountrySubjectsViewModel">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <TextBlock Classes="section-heading" Text="Subjects" />
+                                    <TextBlock Classes="hint" Text="Countries that start the game as subjects of this country." />
+                                </StackPanel>
+
+                                <Grid ColumnDefinitions="*,*,80,70">
+                                    <TextBlock Grid.Column="0" Classes="column-header" Text="Subject" />
+                                    <TextBlock Grid.Column="1" Classes="column-header" Text="Autonomy type" />
+                                    <TextBlock Grid.Column="2" Classes="column-header" Text="Freedom %" />
+                                </Grid>
+
+                                <ItemsControl Classes="table" ItemsSource="{Binding Rows}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:SubjectRowViewModel">
+                                            <Grid ColumnDefinitions="*,*,80,70" Margin="0,1">
+                                                <TextBlock Grid.Column="0" Text="{Binding TargetDisplay}"
+                                                           VerticalAlignment="Center" Margin="0,0,4,0" />
+                                                <TextBox Grid.Column="1" Text="{Binding AutonomyType, UpdateSourceTrigger=LostFocus}" />
+                                                <TextBox Grid.Column="2" Text="{Binding FreedomPercent, UpdateSourceTrigger=LostFocus}" />
+                                                <Button Grid.Column="3" Content="Remove"
+                                                        HorizontalAlignment="Stretch"
+                                                        HorizontalContentAlignment="Center"
+                                                        Command="{Binding RemoveCommand}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <TextBlock Classes="hint" Text="No subjects yet." IsVisible="{Binding IsEmpty}" />
+
+                                <!-- add row, aligned with the table above -->
+                                <Grid ColumnDefinitions="*,*,80,70" Margin="0,4,0,0">
+                                    <ComboBox Grid.Column="0" Margin="0,0,4,0"
+                                              HorizontalAlignment="Stretch"
+                                              PlaceholderText="Add a subject..."
+                                              ItemsSource="{Binding TargetOptions}"
+                                              SelectedItem="{Binding SelectedTarget}">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:TargetOption">
+                                                <TextBlock Text="{Binding Display}" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                    <TextBox Grid.Column="1" Margin="0,0,4,0"
+                                             Text="{Binding NewAutonomy}"
+                                             PlaceholderText="e.g. autonomy_puppet" />
+                                    <TextBox Grid.Column="2" Margin="0,0,4,0"
+                                             Text="{Binding NewFreedom}"
+                                             PlaceholderText="50" />
+                                    <Button Grid.Column="3" Content="Add"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Center"
+                                            Command="{Binding AddSubjectCommand}" />
+                                </Grid>
+
+                                <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
                 </TabItem>
-                <TabItem Header="Parties" FontSize="18">
-                    <TextBlock Text="Coming soon." Margin="12" Opacity="0.6" />
+
+                <TabItem Header="Setup">
+                    <TextBlock Classes="hint" Text="Coming soon." Margin="8" />
                 </TabItem>
-                <TabItem Header="Stats" FontSize="18">
-                    <TextBlock Text="Coming soon." Margin="12" Opacity="0.6" />
+                <TabItem Header="Names &amp; identities">
+                    <TextBlock Classes="hint" Text="Coming soon." Margin="8" />
                 </TabItem>
-                <TabItem Header="Subjects" FontSize="18">
-                    <TextBlock Text="Coming soon." Margin="12" Opacity="0.6" />
+                <TabItem Header="History">
+                    <TextBlock Classes="hint" Text="Coming soon." Margin="8" />
                 </TabItem>
-                <TabItem Header="Setup" FontSize="18">
-                    <TextBlock Text="Coming soon." Margin="12" Opacity="0.6" />
-                </TabItem>
-                <TabItem Header="Names &amp; identities" FontSize="18">
-                    <TextBlock Text="Coming soon." Margin="12" Opacity="0.6" />
-                </TabItem>
-                <TabItem Header="History" FontSize="18">
-                    <TextBlock Text="Coming soon." Margin="12" Opacity="0.6" />
-                </TabItem>
-                <TabItem Header="Appearance" FontSize="18">
-                    <TextBlock Text="Coming soon." Margin="12" Opacity="0.6" />
+                <TabItem Header="Appearance">
+                    <TextBlock Classes="hint" Text="Coming soon." Margin="8" />
                 </TabItem>
             </TabControl>
 

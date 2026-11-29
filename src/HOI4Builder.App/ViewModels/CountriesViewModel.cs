@@ -15,6 +15,7 @@ public partial class CountriesViewModel : ViewModelBase
     {
         _project = project;
         Selection = selection;
+        RebuildEditors();
 
         selection.PropertyChanged += (_, e) =>
         {
@@ -22,6 +23,7 @@ public partial class CountriesViewModel : ViewModelBase
                 return;
             
             RemoveError = null;
+            RebuildEditors();
             OnPropertyChanged(nameof(HasSelection));
             RemoveCountryCommand.NotifyCanExecuteChanged();
         };
@@ -29,12 +31,27 @@ public partial class CountriesViewModel : ViewModelBase
 
     public CountrySelection Selection { get; }
 
+    [ObservableProperty]
+    private CountryBasicsViewModel? _basics;
+
     public bool HasSelection => Selection.Selected != null;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasRemoveError))]
     private string? _removeError;
     public bool HasRemoveError => RemoveError != null;
+
+    [ObservableProperty]
+    private CountryGovernmentViewModel? _government;
+
+    [ObservableProperty]
+    private CountryPartiesViewModel? _parties;
+
+    [ObservableProperty]
+    private CountryStatsViewModel? _stats;
+
+    [ObservableProperty]
+    private CountrySubjectsViewModel? _subjects;
 
     [RelayCommand(CanExecute = nameof(HasSelection))]
     private void RemoveCountry()
@@ -51,5 +68,21 @@ public partial class CountriesViewModel : ViewModelBase
 
         _project.History.Execute(new RemoveCountryCommand(_project, country));
         RemoveError = null;
+    }
+
+    private void RebuildEditors()
+    {
+        Basics?.Dispose();
+        Government?.Dispose();
+        Parties?.Dispose();
+        Stats?.Dispose();
+        Subjects?.Dispose();
+
+        var country = Selection.Selected;
+        Basics = country is null ? null : new CountryBasicsViewModel(country, _project.History);
+        Government = country is null ? null : new CountryGovernmentViewModel(country, _project);
+        Parties = country is null ? null : new CountryPartiesViewModel(country, _project);
+        Stats = country is null ? null : new CountryStatsViewModel(country, _project.History);
+        Subjects = country is null ? null : new CountrySubjectsViewModel(country, _project);
     }
 }

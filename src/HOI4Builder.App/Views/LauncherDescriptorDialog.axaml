@@ -1,0 +1,70 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:HOI4Builder.App.ViewModels"
+        x:Class="HOI4Builder.App.Views.LauncherDescriptorDialog"
+        x:DataType="vm:LauncherDescriptorDialogViewModel"
+        Title="Launcher descriptor"
+        Width="520"
+        SizeToContent="Height"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner">
+
+    <StackPanel Margin="14" Spacing="10">
+
+        <!-- Read-only values, edited on the Overview page -->
+        <Grid ColumnDefinitions="Auto,12,*" RowDefinitions="Auto,Auto" RowSpacing="4">
+            <TextBlock Grid.Row="0" Grid.Column="0" Text="Mod name" Opacity="0.7" />
+            <TextBlock Grid.Row="0" Grid.Column="2" Text="{Binding ModName}" />
+            <TextBlock Grid.Row="1" Grid.Column="0" Text="Supported version" Opacity="0.7" />
+            <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding SupportedVersion}" />
+        </Grid>
+        <TextBlock Text="Change the name and supported version on the Overview page."
+                   Opacity="0.6" TextWrapping="Wrap" />
+
+        <StackPanel Spacing="4">
+            <TextBlock Text="Mod version" />
+            <TextBox Text="{Binding Version, UpdateSourceTrigger=PropertyChanged}"
+                     PlaceholderText="1.0" />
+            <TextBlock Text="Leave empty to use 1.0."
+                       Opacity="0.6" TextWrapping="Wrap" />
+        </StackPanel>
+
+        <StackPanel Spacing="4">
+            <TextBlock Text="Tags" />
+            <Grid ColumnDefinitions="*,8,Auto">
+                <TextBox Grid.Column="0"
+                         Text="{Binding NewTag, UpdateSourceTrigger=PropertyChanged}"
+                         PlaceholderText="Add a tag and press Enter">
+                    <TextBox.KeyBindings>
+                        <KeyBinding Gesture="Enter" Command="{Binding AddTagCommand}" />
+                    </TextBox.KeyBindings>
+                </TextBox>
+                <Button Grid.Column="2" Content="Add" Command="{Binding AddTagCommand}" />
+            </Grid>
+            <TextBlock Text="{Binding TagError}"
+                       IsVisible="{Binding HasTagError}"
+                       Foreground="#e5534b"
+                       TextWrapping="Wrap" />
+            <ListBox ItemsSource="{Binding Tags}"
+                     SelectedItem="{Binding SelectedTag}"
+                     Height="110" />
+            <Button Content="Remove selected tag"
+                    Command="{Binding RemoveTagCommand}" />
+        </StackPanel>
+
+        <StackPanel Spacing="4">
+            <TextBlock Text="descriptor.mod preview" />
+            <Border Padding="10" CornerRadius="6"
+                    Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+                <TextBlock Text="{Binding Preview}"
+                           FontFamily="Cascadia Mono, Consolas, DejaVu Sans Mono, monospace"
+                           TextWrapping="Wrap" />
+            </Border>
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button Content="Cancel" Click="OnCancel" />
+            <Button Content="Save" IsDefault="True" Click="OnSave" />
+        </StackPanel>
+    </StackPanel>
+</Window>

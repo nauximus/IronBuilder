@@ -48,6 +48,17 @@ public partial class OverviewView : UserControl
             vm.ImportedModFolder = path;
     }
 
+    private async void OnEditDescriptor(object? sender, RoutedEventArgs e)
+    {
+        if (Vm is not { } vm || TopLevel.GetTopLevel(this) is not Window owner)
+            return;
+
+        var dialog = new LauncherDescriptorDialog(vm.Project);
+
+        if (await dialog.ShowDialog<bool>(owner))
+            vm.ApplyDescriptor(dialog.Vm.ResultVersion, dialog.Vm.Tags);
+    }
+
     private async void OnCheckpoints(object? sender, RoutedEventArgs e)
     {
         if (Vm is not { } vm || TopLevel.GetTopLevel(this) is not Window owner)

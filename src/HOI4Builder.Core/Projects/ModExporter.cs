@@ -1,5 +1,3 @@
-using System.Runtime.CompilerServices;
-using System.Runtime.Loader;
 using System.Text;
 using HOI4Builder.Core.Focuses;
 using HOI4Builder.Core.Script;
@@ -95,7 +93,7 @@ public static class ModExporter
         ? "mod/" + modId
         : modFolder.Replace('\\', '/');
 
-    private static string BuildDescriptor(ModProject project, string? launcherPath)
+    public static string BuildDescriptor(ModProject project, string? launcherPath)
     {
         var sb = new StringBuilder();
         sb.Append("version=").Append(Quote(project.ModVersion ?? "1.0")).Append('\n');

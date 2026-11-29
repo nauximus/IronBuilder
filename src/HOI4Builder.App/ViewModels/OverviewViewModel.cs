@@ -22,12 +22,14 @@ public sealed record HealthIssueItem(HealthIssue Issue)
     public string GoToText => Issue.Target.Area == HealthArea.Country ? "Open country" : "Open focus tree";
 }
 
-
 public sealed record WorldModeOption(WorldMode Mode, string Title, string Description);
 
 public partial class OverviewViewModel : ViewModelBase
 {
     private readonly ModProject _project;
+
+    public ModProject Project => _project;
+
     private string _modIdText;
 
     public OverviewViewModel(ModProject project)
@@ -38,7 +40,13 @@ public partial class OverviewViewModel : ViewModelBase
         Refresh();
     }
 
-    public ModProject Project => _project;
+    public void ApplyDescriptor(string? version, IReadOnlyList<string> tags)
+    {
+        if (version == _project.ModVersion && tags.SequenceEqual(_project.Tags))
+            return;
+        
+        _project.History.Execute(new EditLauncherDescriptorCommand(_project, version, tags));
+    }
 
     // ---- Content counters ----
     public ObservableCollection<CounterItem> Counters { get; } = new();

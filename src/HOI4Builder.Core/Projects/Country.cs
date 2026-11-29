@@ -1,10 +1,12 @@
-using System.Dynamic;
-using System.Runtime.InteropServices;
+using System.ComponentModel;
 
 namespace HOI4Builder.Core.Projects;
 
-public sealed class Country
+public sealed class Country : INotifyPropertyChanged
 {
+    private string _name = "";
+
+    public event PropertyChangedEventHandler? PropertyChanged;
     public Country(string tag, string name)
     {
         Tag = tag;
@@ -13,7 +15,18 @@ public sealed class Country
 
     // identity
     public string Tag { get; set; }
-    public string Name { get; set; }
+    public string Name { 
+        get => _name;
+        set
+        {
+            if (_name == value)
+                return;
+
+            _name = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Name)));    
+        }
+    }
+    
     public string DefinitieName { get; set; } = "";
     public string Adjective { get; set; } = "";
     public int? CapitalStateId { get; set; }
