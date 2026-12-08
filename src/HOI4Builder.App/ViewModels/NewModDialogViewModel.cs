@@ -24,6 +24,23 @@ public partial class NewModDialogViewModel : ViewModelBase
     private string _exportFolder = "";
 
     [ObservableProperty]
+    private string _installFolder = "";
+
+    public NewModDialogViewModel() : this(detect: true) { }
+
+    // detect: fill the folders and game version from what is installed on this computer
+    public NewModDialogViewModel(bool detect)
+    {
+        if (!detect)
+            return;
+
+        InstallFolder = GameFolders.DetectInstall() ?? "";
+        ExportFolder = GameFolders.DetectModFolder(InstallFolder) ?? "";
+        if (GameFolders.DetectGameVersion(InstallFolder) is { } version)
+            GameVersion = version;
+    }
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasModIdError))]
     [NotifyPropertyChangedFor(nameof(CanCreate))]
     private string? _modIdError;

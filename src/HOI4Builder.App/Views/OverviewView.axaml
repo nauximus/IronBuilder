@@ -95,16 +95,28 @@
                             <TextBox Grid.Column="1" Text="{Binding GameVersion, UpdateSourceTrigger=LostFocus}"
                                      PlaceholderText="e.g. 1.19.*" />
                         </Grid>
-                        <Grid Classes="field" ColumnDefinitions="150,*,4,Auto">
+                        <Grid Classes="field" ColumnDefinitions="150,*,4,Auto,4,Auto">
                             <TextBlock Classes="form-label" Text="Export folder" />
-                            <TextBox Grid.Column="1" Text="{Binding ExportFolder, UpdateSourceTrigger=LostFocus}" />
-                            <Button Grid.Column="3" Content="Browse..." Click="OnBrowseExport" />
+                            <TextBox Grid.Column="1" Text="{Binding ExportFolder, UpdateSourceTrigger=LostFocus}"
+                                     PlaceholderText="Usually the game's local mod folder" />
+                            <Button Grid.Column="3" Content="Detect"
+                                    ToolTip.Tip="Use the game's local mod folder"
+                                    Command="{Binding DetectExportFolderCommand}" />
+                            <Button Grid.Column="5" Content="Browse..." Click="OnBrowseExport" />
                         </Grid>
-                        <Grid Classes="field" ColumnDefinitions="150,*,4,Auto">
+                        <Grid Classes="field" ColumnDefinitions="150,*,4,Auto,4,Auto">
                             <TextBlock Classes="form-label" Text="HOI4 install folder" />
                             <TextBox Grid.Column="1" Text="{Binding Hoi4InstallFolder, UpdateSourceTrigger=LostFocus}" />
-                            <Button Grid.Column="3" Content="Browse..." Click="OnBrowseInstall" />
+                            <Button Grid.Column="3" Content="Detect"
+                                    ToolTip.Tip="Look for HOI4 in the Steam libraries and usual install folders"
+                                    Command="{Binding DetectInstallFolderCommand}" />
+                            <Button Grid.Column="5" Content="Browse..." Click="OnBrowseInstall" />
                         </Grid>
+                        <TextBlock Classes="hint"
+                                   Margin="150,0,0,2"
+                                   TextWrapping="Wrap"
+                                   Text="{Binding FolderNote}"
+                                   IsVisible="{Binding HasFolderNote}" />
                         <Grid Classes="field" ColumnDefinitions="150,*,4,Auto">
                             <TextBlock Classes="form-label" Text="Imported mod folder" />
                             <TextBox Grid.Column="1" Text="{Binding ImportedModFolder, UpdateSourceTrigger=LostFocus}" />

@@ -30,11 +30,26 @@ public partial class NewModDialog : Window
             Vm.ExportFolder = path;
     }
 
+    private async void OnBrowseInstall(object? sender, RoutedEventArgs e)
+    {
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "Choose the Hearts of Iron IV install folder",
+            AllowMultiple = false,
+        });
+
+        var path = folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
+        if (path != null)
+            Vm.InstallFolder = path;
+    }
+
     private void OnCreate(object? sender, RoutedEventArgs e)
     {
         try
         {
-            Close(ModProject.CreateNew(Vm.Name, Vm.ModId, Vm.GameVersion, Vm.ExportFolder));
+            var project = ModProject.CreateNew(Vm.Name, Vm.ModId, Vm.GameVersion, Vm.ExportFolder);
+            project.GameInstallFolder = string.IsNullOrWhiteSpace(Vm.InstallFolder) ? null : Vm.InstallFolder.Trim();
+            Close(project);
         }
         catch (ArgumentException ex)
         {

@@ -94,13 +94,18 @@ public partial class MainViewModel : ViewModelBase
         if (newValue != null)
         {
             newValue.History.Changed += OnHistoryChanged;
+            var detected = GameFolders.FillMissing(newValue);
             Selection = new CountrySelection(newValue);
 
             Modes = NavigationCatalog.Build(newValue, Selection);
             SelectedMode = Modes[0];
 
             if (FindPage("overview")?.ViewModel is OverviewViewModel overview)
+            {
                 overview.NavigateRequested += NavigateTo;
+                if (detected.Count > 0)
+                    overview.FolderNote = "Found automatically: " + string.Join("; ", detected);
+            }
 
             if (FindPage("map-states")?.ViewModel is MapStatesViewModel states)
                 states.OpenOnMapRequested += id => NavigateTo(new HealthTarget(HealthArea.Map, StateId: id));
@@ -110,7 +115,7 @@ public partial class MainViewModel : ViewModelBase
                 .SelectMany(s => s.Pages)
                 .First(p => p.Id == "overview");
 
-            StatusText = "Ready";
+            StatusText = detected.Count > 0 ? "Detected " + string.Join("; ", detected) : "Ready";
         }
         else
         {

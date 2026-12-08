@@ -116,6 +116,39 @@ public partial class OverviewViewModel : ViewModelBase
         set => Apply("Change HOI4 install folder", () => _project.GameInstallFolder, x => _project.GameInstallFolder = x, Clean(value));
     }
 
+    // a line under the folder fields saying what was found automatically, or not found
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasFolderNote))]
+    private string? _folderNote;
+
+    public bool HasFolderNote => !string.IsNullOrEmpty(FolderNote);
+
+    [RelayCommand]
+    private void DetectInstallFolder()
+    {
+        if (GameFolders.DetectInstall() is { } found)
+        {
+            Hoi4InstallFolder = found;
+            OnPropertyChanged(nameof(Hoi4InstallFolder));
+            FolderNote = $"Found the HOI4 install at {found}";
+        }
+        else
+            FolderNote = "No HOI4 install was found in the usual Steam or GOG folders. Choose it with Browse.";
+    }
+
+    [RelayCommand]
+    private void DetectExportFolder()
+    {
+        if (GameFolders.DetectModFolder(_project.GameInstallFolder) is { } found)
+        {
+            ExportFolder = found;
+            OnPropertyChanged(nameof(ExportFolder));
+            FolderNote = $"Found the game's local mod folder at {found}";
+        }
+        else
+            FolderNote = "The game's user folder (Paradox Interactive/Hearts of Iron IV) was not found. Start HOI4 once, or choose a folder with Browse.";
+    }
+
     public string ImportedModFolder
     {
         get => _project.ImportFromFolder ?? "";
