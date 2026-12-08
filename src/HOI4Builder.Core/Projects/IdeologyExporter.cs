@@ -34,6 +34,44 @@ public sealed record GameIdeologies(IReadOnlyList<IdeologyGroup> Groups, IReadOn
         IdeologyMapper.ApplyLocalisation(groups, loc);
         return new GameIdeologies(groups, loc);
     }
+
+    private static readonly object CacheLock = new();
+    private static (string Key, IReadOnlyList<IdeologyGroup> Groups)? _cache;
+
+    // Only the definitions (no localisation), cached until the game's files change: cheap enough
+    // for the health checks, which run after every edit. Null without a readable install folder.
+    public static IReadOnlyList<IdeologyGroup>? LoadDefinitions(string? installFolder)
+    {
+        if (string.IsNullOrWhiteSpace(installFolder))
+            return null;
+
+        var dir = Path.Combine(installFolder, "common", "ideologies");
+        if (!Directory.Exists(dir))
+            return null;
+
+        var files = Directory.EnumerateFiles(dir, "*.txt").OrderBy(f => f, StringComparer.Ordinal).ToList();
+        var key = string.Join("|", files.Select(f => f + "@" + File.GetLastWriteTimeUtc(f).Ticks));
+
+        lock (CacheLock)
+        {
+            if (_cache is { } cached && cached.Key == key)
+                return cached.Groups;
+        }
+
+        var groups = new List<IdeologyGroup>();
+        foreach (var file in files)
+        {
+            try
+            {
+                groups.AddRange(IdeologyMapper.Read(PdxParser.ParseFile(file)));
+            }
+            catch (Exception ex) when (ex is PdxParseException or IOException or UnauthorizedAccessException) { }
+        }
+
+        lock (CacheLock)
+            _cache = (key, groups);
+        return groups;
+    }
 }
 
 // Writes the project's ideologies:
@@ -72,6 +110,20 @@ public static class IdeologyExporter
         else if (baseInProject.Any(g => !g.IsBare))
         {
             warnings.Add("Changes to base-game ideologies were not exported: set the HOI4 install folder so export can compare them with the game's.");
+        }
+
+        // A group whose sub-ideologies can't be picked at random makes the game crash when it
+        // generates a leader for it, so such a file is never written.
+        var unpickable = project.Ideologies
+            .Where(g => !g.IsBare && (own.Contains(g) || changed.Contains(g.Id)))
+            .Where(g => !g.SubIdeologies.Any(s => s.CanBeRandomlySelected))
+            .Select(g => g.Id)
+            .ToList();
+        if (unpickable.Count > 0)
+        {
+            warnings.Add($"Ideologies were not exported: no sub-ideology of {string.Join(", ", unpickable)} can be picked at random, " +
+                         "and the game crashes when it generates a leader for such an ideology. Allow random selection on at least one of them.");
+            return files;
         }
 
         if (changed.Count > 0)

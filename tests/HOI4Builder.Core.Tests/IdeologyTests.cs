@@ -354,6 +354,49 @@ public sealed class IdeologyTests : IDisposable
         Assert.Contains(issues, i => i.Target == new HealthTarget(HealthArea.Ideology, IdeologyId: "monarchism"));
     }
 
+    // the project that crashed the game: democratic with only conservatism, not randomly selectable
+    private ModProject CrashingProject()
+    {
+        var project = Project();
+        LoadBase(project);
+        var index = project.Ideologies.FindIndex(g => g.Id == "democratic");
+        var partial = new IdeologyGroup("democratic");
+        partial.SubIdeologies.Add(new SubIdeology("conservatism") { CanBeRandomlySelected = false });
+        project.Ideologies[index] = partial;
+        return project;
+    }
+
+    [Fact]
+    public void IdeologyWithoutARandomlySelectableSubIdeologyIsNotExported()
+    {
+        var project = CrashingProject();
+
+        var result = ModExporter.Export(project);
+
+        Assert.False(File.Exists(ModFile("common/ideologies/00_ideologies.txt")));
+        Assert.Contains(result.Warnings, w => w.StartsWith("Ideologies were not exported") && w.Contains("democratic"));
+    }
+
+    [Fact]
+    public void HealthFlagsAnIdeologyThatCrashesTheGame()
+    {
+        var issues = ProjectHealth.Evaluate(CrashingProject()).Errors;
+
+        Assert.Contains(issues, i => i.Message.StartsWith("No sub-ideology of democratic can be picked at random"));
+        Assert.Contains(issues, i => i.Message.StartsWith("democratic lacks the game's sub-ideologies liberalism")
+                                     && i.Target == new HealthTarget(HealthArea.Ideology, IdeologyId: "democratic"));
+    }
+
+    [Fact]
+    public void ChangedBaseIdeologyWithAllGameSubIdeologiesIsNotFlagged()
+    {
+        var project = Project();
+        LoadBase(project);
+        project.FindIdeology("democratic")!.SubIdeologies.Add(new SubIdeology("technocracy"));
+
+        Assert.DoesNotContain(ProjectHealth.Evaluate(project).Issues, i => i.Target.Area == HealthArea.Ideology);
+    }
+
     [Fact]
     public void BareBaseIdeologiesAreNotFlagged()
     {

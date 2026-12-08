@@ -43,6 +43,18 @@ public partial class MainWindow : Window
                     "Change export folder", () => project.ExportFolder, x => project.ExportFolder = x, path));
         }
 
+        var errors = ProjectHealth.Evaluate(project).Errors;
+        if (errors.Count > 0)
+        {
+            var list = string.Join("\n", errors.Take(8).Select(issue => " - " + issue.Message))
+                       + (errors.Count > 8 ? $"\n ...and {errors.Count - 8} more" : "");
+            var go = await new ConfirmDialog("Export with errors?",
+                $"The project has {errors.Count} error(s). The game may report problems or crash with this mod:\n\n{list}\n\nThe Overview page's Review validation lists them all.",
+                "Export anyway").ShowDialog<bool>(this);
+            if (!go)
+                return;
+        }
+
         try
         {
             var result = ModExporter.Export(project);

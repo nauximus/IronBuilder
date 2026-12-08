@@ -225,6 +225,9 @@ public partial class IdeologyEditorViewModel : ViewModelBase, IDisposable
         Error = !IdPattern.IsMatch(id) ? "A sub-ideology id uses lowercase letters, digits and underscores, and starts with a letter."
               : _project.AllSubIdeologies().Contains(id) ? $"The sub-ideology {id} already exists."
               : _project.FindIdeology(id) != null ? $"{id} is already an ideology id."
+              // a first sub-ideology would make this the whole definition, dropping the game's others
+              : Group.IsBare && Group.IsVanilla
+                ? $"{Group.Id} still uses the game's own definition. Use Load from game first, so the game's sub-ideologies are kept when you add {id}."
               : null;
         if (Error != null)
             return;

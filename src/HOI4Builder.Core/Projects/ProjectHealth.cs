@@ -597,6 +597,9 @@ public static class ProjectHealth
         }
 
         var ideologyIds = project.Ideologies.Select(g => g.Id).ToHashSet();
+        var gameIdeologies = project.Ideologies.Any(g => g.IsVanilla && !g.IsBare)
+            ? GameIdeologies.LoadDefinitions(project.GameInstallFolder)
+            : null;
         var subOwners = new Dictionary<string, List<string>>();
 
         foreach (var g in project.Ideologies)
@@ -617,6 +620,21 @@ public static class ProjectHealth
                     Warning($"The ideology {g.Id} has no name, so the game shows its id.");
                 if (g.AiBehaviour.Length == 0)
                     Warning($"The ideology {g.Id} has no AI behaviour, so AI countries ruled by it don't know how to act.");
+            }
+
+            if (!g.IsBare && !g.SubIdeologies.Any(s => s.CanBeRandomlySelected))
+                Error($"No sub-ideology of {g.Id} can be picked at random, so the game crashes when it makes a random leader for it. " +
+                      "Allow random selection on at least one; export leaves the ideologies out until then.");
+
+            // a base-game ideology the project changed replaces the game's whole definition, so
+            // sub-ideologies it lacks are gone, while the game's characters, focuses and events still use them
+            if (g.IsVanilla && !g.IsBare && gameIdeologies?.FirstOrDefault(x => x.Id == g.Id) is { } original)
+            {
+                var missing = original.SubIdeologyIds.Except(g.SubIdeologyIds).ToList();
+                if (missing.Count > 0)
+                    Error($"{g.Id} lacks the game's sub-ideologies {string.Join(", ", missing)}. The mod replaces the game's ideologies, " +
+                          "and the game's own characters, focuses and events use them, so the game reports errors or crashes. " +
+                          "Use Load from game on the Ideologies page to restore them, then make your changes.");
             }
 
             if (!IdeologyMapper.TryParseScript(g.ExtraScript, out var error))
