@@ -263,7 +263,7 @@ public sealed class IdeologyTests : IDisposable
         var result = ModExporter.Export(project);
 
         Assert.False(File.Exists(ModFile("common/ideologies/00_ideologies.txt")));
-        Assert.True(File.Exists(ModFile("common/ideologies/00_ideologies.txt.bak")));
+        Assert.True(File.Exists(ExportBackup.PathFor(ModFile(""), ModFile("common/ideologies/00_ideologies.txt"))));
         Assert.Contains(result.Warnings, w => w.StartsWith("Retired common/ideologies/00_ideologies.txt"));
     }
 

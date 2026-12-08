@@ -183,7 +183,7 @@ public sealed class StateEditTests : IDisposable
         var result = ModExporter.Export(project);
 
         Assert.False(File.Exists(ModFile("history/states/64-Brandenburg.txt")));
-        Assert.True(File.Exists(ModFile("history/states/64-Brandenburg.txt.bak")));
+        Assert.True(File.Exists(ExportBackup.PathFor(ModFile(""), ModFile("history/states/64-Brandenburg.txt"))));
         Assert.Contains(result.Warnings, w => w.Contains("Retired history/states/64-Brandenburg.txt"));
     }
 

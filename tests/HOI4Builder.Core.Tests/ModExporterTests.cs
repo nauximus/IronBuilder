@@ -103,7 +103,7 @@ public sealed class ModExporterTests : IDisposable
         var third = ModExporter.Export(project);
 
         Assert.Equal("test_mod/common/national_focus/ger_tree_1.txt", Assert.Single(third.Written));
-        Assert.True(File.Exists(ModFile("common/national_focus/ger_tree_1.txt") + ".bak"));
+        Assert.True(File.Exists(ExportBackup.PathFor(ModFile(""), ModFile("common/national_focus/ger_tree_1.txt"))));
     }
 
     [Fact]

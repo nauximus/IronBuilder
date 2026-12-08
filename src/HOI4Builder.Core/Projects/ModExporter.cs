@@ -34,6 +34,7 @@ public static class ModExporter
         var written = new List<string>();
         var warnings = new List<string>();
         int unchanged = 0;
+        ExportBackup.MoveOldBackups(modFolder, warnings);
 
 
         void Write(string path, string text, Encoding encoding)
@@ -48,7 +49,7 @@ public static class ModExporter
                     return;
                 }
 
-                File.Copy(path, path + ".bak", overwrite: true);
+                ExportBackup.Copy(modFolder, path);
             }
 
             File.WriteAllText(path, text, encoding);
@@ -117,7 +118,7 @@ public static class ModExporter
                     continue;
                 }
 
-                File.Copy(target, target + ".bak", overwrite: true);
+                ExportBackup.Copy(modFolder, target);
             }
 
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
@@ -155,8 +156,8 @@ public static class ModExporter
         var stateNames = SafeCombine(modFolder, StateExporter.NameFilePath(project));
         if (project.MapEdits.NewStates.Count == 0 && File.Exists(stateNames))
         {
-            File.Move(stateNames, stateNames + ".bak", overwrite: true);
-            warnings.Add($"Retired {StateExporter.NameFilePath(project)} (the project has no new states); kept as .bak.");
+            ExportBackup.Move(modFolder, stateNames);
+            warnings.Add($"Retired {StateExporter.NameFilePath(project)} (the project has no new states); a copy is in the backup folder.");
         }
 
         if (mapExport != null)
@@ -181,7 +182,7 @@ public static class ModExporter
                     }
                     // keep a copy of a file this tool did not write (e.g. a hand-made map)
                     if (!ReadMapManifest(modFolder).Contains(relative))
-                        File.Copy(path, path + ".bak", overwrite: true);
+                        ExportBackup.Copy(modFolder, path);
                 }
 
                 File.WriteAllBytes(path, bytes);
@@ -215,8 +216,8 @@ public static class ModExporter
             var file = SafeCombine(modFolder, relative);
             if (!File.Exists(file))
                 continue;
-            File.Move(file, file + ".bak", overwrite: true);
-            warnings.Add($"Retired {relative} (the map no longer changes it); kept as .bak.");
+            ExportBackup.Move(modFolder, file);
+            warnings.Add($"Retired {relative} (the map no longer changes it); a copy is in the backup folder.");
         }
 
         var manifest = Path.Combine(modFolder, MapManifest);
@@ -254,14 +255,14 @@ public static class ModExporter
             if (!generated)
                 continue;
 
-            File.Move(file, file + ".bak", overwrite: true);
-            warnings.Add($"Retired history/states/{Path.GetFileName(file)} (the state is back to the game's version, renamed or deleted); kept as .bak.");
+            ExportBackup.Move(modFolder, file);
+            warnings.Add($"Retired history/states/{Path.GetFileName(file)} (the state is back to the game's version, renamed or deleted); a copy is in the backup folder.");
         }
     }
 
     // A renamed or removed country leaves its old files behind, and the game would load two
     // history files for one tag. Only files this exporter generated are touched; they are
-    // renamed to .bak (which the game ignores) rather than deleted.
+    // moved to the backup folder next to the mod (which the game never reads) rather than deleted.
     private static void RetireStaleCountryFiles(
         ModProject project, string modFolder, IReadOnlyList<ExportFile> current, List<string> warnings)
     {
@@ -290,8 +291,8 @@ public static class ModExporter
 
         foreach (var file in candidates.Where(f => File.Exists(f) && !keep.Contains(Path.GetFullPath(f))))
         {
-            File.Move(file, file + ".bak", overwrite: true);
-            warnings.Add($"Retired {Path.GetRelativePath(modFolder, file).Replace('\\', '/')} (its country was renamed or removed); kept as .bak.");
+            ExportBackup.Move(modFolder, file);
+            warnings.Add($"Retired {Path.GetRelativePath(modFolder, file).Replace('\\', '/')} (its country was renamed or removed); a copy is in the backup folder.");
         }
     }
 
@@ -327,8 +328,8 @@ public static class ModExporter
 
         foreach (var file in candidates.Where(f => File.Exists(f) && !keep.Contains(Path.GetFullPath(f))))
         {
-            File.Move(file, file + ".bak", overwrite: true);
-            warnings.Add($"Retired {Path.GetRelativePath(modFolder, file).Replace('\\', '/')} (its characters were removed or moved); kept as .bak.");
+            ExportBackup.Move(modFolder, file);
+            warnings.Add($"Retired {Path.GetRelativePath(modFolder, file).Replace('\\', '/')} (its characters were removed or moved); a copy is in the backup folder.");
         }
     }
 
@@ -353,8 +354,8 @@ public static class ModExporter
                     continue;
             }
 
-            File.Move(file, file + ".bak", overwrite: true);
-            warnings.Add($"Retired {relative} (no longer needed); kept as .bak.");
+            ExportBackup.Move(modFolder, file);
+            warnings.Add($"Retired {relative} (no longer needed); a copy is in the backup folder.");
         }
     }
 

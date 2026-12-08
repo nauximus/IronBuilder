@@ -313,7 +313,7 @@ public sealed class CharacterTests : IDisposable
         ModExporter.Export(project);
 
         Assert.False(File.Exists(ModFile("common/on_actions/test_mod_characters.txt")));
-        Assert.True(File.Exists(ModFile("common/on_actions/test_mod_characters.txt.bak")));
+        Assert.True(File.Exists(ExportBackup.PathFor(ModFile(""), ModFile("common/on_actions/test_mod_characters.txt"))));
     }
 
     [Fact]
@@ -377,7 +377,7 @@ public sealed class CharacterTests : IDisposable
         var result = ModExporter.Export(project);
 
         Assert.False(File.Exists(ModFile("common/characters/TST.txt")));
-        Assert.True(File.Exists(ModFile("common/characters/TST.txt.bak")));
+        Assert.True(File.Exists(ExportBackup.PathFor(ModFile(""), ModFile("common/characters/TST.txt"))));
         Assert.False(File.Exists(ModFile("localisation/english/test_mod_characters_l_english.yml")));
         Assert.True(File.Exists(handWritten));
         Assert.Contains(result.Warnings, w => w.Contains("Retired common/characters/TST.txt"));

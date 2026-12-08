@@ -235,10 +235,27 @@ public sealed class CountryExportTests : IDisposable
         var result = ModExporter.Export(project);
 
         Assert.False(File.Exists(ModFile("history/countries/TST - Testland.txt")));
-        Assert.True(File.Exists(ModFile("history/countries/TST - Testland.txt.bak")));
+        Assert.True(File.Exists(ExportBackup.PathFor(ModFile(""), ModFile("history/countries/TST - Testland.txt"))));
         Assert.True(File.Exists(ModFile("history/countries/TST - Newland.txt")));
         Assert.Contains(result.Warnings, w => w.Contains("Retired history/countries/TST - Testland.txt"));
         Assert.Equal("TST = \"countries/TST - Newland.txt\"\n", Read("common/country_tags/test_mod_countries.txt"));
+    }
+
+    [Fact]
+    public void OldBakFilesAreMovedOutOfTheMod()
+    {
+        var project = Project();
+        project.Countries.Add(Testland());
+        var oldBackup = ModFile("common/ideologies/00_ideologies.txt.bak");
+        Directory.CreateDirectory(Path.GetDirectoryName(oldBackup)!);
+        File.WriteAllText(oldBackup, "ideologies = { }\n");
+
+        var result = ModExporter.Export(project);
+
+        Assert.False(File.Exists(oldBackup));
+        Assert.True(File.Exists(Path.Combine(_root, "mod", "test_mod_backup", "common", "ideologies", "00_ideologies.txt")));
+        Assert.Contains(result.Warnings, w => w.StartsWith("Moved 1 old .bak file(s)"));
+        Assert.Empty(Directory.GetFiles(ModFile(""), "*.bak", SearchOption.AllDirectories));
     }
 
     [Fact]

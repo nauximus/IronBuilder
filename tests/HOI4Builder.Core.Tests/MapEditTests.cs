@@ -290,7 +290,7 @@ public sealed class MapEditTests : IDisposable
         var result = ModExporter.Export(project);
 
         Assert.False(File.Exists(ModFile("map/terrain.bmp")));
-        Assert.True(File.Exists(ModFile("map/terrain.bmp.bak")));
+        Assert.True(File.Exists(ExportBackup.PathFor(ModFile(""), ModFile("map/terrain.bmp"))));
         Assert.Contains(result.Warnings, w => w.Contains("Retired map/terrain.bmp"));
     }
     // ---- new states ----
