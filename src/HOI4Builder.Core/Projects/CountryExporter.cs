@@ -76,6 +76,9 @@ public static class CountryExporter
                 warnings.Add($"{country.Tag} has no ruling ideology, so its history file has no set_politics.");
         }
 
+        if (CountryNames.Build(project, own, CountryNames.LoadGame(project.GameInstallFolder, warnings), warnings) is { } names)
+            files.Add(names);
+
         files.Add(new ExportFile(
             $"localisation/english/{project.ModId}_countries_l_english.yml",
             BuildLocalisation(project, own),

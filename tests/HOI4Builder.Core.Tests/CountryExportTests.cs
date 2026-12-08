@@ -30,6 +30,7 @@ public sealed class CountryExportTests : IDisposable
 
         var project = ModProject.CreateNew("Test Mod", "test_mod", "1.19.*", Path.Combine(_root, "mod"));
         project.GameInstallFolder = Path.Combine(_root, "hoi4");
+        TestGame.WriteNames(project.GameInstallFolder);
         return project;
     }
 
@@ -298,6 +299,81 @@ public sealed class CountryExportTests : IDisposable
 
         Assert.Empty(second.Written);
         Assert.Empty(second.Warnings);
+    }
+
+    // ---- character names ----
+
+    [Fact]
+    public void NamesComeFromTheBaseGameCountryThatFitsTheCulture()
+    {
+        var project = Project();
+        project.Countries.Add(Testland());   // western European, so ENG's names
+
+        ModExporter.Export(project);
+        var text = Read("common/names/test_mod_names.txt");
+
+        Assert.StartsWith(CountryExporter.GeneratedMarker + "\n", text);
+        Assert.Contains("TST = {\n\tmale = {\n\t\tnames = { Arthur George }\n\t}\n", text);
+        Assert.Contains("\tfemale = {\n\t\tnames = { Mary }\n\t}\n", text);
+        Assert.Contains("\tsurnames = { Smith Brown }\n", text);
+        Assert.Contains("\tcallsigns = { \"The King\" Eagle }\n", text);
+        Assert.DoesNotContain("o_operation", text);
+    }
+
+    [Fact]
+    public void OwnNamesReplaceTheGamesListAndNamesFromPicksTheSource()
+    {
+        var project = Project();
+        var country = Testland();
+        country.NamesFrom = "chi";
+        country.Surnames = new List<string> { "Van Dyke", "Tester" };
+        project.Countries.Add(country);
+
+        ModExporter.Export(project);
+        var text = Read("common/names/test_mod_names.txt");
+
+        Assert.Contains("names = { Wei }", text);
+        Assert.Contains("\tsurnames = { \"Van Dyke\" Tester }\n", text);
+        Assert.DoesNotContain("female", text);   // CHI has no female names here
+    }
+
+    [Fact]
+    public void CountryWithoutAnyNamesIsLeftOutWithAWarning()
+    {
+        var project = Project();
+        var country = Testland();
+        country.NamesFrom = "XXX";
+        project.Countries.Add(country);
+
+        var result = ModExporter.Export(project);
+
+        Assert.False(File.Exists(ModFile("common/names/test_mod_names.txt")));
+        Assert.Contains(result.Warnings, w => w.StartsWith("TST takes its character names from XXX"));
+        Assert.Contains(result.Warnings, w => w.StartsWith("TST has no character names"));
+    }
+
+    [Fact]
+    public void NamesSurviveSavingTheProject()
+    {
+        var project = Project();
+        var country = Testland();
+        country.NamesFrom = "ENG";
+        country.MaleNames = new List<string> { "Tom" };
+        project.Countries.Add(country);
+        var path = Path.Combine(_root, "p.hoi4proj");
+
+        ProjectFile.Save(project, path);
+        var loaded = ProjectFile.Load(path).Countries[0];
+
+        Assert.Equal("ENG", loaded.NamesFrom);
+        Assert.Equal(new[] { "Tom" }, loaded.MaleNames);
+        Assert.Empty(loaded.Surnames);
+    }
+
+    [Fact]
+    public void TypedNamesAreSplitOnLinesAndCommas()
+    {
+        Assert.Equal(new[] { "Ann", "Mary Jane", "Bo" }, CountryNames.Parse("Ann, Mary Jane\n\n Bo \r\nAnn"));
     }
 
     [Theory]

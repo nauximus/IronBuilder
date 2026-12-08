@@ -129,6 +129,11 @@ internal sealed class CountryDto
     public string? GraphicalCulture2d { get; set; }
     public Rgb? MapColor { get; set; }
     public Dictionary<string, FlagFiles>? Flags { get; set; }
+
+    public string? NamesFrom { get; set; }
+    public List<string>? MaleNames { get; set; }
+    public List<string>? FemaleNames { get; set; }
+    public List<string>? Surnames { get; set; }
 }
 
 internal sealed class IdeologyDto
@@ -503,6 +508,10 @@ public static class ProjectFile
         GraphicalCulture2d = c.GraphicalCulture2d,
         MapColor = c.MapColor,
         Flags = c.Flags.ToDictionary(p => p.Key, p => p.Value.Copy()),
+        NamesFrom = string.IsNullOrEmpty(c.NamesFrom) ? null : c.NamesFrom,
+        MaleNames = c.MaleNames.Count == 0 ? null : new List<string>(c.MaleNames),
+        FemaleNames = c.FemaleNames.Count == 0 ? null : new List<string>(c.FemaleNames),
+        Surnames = c.Surnames.Count == 0 ? null : new List<string>(c.Surnames),
     };
 
     private static Country FromDto(CountryDto dto)
@@ -549,6 +558,11 @@ public static class ProjectFile
         c.MapColor = dto.MapColor ?? c.MapColor;
         if (dto.Flags is { } flags)
             foreach (var pair in flags) c.Flags[pair.Key] = pair.Value;
+
+        c.NamesFrom = dto.NamesFrom ?? "";
+        c.MaleNames = dto.MaleNames ?? new List<string>();
+        c.FemaleNames = dto.FemaleNames ?? new List<string>();
+        c.Surnames = dto.Surnames ?? new List<string>();
 
         return c;
         

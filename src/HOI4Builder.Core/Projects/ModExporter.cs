@@ -288,6 +288,7 @@ public static class ModExporter
         // the tag list and localisation have fixed names; they go when no own countries are left
         candidates.Add(SafeCombine(modFolder, $"common/country_tags/{project.ModId}_countries.txt"));
         candidates.Add(SafeCombine(modFolder, $"localisation/english/{project.ModId}_countries_l_english.yml"));
+        candidates.Add(SafeCombine(modFolder, CountryNames.FilePath(project)));
 
         foreach (var file in candidates.Where(f => File.Exists(f) && !keep.Contains(Path.GetFullPath(f))))
         {

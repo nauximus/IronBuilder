@@ -566,6 +566,41 @@
                                 </Grid>
                             </StackPanel>
 
+                            <StackPanel Classes="section">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <TextBlock Classes="section-heading" Text="Character names" />
+                                    <TextBlock Classes="hint" Text="Names the game gives generated generals, admirals and leaders (common/names)." />
+                                </StackPanel>
+                                <Grid Classes="field" ColumnDefinitions="150,120,8,*">
+                                    <TextBlock Classes="form-label" Text="Names from" />
+                                    <TextBox Grid.Column="1" Text="{Binding NamesFrom, UpdateSourceTrigger=LostFocus}"
+                                             PlaceholderText="{Binding NamesFromPlaceholder}" />
+                                    <TextBlock Grid.Column="3" Classes="hint" VerticalAlignment="Center" TextWrapping="Wrap"
+                                               Text="{Binding NamesFromHint}" />
+                                </Grid>
+                                <Grid ColumnDefinitions="*,6,*,6,*" Margin="0,4,0,0">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock Classes="column-header" Text="Male first names" />
+                                        <TextBox AcceptsReturn="True" TextWrapping="Wrap" Height="110"
+                                                 Text="{Binding MaleNamesText, UpdateSourceTrigger=LostFocus}" />
+                                        <TextBlock Classes="hint" Text="{Binding MaleNamesHint}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Spacing="2">
+                                        <TextBlock Classes="column-header" Text="Female first names" />
+                                        <TextBox AcceptsReturn="True" TextWrapping="Wrap" Height="110"
+                                                 Text="{Binding FemaleNamesText, UpdateSourceTrigger=LostFocus}" />
+                                        <TextBlock Classes="hint" Text="{Binding FemaleNamesHint}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="4" Spacing="2">
+                                        <TextBlock Classes="column-header" Text="Surnames" />
+                                        <TextBox AcceptsReturn="True" TextWrapping="Wrap" Height="110"
+                                                 Text="{Binding SurnamesText, UpdateSourceTrigger=LostFocus}" />
+                                        <TextBlock Classes="hint" Text="{Binding SurnamesHint}" />
+                                    </StackPanel>
+                                </Grid>
+                                <TextBlock Classes="hint" Text="One name per line, or separated by commas." />
+                            </StackPanel>
+
                             <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" />
                         </StackPanel>
                     </ScrollViewer>

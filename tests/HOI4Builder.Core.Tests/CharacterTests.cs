@@ -36,6 +36,7 @@ public sealed class CharacterTests : IDisposable
 
         var project = ModProject.CreateNew("Test Mod", "test_mod", "1.19.*", Path.Combine(_root, "mod"));
         project.GameInstallFolder = Path.Combine(_root, "hoi4");
+        TestGame.WriteNames(project.GameInstallFolder);
         project.Countries.Add(new Country("TST", "Testland") { RulingIdeology = "democratic", CapitalStateId = 64 });
         return project;
     }

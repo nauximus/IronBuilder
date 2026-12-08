@@ -181,6 +181,74 @@ public sealed partial class CountryNamesViewModel : CountryTabViewModel
 
     internal void Edit<T>(string description, Func<T> get, Action<T> set, T value) => Apply(description, get, set, value);
 
+    // ---- names for generated characters (common/names) ----
+
+    // the game's lists, for the hints and to check NamesFrom; empty without an install folder
+    private IReadOnlyDictionary<string, NameLists> GameNames => CountryNames.LoadGame(_project.GameInstallFolder);
+
+    public string NamesFrom
+    {
+        get => Country.NamesFrom;
+        set
+        {
+            var tag = (value ?? "").Trim().ToUpperInvariant();
+            Apply($"Set where {Country.Tag}'s character names come from", () => Country.NamesFrom, x => Country.NamesFrom = x, tag);
+            if (tag.Length > 0 && GameNames.Count > 0 && !GameNames.ContainsKey(tag))
+                Error = $"{tag} has no names in the game's common/names, so only the lists typed below are used.";
+            OnPropertyChanged(string.Empty);
+        }
+    }
+
+    public string NamesFromPlaceholder => CountryNames.DefaultSource(Country);
+
+    public string NamesFromHint =>
+        $"A base-game tag whose lists fill any list left empty below. Empty uses {CountryNames.DefaultSource(Country)}, which fits the graphical culture.";
+
+    public string MaleNamesText
+    {
+        get => CountryNames.Format(Country.MaleNames);
+        set => SetNames("male first names", () => Country.MaleNames, x => Country.MaleNames = x, value);
+    }
+
+    public string FemaleNamesText
+    {
+        get => CountryNames.Format(Country.FemaleNames);
+        set => SetNames("female first names", () => Country.FemaleNames, x => Country.FemaleNames = x, value);
+    }
+
+    public string SurnamesText
+    {
+        get => CountryNames.Format(Country.Surnames);
+        set => SetNames("surnames", () => Country.Surnames, x => Country.Surnames = x, value);
+    }
+
+    // what an empty list falls back to, e.g. "Empty: ENG's 52 names from the game"
+    public string MaleNamesHint => FallbackHint(Country.MaleNames, l => l.Male);
+    public string FemaleNamesHint => FallbackHint(Country.FemaleNames, l => l.Female);
+    public string SurnamesHint => FallbackHint(Country.Surnames, l => l.Surnames);
+
+    private string FallbackHint(List<string> own, Func<NameLists, IReadOnlyList<string>> pick)
+    {
+        if (own.Count > 0)
+            return $"{own.Count} of its own";
+
+        var source = CountryNames.SourceFor(Country);
+        if (GameNames.Count == 0)
+            return $"Empty: {source}'s from the game, once the HOI4 install folder is set";
+        return GameNames.TryGetValue(source, out var lists) && pick(lists).Count > 0
+            ? $"Empty: {source}'s {pick(lists).Count} from the game"
+            : $"Empty, and {source} has none in the game";
+    }
+
+    private void SetNames(string what, Func<List<string>> get, Action<List<string>> set, string? text)
+    {
+        var names = CountryNames.Parse(text);
+        Error = null;
+        if (!get().SequenceEqual(names))
+            History.Execute(new PropertyChangeCommand<List<string>>($"Set {Country.Tag}'s {what}", get, set, names));
+        OnPropertyChanged(string.Empty);
+    }
+
     protected override void OnHistoryChanged()
     {
         Sync();

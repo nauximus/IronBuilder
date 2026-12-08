@@ -33,6 +33,7 @@ public sealed class CountryImportTests : IDisposable
         var tags = Path.Combine(_root, "hoi4", "common", "country_tags");
         Directory.CreateDirectory(tags);
         File.WriteAllText(Path.Combine(tags, "00_countries.txt"), "GER = \"countries/Germany.txt\"\n");
+        TestGame.WriteNames(Path.Combine(_root, "hoi4"));
         return Path.Combine(_root, "hoi4");
     }
 

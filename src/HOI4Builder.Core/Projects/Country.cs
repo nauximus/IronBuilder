@@ -71,6 +71,14 @@ public sealed class Country : INotifyPropertyChanged
     public string GraphicalCulture2d { get; set; } = "";
     public Rgb MapColor { get; set; } = new(128, 128, 128);
 
+    // names the game gives the country's randomly generated characters (common/names).
+    // Empty lists are taken from NamesFrom, a base-game tag; an empty NamesFrom means the
+    // base-game country that fits the graphical culture (see CountryNames).
+    public string NamesFrom { get; set; } = "";
+    public List<string> MaleNames { get; set; } = new();
+    public List<string> FemaleNames { get; set; } = new();
+    public List<string> Surnames { get; set; } = new();
+
     // keyed by the flag's file name without extension: TAG, TAG_<ideology> or a cosmetic id
     public Dictionary<string, FlagFiles> Flags { get; } = new();
 
