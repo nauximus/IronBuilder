@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:HOI4Builder.App.ViewModels"
+             xmlns:views="using:HOI4Builder.App.Views"
              xmlns:core="using:HOI4Builder.Core.Projects"
              x:Class="HOI4Builder.App.Views.IdeologiesView"
              x:DataType="vm:IdeologiesViewModel">
@@ -108,8 +109,7 @@
                                 <TextBox Grid.Column="1" Text="{Binding ColorR, UpdateSourceTrigger=LostFocus}" />
                                 <TextBox Grid.Column="3" Text="{Binding ColorG, UpdateSourceTrigger=LostFocus}" />
                                 <TextBox Grid.Column="5" Text="{Binding ColorB, UpdateSourceTrigger=LostFocus}" />
-                                <Border Grid.Column="7" Classes="swatch" Width="24" Height="24"
-                                        Background="{Binding ColorBrush}" />
+                                <views:RgbColorButton Grid.Column="7" Color="{Binding ColorValue}" />
                             </Grid>
                         </StackPanel>
 

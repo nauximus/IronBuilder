@@ -11,6 +11,7 @@
 
     <Application.Styles>
         <FluentTheme DensityStyle="Compact" />
+        <StyleInclude Source="avares://Avalonia.Controls.ColorPicker/Themes/Fluent/Fluent.xaml" />
 
         <!-- App-wide compact defaults. Pages use these classes instead of their own sizes. -->
         <Style Selector="Window">

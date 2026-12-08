@@ -110,6 +110,20 @@ public sealed class CountryAppearanceViewModel : CountryTabViewModel
 
     public string MapColorRgb => $"{Country.MapColor.R} {Country.MapColor.G} {Country.MapColor.B}";
 
+    // the colour picker's value; one undo step per pick
+    public Color MapColorValue
+    {
+        get => Color.FromRgb(Country.MapColor.R, Country.MapColor.G, Country.MapColor.B);
+        set
+        {
+            Error = null;
+            Apply($"Set {Country.Tag}'s map colour", () => Country.MapColor, x => Country.MapColor = x, new Rgb(value.R, value.G, value.B));
+            OnPropertyChanged(nameof(MapColor));
+            OnPropertyChanged(nameof(MapColorRgb));
+            OnPropertyChanged(nameof(MapColorBrush));
+        }
+    }
+
     public IBrush MapColorBrush => new SolidColorBrush(Color.FromRgb(Country.MapColor.R, Country.MapColor.G, Country.MapColor.B));
 
     public ObservableCollection<FlagRowViewModel> Flags { get; } = new();

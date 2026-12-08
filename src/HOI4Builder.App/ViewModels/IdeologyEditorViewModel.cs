@@ -97,6 +97,13 @@ public partial class IdeologyEditorViewModel : ViewModelBase, IDisposable
     public string ColorG { get => Group.Color.G.ToString(CultureInfo.InvariantCulture); set => SetChannel(value, 1); }
     public string ColorB { get => Group.Color.B.ToString(CultureInfo.InvariantCulture); set => SetChannel(value, 2); }
 
+    // the colour picker's value; one undo step per pick
+    public Color ColorValue
+    {
+        get => Color.FromRgb(Group.Color.R, Group.Color.G, Group.Color.B);
+        set => Apply($"Set colour of {Id}", () => Group.Color, x => Group.Color = x, new Rgb(value.R, value.G, value.B));
+    }
+
     public IBrush ColorBrush => new SolidColorBrush(Color.FromRgb(Group.Color.R, Group.Color.G, Group.Color.B));
 
     private void SetChannel(string? text, int channel)
