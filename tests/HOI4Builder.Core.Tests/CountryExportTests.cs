@@ -260,6 +260,22 @@ public sealed class CountryExportTests : IDisposable
     }
 
     [Fact]
+    public void ChangedLauncherFileIsBackedUpBesideTheModsOtherFiles()
+    {
+        var project = Project();
+        ModExporter.Export(project);
+        File.WriteAllText(Path.Combine(_root, "mod", "test_mod.mod.bak"), "old\n");
+
+        project.GameVersion = "1.20.*";
+        var result = ModExporter.Export(project);   // used to copy test_mod.mod onto itself and throw
+
+        Assert.Contains("1.20.*", File.ReadAllText(Path.Combine(_root, "mod", "test_mod.mod")));
+        Assert.Contains("1.19.*", File.ReadAllText(Path.Combine(_root, "mod", "test_mod_backup", "test_mod.mod")));
+        Assert.False(File.Exists(Path.Combine(_root, "mod", "test_mod.mod.bak")));
+        Assert.Contains(result.Warnings, w => w.StartsWith("Moved 1 old .bak file(s)"));
+    }
+
+    [Fact]
     public void HandWrittenFilesAreNeverRetired()
     {
         var project = Project();

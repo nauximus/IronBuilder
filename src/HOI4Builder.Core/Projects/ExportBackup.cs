@@ -11,8 +11,15 @@ public static class ExportBackup
         return Path.Combine(Path.GetDirectoryName(full)!, Path.GetFileName(full) + "_backup");
     }
 
-    public static string PathFor(string modFolder, string file) =>
-        Path.Combine(FolderFor(modFolder), Path.GetRelativePath(modFolder, file));
+    // A file inside the mod keeps its path; one beside it (the launcher's <mod id>.mod) goes
+    // at the top of the backup folder, since its relative path ("../x.mod") would point back at itself.
+    public static string PathFor(string modFolder, string file)
+    {
+        var relative = Path.GetRelativePath(modFolder, file);
+        if (relative == ".." || relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) || Path.IsPathRooted(relative))
+            relative = Path.GetFileName(file);
+        return Path.Combine(FolderFor(modFolder), relative);
+    }
 
     public static void Copy(string modFolder, string file)
     {
@@ -35,6 +42,12 @@ public static class ExportBackup
             return;
 
         var old = Directory.EnumerateFiles(modFolder, "*.bak", SearchOption.AllDirectories).ToList();
+
+        // and the launcher file's copy beside the mod folder
+        var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(modFolder));
+        var launcherBackup = full + ".mod.bak";
+        if (File.Exists(launcherBackup))
+            old.Add(launcherBackup);
         foreach (var file in old)
         {
             var backup = PathFor(modFolder, file[..^".bak".Length]);
