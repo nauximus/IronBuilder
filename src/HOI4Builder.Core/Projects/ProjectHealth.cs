@@ -18,10 +18,11 @@ public enum HealthArea
     Ideology,   // Politics > Ideologies
     Map,        // World Setup > Map Editor
     Character,  // Country > Characters
+    Spirit,     // Country > National spirits
 }
 
 // Where an issue can be fixed. CountryTag / TreeId narrow it down when the area has a list.
-public sealed record HealthTarget(HealthArea Area, string? CountryTag = null, string? TreeId = null, string? IdeologyId = null, int? StateId = null, string? CharacterId = null);
+public sealed record HealthTarget(HealthArea Area, string? CountryTag = null, string? TreeId = null, string? IdeologyId = null, int? StateId = null, string? CharacterId = null, string? SpiritId = null);
 
 public sealed record HealthIssue(HealthSeverity Severity, string Message, HealthTarget Target);
 
@@ -46,11 +47,13 @@ public static class ProjectHealth
         CheckIdeologies(project, issues);
         CheckStates(project, issues);
         CheckCharacters(project, issues);
+        CheckSpirits(project, issues);
 
         int authored = project.Countries.Count
             + project.FocusTrees.Count
             + project.FocusTrees.Sum(t => t.Focuses.Count)
-            + project.Characters.Count;
+            + project.Characters.Count
+            + project.Spirits.Count;
 
         // errors first, otherwise keep the order the checks found them in
         var ordered = issues.OrderBy(i => i.Severity).ToList();
@@ -422,6 +425,90 @@ public static class ProjectHealth
                 $"New state ids should run on from {expected} without gaps, but they are {string.Join(", ", newIds.Take(10))}. " +
                 "The game files changed since they were added; delete and re-add them.",
                 new HealthTarget(HealthArea.Map, StateId: newIds[0])));
+        }
+    }
+
+    private static void CheckSpirits(ModProject project, List<HealthIssue> issues)
+    {
+        var install = project.GameInstallFolder;
+        var ideologyIds = project.Ideologies.Select(i => i.Id).ToList();
+        bool hasModifierList = project.Spirits.Count > 0 && GameSpirits.HasModifierList(install);
+        var sprites = project.Spirits.Count > 0 ? GameSpirits.Sprites(install) : new Dictionary<string, string>();
+
+        foreach (var group in project.Spirits.GroupBy(s => s.Id).Where(g => g.Count() > 1))
+        {
+            var first = group.First();
+            issues.Add(new HealthIssue(HealthSeverity.Error,
+                $"The national spirit id {group.Key} is used {group.Count()} times; only the first is exported.",
+                new HealthTarget(HealthArea.Spirit, NullIfBlank(first.CountryTag), SpiritId: first.Id)));
+        }
+
+        foreach (var s in project.Spirits)
+        {
+            var target = new HealthTarget(HealthArea.Spirit, NullIfBlank(s.CountryTag), SpiritId: s.Id);
+            void Error(string m) => issues.Add(new HealthIssue(HealthSeverity.Error, m, target));
+            void Warning(string m) => issues.Add(new HealthIssue(HealthSeverity.Warning, m, target));
+
+            if (!GameLists.IsScriptId(s.Id))
+            {
+                Error($"The national spirit id '{s.Id}' should use only letters, digits and underscores; it is not exported.");
+                continue;
+            }
+
+            if (GameSpirits.HasIdea(install, s.Id))
+                Error($"The game already has an idea {s.Id}, so the national spirit with that id is not exported. Give it another id.");
+
+            if (string.IsNullOrWhiteSpace(s.Name))
+                Warning($"The national spirit {s.Id} has no name, so the game shows its id.");
+
+            if (s.CountryTag.Length > 0 && project.FindCountry(s.CountryTag) is null)
+                Warning($"The national spirit {s.Id} belongs to {s.CountryTag}, which is not a country in the project.");
+
+            foreach (var m in s.Modifiers)
+            {
+                if (string.IsNullOrWhiteSpace(m.Key))
+                    Error($"A modifier of {s.Id} has no key.");
+                else if (!m.HasNumber)
+                    Error($"The modifier {m.Key} of {s.Id} has the value '{m.Value}', which is not a number; it is left out.");
+                else if (hasModifierList && !GameSpirits.IsKnownModifier(install, m.Key.Trim(), ideologyIds))
+                    Warning($"The modifier {m.Key} of {s.Id} is not in the game's modifier list; check the spelling.");
+            }
+
+            foreach (var dup in s.Modifiers.Where(m => !string.IsNullOrWhiteSpace(m.Key))
+                         .GroupBy(m => m.Key.Trim()).Where(g => g.Count() > 1))
+                Warning($"{s.Id} sets the modifier {dup.Key} {dup.Count()} times.");
+
+            if (!string.IsNullOrWhiteSpace(s.AllowedScript) && !PdxParser.TryParse(s.AllowedScript, out _, out var allowedError))
+                Error($"The allowed script of {s.Id} does not parse: {allowedError.Message}");
+            if (!string.IsNullOrWhiteSpace(s.ExtraScript) && !PdxParser.TryParse(s.ExtraScript, out _, out var extraError))
+                Error($"The advanced script of {s.Id} does not parse: {extraError.Message}");
+
+            if (s.HasLocalPicture)
+            {
+                var file = s.Picture.Trim();
+                if (!File.Exists(file))
+                    Warning($"The picture of {s.Id} was not found: {file}");
+                else if (!SpiritPictures.Extensions.Contains(Path.GetExtension(file).ToLowerInvariant()))
+                    Warning($"The picture of {s.Id} is not a .dds, .png or .tga file, which the game can't show.");
+            }
+            else if (!string.IsNullOrWhiteSpace(s.Picture) && sprites.Count > 0 && !sprites.ContainsKey(SpiritPictures.SpriteKey(s.Picture)))
+                Warning($"The picture {s.Picture} of {s.Id} is not one of the game's idea pictures (GFX_idea_...).");
+        }
+
+        // starting spirits that nothing defines
+        var own = project.Spirits.Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
+        bool canCheckGame = GameSpirits.All(install).Count > 0;
+        foreach (var country in project.Countries)
+        {
+            var unknown = country.StartingSpirits
+                .Where(id => !own.Contains(id) && (!canCheckGame || !GameSpirits.HasIdea(install, id)))
+                .Distinct().ToList();
+            if (unknown.Count > 0)
+                issues.Add(new HealthIssue(HealthSeverity.Warning,
+                    $"{country.Tag} starts with the national spirit(s) {string.Join(", ", unknown)}, which " +
+                    (canCheckGame ? "neither the project nor the game defines" : "the project doesn't define (set the HOI4 install folder to check the game's)") +
+                    "; they are left out of add_ideas.",
+                    new HealthTarget(HealthArea.Spirit, country.Tag)));
         }
     }
 

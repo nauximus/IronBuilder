@@ -96,6 +96,12 @@ public static class ModExporter
 
         RetireStaleCharacterFiles(project, modFolder, characterFiles, warnings);
 
+        var spiritFiles = SpiritExporter.BuildFiles(project, existingTags, warnings);
+        foreach (var file in spiritFiles)
+            Write(SafeCombine(modFolder, file.RelativePath), file.Text, file.Utf8Bom ? WithBom : NoBom);
+
+        RetireStaleGeneratedFiles(modFolder, SpiritExporter.PossibleFiles(project), spiritFiles, "no national spirits need it", warnings);
+
         var gameIdeologies = GameIdeologies.Load(project.GameInstallFolder, warnings);
         var ideologyFiles = IdeologyExporter.BuildFiles(project, gameIdeologies, warnings);
         foreach (var file in ideologyFiles)
@@ -105,7 +111,8 @@ public static class ModExporter
 
         // flags and portrait images are copied as they are
         foreach (var copy in CountryExporter.FlagCopies(project, existingTags, warnings)
-                     .Concat(CharacterExporter.PortraitCopies(project, warnings)))
+                     .Concat(CharacterExporter.PortraitCopies(project, warnings))
+                     .Concat(SpiritExporter.PictureCopies(project, warnings)))
         {
             var target = SafeCombine(modFolder, copy.RelativePath);
             var bytes = File.ReadAllBytes(copy.SourcePath);
@@ -299,6 +306,30 @@ public static class ModExporter
 
     // Character files of countries that no longer have characters, and the names file once
     // no characters are left. Only files carrying the generated marker are retired.
+    // Fixed-name files that were not written this time. Script files are only retired when they
+    // carry the generated marker; localisation is always ours.
+    private static void RetireStaleGeneratedFiles(
+        string modFolder, IEnumerable<string> possible, IReadOnlyList<ExportFile> current, string reason, List<string> warnings)
+    {
+        var keep = current.Select(f => f.RelativePath).ToHashSet(StringComparer.Ordinal);
+        foreach (var relative in possible.Where(p => !keep.Contains(p)))
+        {
+            var file = SafeCombine(modFolder, relative);
+            if (!File.Exists(file))
+                continue;
+
+            if (!relative.EndsWith(".yml", StringComparison.Ordinal))
+            {
+                using var reader = new StreamReader(file);
+                if (reader.ReadLine() != CountryExporter.GeneratedMarker)
+                    continue;
+            }
+
+            ExportBackup.Move(modFolder, file);
+            warnings.Add($"Retired {relative} ({reason}); a copy is in the backup folder.");
+        }
+    }
+
     private static void RetireStaleCharacterFiles(
         ModProject project, string modFolder, IReadOnlyList<ExportFile> current, List<string> warnings)
     {

@@ -191,6 +191,7 @@ public partial class MainViewModel : ViewModelBase
             HealthArea.Ideology => "ideologies",
             HealthArea.Map => "map-editor",
             HealthArea.Character => "characters",
+            HealthArea.Spirit => "national-spirits",
             _ => "overview",
         };
 
@@ -206,6 +207,9 @@ public partial class MainViewModel : ViewModelBase
 
         if (target.CharacterId is { } characterId && page.ViewModel is CharactersViewModel characters)
             characters.Select(characterId);
+
+        if (target.SpiritId is { } spiritId && page.ViewModel is SpiritsViewModel spirits)
+            spirits.Select(spiritId);
 
         if (target.Area == HealthArea.Map && page.ViewModel is MapEditorViewModel map)
             map.ShowIssue(target.StateId, target.CountryTag);

@@ -58,7 +58,10 @@ public static class NavigationCatalog
                         : new NavPage("characters", "Characters", "Leaders & advisors",
                             new CharactersViewModel(project, selection)),
                     Placeholder("traits", "Traits", "Political & commander traits"),
-                    Placeholder("national-spirits", "National spirits", "Ideas & modifiers"),
+                    project is null || selection is null
+                        ? Placeholder("national-spirits", "National spirits", "Ideas & modifiers")
+                        : new NavPage("national-spirits", "National spirits", "Ideas & modifiers",
+                            new SpiritsViewModel(project, selection)),
                     Placeholder("events", "Events", "Country & news events"),
                     Placeholder("decisions", "Decisions", "Categories & decisions"),
                 }),

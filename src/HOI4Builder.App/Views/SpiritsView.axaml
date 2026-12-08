@@ -1,0 +1,320 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:HOI4Builder.App.ViewModels"
+             xmlns:core="using:HOI4Builder.Core.Projects"
+             x:Class="HOI4Builder.App.Views.SpiritsView"
+             x:DataType="vm:SpiritsViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="Grid.field">
+            <Setter Property="Margin" Value="0,2" />
+        </Style>
+        <Style Selector="Grid.field > TextBlock.hint">
+            <Setter Property="Margin" Value="8,0,0,0" />
+        </Style>
+        <Style Selector="StackPanel.section">
+            <Setter Property="Spacing" Value="2" />
+            <Setter Property="Margin" Value="0,0,0,12" />
+        </Style>
+        <Style Selector="TextBox.code">
+            <Setter Property="FontFamily" Value="Cascadia Mono,Consolas,DejaVu Sans Mono,monospace" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="AcceptsReturn" Value="True" />
+            <Setter Property="AcceptsTab" Value="True" />
+            <Setter Property="TextWrapping" Value="NoWrap" />
+            <Setter Property="VerticalContentAlignment" Value="Top" />
+        </Style>
+        <Style Selector="Border.chip">
+            <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundBaseLowBrush}" />
+            <Setter Property="CornerRadius" Value="3" />
+            <Setter Property="Padding" Value="6,1,2,1" />
+            <Setter Property="Margin" Value="0,0,4,3" />
+        </Style>
+        <Style Selector="Border.chip.unknown">
+            <Setter Property="BorderBrush" Value="{DynamicResource SystemControlErrorTextForegroundBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="Button.small">
+            <Setter Property="Padding" Value="4,0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="FontSize" Value="11" />
+        </Style>
+        <Style Selector="AutoCompleteBox.bad, TextBox.bad">
+            <Setter Property="BorderBrush" Value="{DynamicResource SystemControlErrorTextForegroundBrush}" />
+        </Style>
+    </UserControl.Styles>
+
+    <Grid ColumnDefinitions="240,*">
+
+        <!-- Country picker, spirit list and add / duplicate / delete -->
+        <DockPanel Grid.Column="0" Margin="8">
+            <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,6">
+                <TextBlock Classes="page-title" Text="National spirits" />
+                <ComboBox ItemsSource="{Binding Selection.All}"
+                          SelectedItem="{Binding Selection.Selected}"
+                          HorizontalAlignment="Stretch"
+                          PlaceholderText="Choose a country">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="core:Country">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock Text="{Binding Tag}" FontWeight="Bold" />
+                                <TextBlock Text="{Binding Name}" Opacity="0.7" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <CheckBox Content="All countries" IsChecked="{Binding ShowAll}"
+                          ToolTip.Tip="Off: the country's spirits and the ones any country can have. On: every spirit in the project." />
+                <TextBlock Classes="hint" Text="{Binding CountText}" />
+            </StackPanel>
+
+            <StackPanel DockPanel.Dock="Bottom" Spacing="4" Margin="0,8,0,0">
+                <TextBlock Classes="section-heading" Text="Add national spirit" />
+                <TextBox Text="{Binding NewName}" PlaceholderText="Name, e.g. War weariness" />
+                <Button Content="Add national spirit"
+                        Command="{Binding AddSpiritCommand}"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center" />
+                <Grid ColumnDefinitions="*,4,*" Margin="0,4,0,0">
+                    <Button Grid.Column="0" Content="Duplicate" Command="{Binding DuplicateCommand}"
+                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                    <Button Grid.Column="2" Content="Delete" Command="{Binding DeleteCommand}"
+                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                </Grid>
+                <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
+            </StackPanel>
+
+            <ListBox ItemsSource="{Binding Spirits}" SelectedItem="{Binding SelectedRow}">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SpiritRow">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding Subtitle}" Classes="hint" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+
+        <TabControl Grid.Column="1" Margin="0,8,8,8">
+
+            <TabItem Header="Spirit">
+                <Panel>
+                    <TextBlock Margin="8" Classes="hint" FontSize="13" TextWrapping="Wrap"
+                               IsVisible="{Binding !HasSpirit}"
+                               Text="Add a national spirit with the form on the left. A spirit made for a country is listed with it; one for any country is listed with every country." />
+                    <ScrollViewer IsVisible="{Binding HasSpirit}">
+                        <StackPanel Margin="8" MaxWidth="820" HorizontalAlignment="Left"
+                                    DataContext="{Binding Editor}" x:DataType="vm:SpiritEditorViewModel">
+                            <StackPanel Classes="section">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <StackPanel Spacing="2">
+                                        <Grid Classes="field" ColumnDefinitions="120,260,*">
+                                            <TextBlock Classes="form-label" Text="Name" />
+                                            <TextBox Grid.Column="1" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" />
+                                            <TextBlock Grid.Column="2" Classes="hint" Text="Localisation key: the id." />
+                                        </Grid>
+                                        <Grid Classes="field" ColumnDefinitions="120,260,*">
+                                            <TextBlock Classes="form-label" Text="Id" />
+                                            <TextBox Grid.Column="1" Text="{Binding Id, UpdateSourceTrigger=LostFocus}" FontWeight="Bold" />
+                                            <TextBlock Grid.Column="2" Classes="hint" Text="Used by add_ideas." />
+                                        </Grid>
+                                        <Grid Classes="field" ColumnDefinitions="120,260,*">
+                                            <TextBlock Classes="form-label" Text="Country" />
+                                            <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                                                      ItemsSource="{Binding OwnerOptions}"
+                                                      SelectedItem="{Binding Owner}" />
+                                            <TextBlock Grid.Column="2" Classes="hint" Text="Only groups the list." />
+                                        </Grid>
+                                        <Grid Classes="field" ColumnDefinitions="120,260,*">
+                                            <TextBlock Classes="form-label" Text="Removal cost" />
+                                            <TextBox Grid.Column="1" Text="{Binding RemovalCost, UpdateSourceTrigger=LostFocus}"
+                                                     PlaceholderText="game default" />
+                                            <TextBlock Grid.Column="2" Classes="hint" Text="-1: can't be removed." />
+                                        </Grid>
+                                        <Grid Classes="field" ColumnDefinitions="120,260,*">
+                                            <TextBlock Classes="form-label" Text="Picture" />
+                                            <Grid Grid.Column="1" ColumnDefinitions="*,Auto">
+                                                <AutoCompleteBox HorizontalAlignment="Stretch"
+                                                                 ItemsSource="{Binding PictureOptions}"
+                                                                 Text="{Binding Picture, Mode=OneWay}"
+                                                                 LostFocus="OnPictureLostFocus"
+                                                                 DropDownClosed="OnPictureDropDownClosed"
+                                                                 FilterMode="Contains"
+                                                                 MinimumPrefixLength="1"
+                                                                 MaxDropDownHeight="260"
+                                                                 PlaceholderText="game sprite, e.g. generic_morale_bonus" />
+                                                <Button Grid.Column="1" Content="..." Click="OnBrowsePicture"
+                                                        Padding="8,0" Margin="4,0,0,0" ToolTip.Tip="Choose an image (.dds, .png or .tga)" />
+                                            </Grid>
+                                        </Grid>
+                                        <TextBlock Classes="hint" Margin="120,0,0,0" TextWrapping="Wrap" Text="{Binding PictureHint}" />
+                                    </StackPanel>
+                                    <Border Grid.Column="1" Width="80" Height="80" Margin="12,2,0,0" VerticalAlignment="Top"
+                                            Background="{DynamicResource SystemControlBackgroundBaseLowBrush}" CornerRadius="3">
+                                        <Image Source="{Binding PictureImage}" Stretch="Uniform" Margin="4"
+                                               IsVisible="{Binding HasPictureImage}" />
+                                    </Border>
+                                </Grid>
+                                <Grid Classes="field" ColumnDefinitions="120,*">
+                                    <TextBlock Classes="form-label" Text="Description" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                    <TextBox Grid.Column="1" MinHeight="54" AcceptsReturn="True" TextWrapping="Wrap"
+                                             Text="{Binding Description, UpdateSourceTrigger=LostFocus}"
+                                             PlaceholderText="Shown in the spirit's tooltip; exported as &lt;id&gt;_desc." />
+                                </Grid>
+                                <TextBlock Classes="hint" Margin="120,0,0,0" Text="{Binding UsedByText}" />
+                            </StackPanel>
+
+                            <StackPanel Classes="section">
+                                <TextBlock Classes="section-heading" Text="Modifiers" />
+                                <TextBlock Classes="hint" Margin="0,0,0,4" TextWrapping="Wrap"
+                                           Text="Effects while the country has the spirit. Values are numbers: 0.1 is +10% for percentage modifiers." />
+                                <Grid ColumnDefinitions="300,90,*" IsVisible="{Binding HasModifiers}">
+                                    <TextBlock Classes="column-header" Text="Modifier" />
+                                    <TextBlock Grid.Column="1" Classes="column-header" Text="Value" Margin="4,0,0,0" />
+                                </Grid>
+                                <ItemsControl ItemsSource="{Binding Modifiers}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:ModifierRow">
+                                            <Grid ColumnDefinitions="300,90,Auto,*" Margin="0,1">
+                                                <AutoCompleteBox HorizontalAlignment="Stretch"
+                                                                 Classes.bad="{Binding IsBad}"
+                                                                 ItemsSource="{Binding $parent[ItemsControl].((vm:SpiritEditorViewModel)DataContext).ModifierOptions}"
+                                                                 ItemFilter="{Binding $parent[ItemsControl].((vm:SpiritEditorViewModel)DataContext).ModifierFilter}"
+                                                                 FilterMode="Custom"
+                                                                 Text="{Binding Key, Mode=OneWay}"
+                                                                 GotFocus="OnModifierKeyGotFocus"
+                                                                 LostFocus="OnModifierKeyLostFocus"
+                                                                 DropDownClosed="OnModifierKeyDropDownClosed"
+                                                                 MinimumPrefixLength="0"
+                                                                 MaxDropDownHeight="320"
+                                                                 ToolTip.Tip="Click to list every modifier; type to narrow the list."
+                                                                 PlaceholderText="pick or type, e.g. stability_factor">
+                                                    <AutoCompleteBox.ItemTemplate>
+                                                        <DataTemplate x:DataType="vm:ModifierOption">
+                                                            <StackPanel>
+                                                                <TextBlock Text="{Binding Key}" />
+                                                                <TextBlock Classes="hint" Text="{Binding Info}" FontSize="10" />
+                                                            </StackPanel>
+                                                        </DataTemplate>
+                                                    </AutoCompleteBox.ItemTemplate>
+                                                </AutoCompleteBox>
+                                                <TextBox Grid.Column="1" Margin="4,0,0,0"
+                                                         Text="{Binding Value, UpdateSourceTrigger=LostFocus}"
+                                                         PlaceholderText="0.1" />
+                                                <Button Grid.Column="2" Classes="small" Content="✕" Margin="4,0,0,0"
+                                                        ToolTip.Tip="Remove this modifier"
+                                                        Command="{Binding $parent[ItemsControl].((vm:SpiritEditorViewModel)DataContext).RemoveModifierCommand}"
+                                                        CommandParameter="{Binding}" />
+                                                <TextBlock Grid.Column="3" Classes="hint" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                           Text="{Binding Hint}" TextTrimming="CharacterEllipsis"
+                                                           ToolTip.Tip="{Binding Hint}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Button Content="Add modifier" Command="{Binding AddModifierCommand}"
+                                        HorizontalAlignment="Left" Margin="0,4,0,0" />
+                            </StackPanel>
+
+                            <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </Panel>
+            </TabItem>
+
+            <TabItem Header="Script">
+                <Panel>
+                    <TextBlock Margin="8" Classes="hint" FontSize="13" IsVisible="{Binding !HasSpirit}"
+                               Text="Pick a national spirit first." />
+                    <ScrollViewer IsVisible="{Binding HasSpirit}">
+                        <StackPanel Margin="8" MaxWidth="820" HorizontalAlignment="Left" Spacing="2"
+                                    DataContext="{Binding Editor}" x:DataType="vm:SpiritEditorViewModel">
+                            <Grid Classes="field" ColumnDefinitions="120,*">
+                                <TextBlock Classes="form-label" Text="Allowed" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <TextBox Grid.Column="1" Classes="code" MinHeight="60"
+                                         Text="{Binding AllowedScript, UpdateSourceTrigger=LostFocus}"
+                                         PlaceholderText="the inside of allowed = { }, e.g. original_tag = GER" />
+                            </Grid>
+                            <TextBlock Classes="error" Margin="120,0,0,4" Text="{Binding AllowedError}"
+                                       IsVisible="{Binding AllowedError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            <Grid Classes="field" ColumnDefinitions="120,*">
+                                <StackPanel Margin="0,4,8,0">
+                                    <TextBlock Classes="form-label" Text="Advanced" />
+                                    <TextBlock Classes="hint" TextWrapping="Wrap"
+                                               Text="Written into the idea block as it is." />
+                                </StackPanel>
+                                <TextBox Grid.Column="1" Classes="code" MinHeight="200"
+                                         Text="{Binding ExtraScript, UpdateSourceTrigger=LostFocus}"
+                                         PlaceholderText="e.g. on_add = { ... }  targeted_modifier = { tag = ENG ... }  equipment_bonus = { ... }" />
+                            </Grid>
+                            <TextBlock Classes="error" Margin="120,0,0,0" Text="{Binding ExtraError}"
+                                       IsVisible="{Binding ExtraError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </Panel>
+            </TabItem>
+
+            <TabItem Header="Starting spirits">
+                <Panel>
+                    <TextBlock Margin="8" Classes="hint" FontSize="13" IsVisible="{Binding !HasCountry}"
+                               Text="Choose a country to set the spirits it starts with." />
+                    <StackPanel Margin="8" MaxWidth="820" HorizontalAlignment="Left" Spacing="4" IsVisible="{Binding HasCountry}">
+                        <TextBlock Classes="section-heading" Text="{Binding StartingHeading}" />
+                        <TextBlock Classes="hint" TextWrapping="Wrap"
+                                   Text="Written as add_ideas in the country's history file; a base-game country gets them from an on_startup on_action. The project's spirits and the game's can both be used." />
+                        <ItemsControl ItemsSource="{Binding StartingChips}" IsVisible="{Binding HasStartingChips}" Margin="0,4,0,0">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:StartingSpiritChip">
+                                    <Border Classes="chip" Classes.unknown="{Binding !IsKnown}" ToolTip.Tip="{Binding Tip}">
+                                        <StackPanel Orientation="Horizontal" Spacing="2">
+                                            <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                                            <Button Classes="small" Content="✕" ToolTip.Tip="Remove"
+                                                    Command="{Binding $parent[ItemsControl].((vm:SpiritsViewModel)DataContext).RemoveStartingCommand}"
+                                                    CommandParameter="{Binding}" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <AutoCompleteBox x:Name="StartingBox" Width="400" HorizontalAlignment="Left"
+                                         ItemsSource="{Binding StartingOptions}"
+                                         ItemFilter="{x:Static vm:SpiritsViewModel.Filter}"
+                                         FilterMode="Custom"
+                                         MinimumPrefixLength="1"
+                                         MaxDropDownHeight="300"
+                                         PlaceholderText="Add a spirit: type a name or id"
+                                         KeyDown="OnStartingKeyDown"
+                                         DropDownClosed="OnStartingDropDownClosed">
+                            <AutoCompleteBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:SpiritOption">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Text="{Binding Display}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Grid.Column="1" Classes="hint" Margin="8,0,0,0" Text="{Binding Source}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </AutoCompleteBox.ItemTemplate>
+                        </AutoCompleteBox>
+                        <TextBlock Classes="error" Text="{Binding StartingError}"
+                                   IsVisible="{Binding StartingError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    </StackPanel>
+                </Panel>
+            </TabItem>
+
+            <TabItem Header="Preview">
+                <Panel>
+                    <TextBlock Margin="8" Classes="hint" FontSize="13" IsVisible="{Binding !HasSpirit}"
+                               Text="Pick a national spirit first." />
+                    <TextBox Classes="code" Margin="8" IsReadOnly="True" IsVisible="{Binding HasSpirit}"
+                             Text="{Binding Editor.Preview, Mode=OneWay, FallbackValue=''}" />
+                </Panel>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</UserControl>

@@ -71,6 +71,9 @@ public sealed class Country : INotifyPropertyChanged
     public string GraphicalCulture2d { get; set; } = "";
     public Rgb MapColor { get; set; } = new(128, 128, 128);
 
+    // national spirits the country starts with (add_ideas): the project's own or the game's ids
+    public List<string> StartingSpirits { get; set; } = new();
+
     // names the game gives the country's randomly generated characters (common/names).
     // Empty lists are taken from NamesFrom, a base-game tag; an empty NamesFrom means the
     // base-game country that fits the graphical culture (see CountryNames).

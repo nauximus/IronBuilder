@@ -38,6 +38,7 @@ internal sealed class ProjectDto
     public List<CountryDto>? Countries { get; set; }
     public List<IdeologyDto>? Ideologies { get; set; }
     public List<Character>? Characters { get; set; }
+    public List<NationalSpirit>? Spirits { get; set; }
     public List<TreeDto>? FocusTrees { get; set; }
     public List<string>? ProtectedFiles { get; set; }
     public List<StateEditDto>? StateEdits { get; set; }
@@ -130,6 +131,7 @@ internal sealed class CountryDto
     public Rgb? MapColor { get; set; }
     public Dictionary<string, FlagFiles>? Flags { get; set; }
 
+    public List<string>? StartingSpirits { get; set; }
     public string? NamesFrom { get; set; }
     public List<string>? MaleNames { get; set; }
     public List<string>? FemaleNames { get; set; }
@@ -198,6 +200,7 @@ public static class ProjectFile
             Ideologies = project.Ideologies.Select(ToDto).ToList(),
             Countries = project.Countries.Select(ToDto).ToList(),
             Characters = project.Characters.Count == 0 ? null : project.Characters.ToList(),
+            Spirits = project.Spirits.Count == 0 ? null : project.Spirits.ToList(),
             FocusTrees = new List<TreeDto>(),
             ProtectedFiles = project.ProtectedFiles.OrderBy(f => f, StringComparer.Ordinal).ToList(),
             MapEdits = project.MapEdits.IsEmpty ? null : ToDto(project.MapEdits),
@@ -326,6 +329,22 @@ public static class ProjectFile
             if (character.ArmyLeader != null) character.ArmyLeader.ExtraScript ??= "";
             if (character.NavyLeader != null) character.NavyLeader.ExtraScript ??= "";
             project.Characters.Add(character);
+        }
+
+        foreach (var spirit in dto.Spirits ?? new List<NationalSpirit>())
+        {
+            spirit.Id ??= "";
+            spirit.Name ??= "";
+            spirit.Description ??= "";
+            spirit.CountryTag ??= "";
+            spirit.Picture ??= "";
+            spirit.AllowedScript ??= "";
+            spirit.ExtraScript ??= "";
+            spirit.Modifiers = (spirit.Modifiers ?? new List<SpiritModifier>())
+                .Where(m => m != null)
+                .Select(m => new SpiritModifier(m.Key ?? "", m.Value ?? ""))
+                .ToList();
+            project.Spirits.Add(spirit);
         }
 
         foreach (var file in dto.ProtectedFiles ?? new List<string>())
@@ -508,6 +527,7 @@ public static class ProjectFile
         GraphicalCulture2d = c.GraphicalCulture2d,
         MapColor = c.MapColor,
         Flags = c.Flags.ToDictionary(p => p.Key, p => p.Value.Copy()),
+        StartingSpirits = c.StartingSpirits.Count == 0 ? null : new List<string>(c.StartingSpirits),
         NamesFrom = string.IsNullOrEmpty(c.NamesFrom) ? null : c.NamesFrom,
         MaleNames = c.MaleNames.Count == 0 ? null : new List<string>(c.MaleNames),
         FemaleNames = c.FemaleNames.Count == 0 ? null : new List<string>(c.FemaleNames),
@@ -559,6 +579,7 @@ public static class ProjectFile
         if (dto.Flags is { } flags)
             foreach (var pair in flags) c.Flags[pair.Key] = pair.Value;
 
+        c.StartingSpirits = dto.StartingSpirits ?? new List<string>();
         c.NamesFrom = dto.NamesFrom ?? "";
         c.MaleNames = dto.MaleNames ?? new List<string>();
         c.FemaleNames = dto.FemaleNames ?? new List<string>();

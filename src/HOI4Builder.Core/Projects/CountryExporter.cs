@@ -288,6 +288,11 @@ public static class CountryExporter
             }
         }
 
+        // national spirits from the National spirits page that the country starts with
+        var spirits = SpiritExporter.StartingIds(project, country);
+        if (spirits.Count > 0)
+            sb.Append($"\nadd_ideas = {{ {string.Join(" ", spirits)} }}\n");
+
         // characters from the Characters page that the country starts with
         var recruits = CharacterExporter.RecruitIds(project, country.Tag).ToList();
         if (recruits.Count > 0)

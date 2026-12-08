@@ -41,6 +41,21 @@ public sealed class ModProject
         return $"{id}_{n}";
     }
 
+    public List<NationalSpirit> Spirits { get; } = new();
+
+    public NationalSpirit? FindSpirit(string id) => Spirits.FirstOrDefault(s => s.Id == id);
+
+    // the id itself when free, otherwise id_2, id_3, ...
+    public string MakeUniqueSpiritId(string id)
+    {
+        if (FindSpirit(id) is null)
+            return id;
+        int n = 2;
+        while (FindSpirit($"{id}_{n}") != null)
+            n++;
+        return $"{id}_{n}";
+    }
+
     public List<IdeologyGroup> Ideologies { get; } = IdeologyGroup.CreateVanilla();
 
     public IdeologyGroup? FindIdeology(string id) => Ideologies.FirstOrDefault(i => i.Id == id);
