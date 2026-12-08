@@ -8,6 +8,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using HOI4Builder.App.ViewModels;
+using HOI4Builder.Core.Editing;
 using HOI4Builder.Core.Projects;
 using Tmds.DBus.Protocol;
 
@@ -37,34 +38,38 @@ public partial class MainWindow : Window
             if (path is null)
                 return;
 
-            project.ExportFolder = path;
+            if (project.ExportFolder != path)
+                project.History.Execute(new PropertyChangeCommand<string?>(
+                    "Change export folder", () => project.ExportFolder, x => project.ExportFolder = x, path));
+        }
 
-            try
+        try
+        {
+            var result = ModExporter.Export(project);
+            vm.StatusText = $"Exported to {result.ModFolder}: {result.Written.Count} written, {result.Unchanged} unchanged";
+
+            var lines = new List<string>
             {
-                var result = ModExporter.Export(project);
-                vm.StatusText = $"Exported to {result.ModFolder}: {result.Written.Count} written, {result.Unchanged} unchanged";
+                $"Mod folder: {result.ModFolder}",
+                "",
+                result.Written.Count == 0 ? "No files changed." : "Written:",
+            };
+            lines.AddRange(result.Written.Select(file => " " + file));
 
-                var lines = new List<string>
-                {
-                    $"Mod folder: {result.ModFolder}",
-                    "",
-                    result.Written.Count == 0 ? "No files changed." : "Written:",
-                };
-                lines.AddRange(result.Written.Select(file => " " + file));
-
-                if (result.Warnings.Count > 0)
-                {
-                    lines.Add("");
-                    lines.Add("Warnings:");
-                    lines.AddRange(result.Warnings.Select(warning => " " + warning));
-                }
-
-                await new MessageDialog("Export finished", string.Join("\n", lines)).ShowDialog(this);
-            }
-            catch (Exception ex) when (ex is InvalidOperationException or InvalidDataException)
+            if (result.Warnings.Count > 0)
             {
-                await new MessageDialog("Export failed", ex.Message).ShowDialog(this);
+                lines.Add("");
+                lines.Add("Warnings:");
+                lines.AddRange(result.Warnings.Select(warning => " " + warning));
             }
+
+            await new MessageDialog("Export finished", string.Join("\n", lines)).ShowDialog(this);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or InvalidDataException
+                                       or IOException or UnauthorizedAccessException)
+        {
+            vm.StatusText = "Export failed";
+            await new MessageDialog("Export failed", ex.Message).ShowDialog(this);
         }
     }
 
