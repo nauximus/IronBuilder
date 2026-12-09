@@ -22,7 +22,7 @@ public enum HealthArea
 }
 
 // Where an issue can be fixed. CountryTag / TreeId narrow it down when the area has a list.
-public sealed record HealthTarget(HealthArea Area, string? CountryTag = null, string? TreeId = null, string? IdeologyId = null, int? StateId = null, string? CharacterId = null, string? SpiritId = null);
+public sealed record HealthTarget(HealthArea Area, string? CountryTag = null, string? TreeId = null, string? IdeologyId = null, int? StateId = null, string? CharacterId = null, string? SpiritId = null, string? FocusId = null);
 
 public sealed record HealthIssue(HealthSeverity Severity, string Message, HealthTarget Target);
 
@@ -44,6 +44,7 @@ public static class ProjectHealth
         CheckSettings(project, issues);
         CheckCountries(project, issues);
         CheckFocusTrees(project, issues);
+        FocusScriptHealth.Check(project, issues);
         CheckIdeologies(project, issues);
         CheckStates(project, issues);
         CheckCharacters(project, issues);

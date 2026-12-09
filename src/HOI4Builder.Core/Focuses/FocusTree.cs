@@ -32,6 +32,9 @@ public sealed class Focus
     // Every key this model doesn'T know about, kept so import and export loses nothing.
     public List<PdxEntry> ExtraEntries { get; } = new();
 
+    // Script typed in an advanced box that does not parse yet. Kept so it isn't lost, but not exported.
+    public Dictionary<FocusSection, string> ScriptDrafts { get; } = new();
+
     public override string ToString() => Id;
 
     public string? Name { get; set; }

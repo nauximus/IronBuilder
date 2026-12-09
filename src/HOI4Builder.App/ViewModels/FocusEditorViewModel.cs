@@ -1,3 +1,4 @@
+using System;
 using System.Collections.ObjectModel;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -51,6 +52,10 @@ public partial class FocusEditorViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(HasProperties))]
     private FocusPropertiesViewModel? _properties;
 
+    // the open tab of the properties panel, kept while moving between focuses
+    [ObservableProperty]
+    private int _propertiesTab;
+
     public bool HasProperties => Properties != null;
 
     partial void OnShowUnassignedChanged(bool value) => RefreshTrees();
@@ -64,11 +69,25 @@ public partial class FocusEditorViewModel : ViewModelBase
     public void SelectFocus(Focus? focus)
     {
         Notice = null;
+        if (focus != null && Properties?.Focus == focus)
+            return;
         Properties?.Dispose();
 
         Properties = focus is null || SelectedTree is null
             ? null
-            : new FocusPropertiesViewModel(SelectedTree, focus, Project.History);
+            : new FocusPropertiesViewModel(SelectedTree, focus, Project);
+    }
+
+    // raised when the canvas should select a focus and bring it into view
+    public event Action<Focus>? FocusRequested;
+
+    // used by Review validation
+    public void ShowFocus(string focusId)
+    {
+        if (SelectedTree?.FindFocus(focusId) is not { } focus)
+            return;
+        SelectFocus(focus);
+        FocusRequested?.Invoke(focus);
     }
 
     private bool CanAddTree() =>

@@ -173,6 +173,7 @@ internal sealed class FocusTextDto
     public string Id { get; set; } = "";
     public string? Name { get; set; }
     public string? Description { get; set; }
+    public Dictionary<FocusSection, string>? ScriptDrafts { get; set; }
 }
 
 public static class ProjectFile
@@ -232,8 +233,14 @@ public static class ProjectFile
                 SourceFile = tree.SourceFile,
                 Script = PdxWriter.Write(FocusTreeMapper.ToDocument(new[] { tree })),
                 Texts = tree.Focuses
-                    .Where(f => f.Name != null || f.Description != null)
-                    .Select(f => new FocusTextDto { Id = f.Id, Name = f.Name, Description = f.Description })
+                    .Where(f => f.Name != null || f.Description != null || f.ScriptDrafts.Count > 0)
+                    .Select(f => new FocusTextDto
+                    {
+                        Id = f.Id,
+                        Name = f.Name,
+                        Description = f.Description,
+                        ScriptDrafts = f.ScriptDrafts.Count == 0 ? null : new(f.ScriptDrafts),
+                    })
                     .ToList(),
             });
         }
@@ -302,6 +309,8 @@ public static class ProjectFile
 
                         focus.Name = text.Name;
                         focus.Description = text.Description;
+                        foreach (var (section, draft) in text.ScriptDrafts ?? new())
+                            focus.ScriptDrafts[section] = draft;
                     }
                 }
             }

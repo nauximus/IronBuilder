@@ -1,0 +1,82 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:HOI4Builder.App.ViewModels"
+             xmlns:v="using:HOI4Builder.App.Views"
+             x:Class="HOI4Builder.App.Views.ScriptSectionView"
+             x:DataType="vm:ScriptSectionViewModel">
+
+    <UserControl.DataTemplates>
+        <DataTemplate x:DataType="vm:SuggestOption">
+            <Grid ColumnDefinitions="Auto,*">
+                <TextBlock Text="{Binding Key}" />
+                <TextBlock Grid.Column="1" Classes="hint" Margin="8,0,0,0" TextWrapping="NoWrap" Text="{Binding Info}" />
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:DataType="vm:TextFieldVm">
+            <StackPanel Orientation="Horizontal" Margin="0,0,6,2">
+                <TextBlock Classes="hint" Text="{Binding Label}" Margin="0,0,4,0" IsVisible="{Binding HasLabel}" />
+                <TextBox Text="{Binding Value, UpdateSourceTrigger=LostFocus}" Width="{Binding Width}" ToolTip.Tip="{Binding Hint}" />
+                <TextBlock Classes="hint" Text="{Binding Hint}" Margin="6,0,0,0"
+                           IsVisible="{Binding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:DataType="vm:ChoiceFieldVm">
+            <StackPanel Orientation="Horizontal" Margin="0,0,6,2">
+                <TextBlock Classes="hint" Text="{Binding Label}" Margin="0,0,4,0" IsVisible="{Binding HasLabel}" />
+                <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Value}" Width="{Binding Width}" />
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:DataType="vm:SuggestFieldVm">
+            <StackPanel Orientation="Horizontal" Margin="0,0,6,2">
+                <TextBlock Classes="hint" Text="{Binding Label}" Margin="0,0,4,0" IsVisible="{Binding HasLabel}" />
+                <v:SuggestBox ItemsSource="{Binding Options}" Value="{Binding Value}" Width="{Binding Width}"
+                              PlaceholderText="{Binding Placeholder}" ToolTip.Tip="{Binding Value}" />
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.DataTemplates>
+
+    <StackPanel Spacing="3" Margin="0,0,0,12">
+        <TextBlock Classes="section-heading" Text="{Binding Title}" />
+        <TextBlock Classes="hint" Text="{Binding Hint}" />
+
+        <ItemsControl ItemsSource="{Binding Rows}" IsVisible="{Binding HasRowTypes}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ScriptRowVm">
+                    <Grid ColumnDefinitions="118,Auto,*,Auto" Margin="0,1">
+                        <TextBlock Text="{Binding Label}" TextWrapping="Wrap" VerticalAlignment="Top" Margin="0,4,6,0" />
+                        <CheckBox Grid.Column="1" Content="not" IsChecked="{Binding Negated}" IsVisible="{Binding CanNegate}"
+                                  VerticalAlignment="Top" MinWidth="0" Margin="0,0,6,0"
+                                  ToolTip.Tip="Require the opposite: written as NOT = { ... }" />
+                        <StackPanel Grid.Column="2">
+                            <ItemsControl ItemsSource="{Binding Fields}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                            <TextBlock Classes="hint" Text="Fill this in to add it." IsVisible="{Binding IsPending}" />
+                        </StackPanel>
+                        <Button Grid.Column="3" Content="✕" Padding="4,0" MinHeight="0" Background="Transparent" FontSize="11"
+                                VerticalAlignment="Top" Margin="0,5,0,0" ToolTip.Tip="Remove"
+                                Command="{Binding Owner.RemoveCommand}" CommandParameter="{Binding}" />
+                    </Grid>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <v:SuggestBox ItemsSource="{Binding AddOptions}" Value="{Binding AddText}" IsVisible="{Binding HasRowTypes}"
+                      PlaceholderText="{Binding AddPlaceholder}" Width="260" HorizontalAlignment="Left"
+                      ToolTip.Tip="Click to list everything; type to narrow the list." />
+        <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" />
+
+        <Grid ColumnDefinitions="118,*" Margin="0,2,0,0">
+            <TextBlock Text="{Binding AdvancedLabel}" VerticalAlignment="Top" Margin="0,4,6,0"
+                       ToolTip.Tip="Everything the rows above can't show. It is kept and exported as written." />
+            <TextBox Grid.Column="1" Text="{Binding Advanced, UpdateSourceTrigger=LostFocus}"
+                     AcceptsReturn="True" AcceptsTab="True" TextWrapping="NoWrap" MinHeight="54" MaxHeight="260"
+                     FontFamily="Cascadia Mono,Consolas,DejaVu Sans Mono,monospace" FontSize="12"
+                     VerticalContentAlignment="Top" />
+        </Grid>
+        <TextBlock Classes="error" Margin="118,0,0,0" Text="{Binding AdvancedError}"
+                   IsVisible="{Binding AdvancedError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    </StackPanel>
+</UserControl>

@@ -3,6 +3,8 @@ using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
+using HOI4Builder.Core.Focuses;
 using HOI4Builder.App.ViewModels;
 
 namespace HOI4Builder.App.Views;
@@ -29,7 +31,10 @@ public partial class FocusEditorView : UserControl
     private void OnDataContextChanged(object? sender, EventArgs e)
     {
         if (_vm != null)
+        {
             _vm.PropertyChanged -= OnVmPropertyChanged;
+            _vm.FocusRequested -= OnFocusRequested;
+        }
 
         _vm = DataContext as FocusEditorViewModel;
         if (_vm is null)
@@ -38,7 +43,15 @@ public partial class FocusEditorView : UserControl
         Surface.History = _vm.Project.History;
         Surface.Tree = _vm.SelectedTree;
         _vm.PropertyChanged += OnVmPropertyChanged;
+        _vm.FocusRequested += OnFocusRequested;
+
+        // back on the page, or sent here by Review validation: show the focus that is being edited,
+        // once the canvas has its size
+        if (_vm.Properties is { } properties)
+            Dispatcher.UIThread.Post(() => OnFocusRequested(properties.Focus), DispatcherPriority.Loaded);
     }
+
+    private void OnFocusRequested(Focus focus) => Surface.Select(focus);
 
     private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -52,7 +65,10 @@ public partial class FocusEditorView : UserControl
         base.OnDetachedFromVisualTree(e);
 
         if (_vm != null)
+        {
             _vm.PropertyChanged -= OnVmPropertyChanged;
+            _vm.FocusRequested -= OnFocusRequested;
+        }
 
         Surface.History = null;
     }

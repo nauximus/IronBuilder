@@ -74,6 +74,29 @@ public class FocusCanvas : Control
         }
     }
 
+    // a focus selected before the canvas has a size is centred once it gets one
+    private bool _centreOnSize;
+
+    protected override void OnSizeChanged(SizeChangedEventArgs e)
+    {
+        base.OnSizeChanged(e);
+        if (_centreOnSize && _selected is { } focus)
+            Select(focus);
+    }
+
+    // selects a focus from outside the canvas and centres it
+    public void Select(Focus focus)
+    {
+        if (_tree is null || !_positions.TryGetValue(focus.Id, out var p))
+            return;
+        SetSelected(focus);
+        var size = Bounds.Size;
+        _centreOnSize = size.Width <= 0 || size.Height <= 0;
+        if (!_centreOnSize)
+            _pan = new Point(size.Width / 2 - (p.X * CellWidth + NodeWidth / 2) * _zoom, size.Height / 2 - (p.Y * CellHeight + NodeHeight / 2) * _zoom);
+        InvalidateVisual();
+    }
+
     private void SetSelected(Focus? focus)
     {
         if (ReferenceEquals(_selected, focus))
@@ -95,8 +118,6 @@ public class FocusCanvas : Control
 
         if (_tree is null)
             return;
-
-        Console.WriteLine($"render: pan={_pan} zoom={_zoom} focuses={_tree.Focuses.Count} positions={_positions.Count}");
 
         try
         {
@@ -218,8 +239,6 @@ public class FocusCanvas : Control
 
         var point = e.GetCurrentPoint(this);
         var screen = point.Position;
-        Console.WriteLine($"pressed: left={point.Properties.IsLeftButtonPressed} right={point.Properties.IsRightButtonPressed} middle={point.Properties.IsMiddleButtonPressed} linkMode={_linkMode} panning={_panning}");
-
         if (point.Properties.IsRightButtonPressed)
         {
             // The menu itself opens when the button is released.
@@ -318,15 +337,12 @@ public class FocusCanvas : Control
 
         _pan += screen - _lastPoint;
         _lastPoint = screen;
-        Console.WriteLine($"moved: pan={_pan}");
         InvalidateVisual();
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
-        Console.WriteLine($"released: {e.InitialPressMouseButton} panning={_panning} dragging={_dragFocus != null}");
-
         if (e.InitialPressMouseButton == MouseButton.Right)
         {
             if (_linkMode != LinkMode.None)
@@ -432,7 +448,6 @@ public class FocusCanvas : Control
     // Actions used by menu
     public void AddFocusAt(int cellX, int cellY)
     {
-        Console.WriteLine($"AddFocusAt: cell={cellX},{cellY} tree={_tree?.Id} history={_history != null}");
         if (_tree is null || _history is null)
             return;
         
@@ -461,9 +476,9 @@ public class FocusCanvas : Control
                 x = startX;
                 y++;
             }
-
-            AddFocusAt(x, y);
         }
+
+        AddFocusAt(x, y);
     }
 
     public void DeleteSelected()
@@ -586,7 +601,6 @@ public class FocusCanvas : Control
             return;
         
         var world = ToWorld(screen);
-        Console.WriteLine($"menu: screen={screen} world={world}");
         var menu = new ContextMenu();
 
         if (HitTest(world) is { } focus)

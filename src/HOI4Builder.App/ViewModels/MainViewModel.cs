@@ -223,6 +223,9 @@ public partial class MainViewModel : ViewModelBase
 
             if (editor.Trees.Contains(tree))
                 editor.SelectedTree = tree;
+
+            if (target.FocusId is { } focusId && editor.SelectedTree == tree)
+                editor.ShowFocus(focusId);
         }
     }
 

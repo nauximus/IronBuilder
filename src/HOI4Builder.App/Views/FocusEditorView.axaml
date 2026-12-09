@@ -36,50 +36,83 @@
         </Border>
 
         <Border DockPanel.Dock="Right"
-                Width="260"
-                Padding="8"
+                Width="440"
+                Padding="8,0,0,0"
                 IsVisible="{Binding HasProperties}">
-            <ContentControl Content="{Binding HasProperties}">
+            <ContentControl Content="{Binding Properties}">
                 <ContentControl.ContentTemplate>
                     <DataTemplate x:DataType="vm:FocusPropertiesViewModel">
-                        <StackPanel Spacing="6">
-                            <TextBlock Classes="section-heading" Text="Focus" />
-                            <TextBlock Text="{Binding Position}" Opacity="0.6" />
-
-                            <StackPanel Spacing="4">
-                                <TextBlock Text="Id" />
-                                <TextBox Text="{Binding Id}" />
-                            </StackPanel>
-                            <StackPanel Spacing="4">
-                                <TextBlock Text="Cost" />
-                                <TextBox Text="{Binding Cost}" PlaceholderText="default" />
-                            </StackPanel>
-                            <StackPanel Spacing="4">
-                                <TextBlock Text="Icon" />
-                                <TextBox Text="{Binding Icon}" PlaceholderText="GFX_..." />
-                            </StackPanel>
-                            <StackPanel Spacing="4">
-                                <TextBlock Text="Name (shown in game)" />
-                                <TextBox Text="{Binding Name}" />
-                        </StackPanel>
-                            <StackPanel Spacing="4">
-                                <TextBlock Text="Description" />
-                                <TextBox Text="{Binding Description}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="80" />
-                            </StackPanel>
-                            <StackPanel Spacing="4">
-                                <TextBlock Text="Requires" />
-                                <TextBlock Text="{Binding Prerequisites}" Opacity="0.7" TextWrapping="Wrap" />
-                            </StackPanel>
-                            <StackPanel Spacing="4">
-                                <TextBlock Text="Mutually exclusive with" />
-                                <TextBlock Text="{Binding Exclusive}" Opacity="0.7" TextWrapping="Wrap" />
-                            </StackPanel>
-
-                            <TextBlock Text="{Binding Error}"
-                                        IsVisible="{Binding HasError}"
-                                        Foreground="#e5534b"
-                                        TextWrapping="Wrap" />
-                        </StackPanel>
+                        <DockPanel>
+                        <TextBlock DockPanel.Dock="Bottom" Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" />
+                        <TabControl SelectedIndex="{Binding $parent[UserControl].((vm:FocusEditorViewModel)DataContext).PropertiesTab, Mode=TwoWay}">
+                            <TabItem Header="Focus">
+                                <ScrollViewer Padding="0,0,10,0">
+                                    <StackPanel Margin="0,6,0,0">
+                                        <Grid ColumnDefinitions="100,*" Margin="0,2">
+                                            <TextBlock Classes="form-label" Text="Id" />
+                                            <TextBox Grid.Column="1" Text="{Binding Id, UpdateSourceTrigger=LostFocus}" FontWeight="Bold" />
+                                        </Grid>
+                                        <Grid ColumnDefinitions="100,*" Margin="0,2">
+                                            <TextBlock Classes="form-label" Text="Name" />
+                                            <TextBox Grid.Column="1" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" />
+                                        </Grid>
+                                        <Grid ColumnDefinitions="100,*" Margin="0,2">
+                                            <TextBlock Classes="form-label" Text="Cost" />
+                                            <TextBox Grid.Column="1" Text="{Binding Cost, UpdateSourceTrigger=LostFocus}" PlaceholderText="default" />
+                                        </Grid>
+                                        <Grid ColumnDefinitions="100,*" Margin="0,2">
+                                            <TextBlock Classes="form-label" Text="Icon" />
+                                            <TextBox Grid.Column="1" Text="{Binding Icon, UpdateSourceTrigger=LostFocus}" PlaceholderText="GFX_..." />
+                                        </Grid>
+                                        <Grid ColumnDefinitions="100,*" Margin="0,2">
+                                            <TextBlock Classes="form-label" Text="Description" />
+                                            <TextBox Grid.Column="1" Text="{Binding Description, UpdateSourceTrigger=LostFocus}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="80" VerticalContentAlignment="Top" />
+                                        </Grid>
+                                        <Grid ColumnDefinitions="100,*" Margin="0,2">
+                                            <TextBlock Classes="form-label" Text="Requires" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Prerequisites}" Opacity="0.7" TextWrapping="Wrap" />
+                                        </Grid>
+                                        <Grid ColumnDefinitions="100,*" Margin="0,2">
+                                            <TextBlock Classes="form-label" Text="Exclusive with" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Exclusive}" Opacity="0.7" TextWrapping="Wrap" />
+                                        </Grid>
+                                        <TextBlock Classes="hint" Text="{Binding Position}" Margin="100,2,0,0" />
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </TabItem>
+                            <TabItem Header="Rewards">
+                                <ScrollViewer Padding="0,0,10,0">
+                                    <StackPanel Margin="0,6,0,0">
+                                        <views:ScriptSectionView DataContext="{Binding Reward}" />
+                                        <views:ScriptSectionView DataContext="{Binding SelectEffect}" />
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </TabItem>
+                            <TabItem Header="Requirements">
+                                <ScrollViewer Padding="0,0,10,0">
+                                    <StackPanel Margin="0,6,0,0">
+                                        <views:ScriptSectionView DataContext="{Binding Available}" />
+                                        <views:ScriptSectionView DataContext="{Binding Bypass}" />
+                                        <views:ScriptSectionView DataContext="{Binding AllowBranch}" />
+                                        <TextBlock Classes="section-heading" Text="Options" />
+                                        <CheckBox Content="Cancel if it stops being available" IsChecked="{Binding CancelIfInvalid}" ToolTip.Tip="cancel_if_invalid" />
+                                        <CheckBox Content="Keep going if it stops being available" IsChecked="{Binding ContinueIfInvalid}" ToolTip.Tip="continue_if_invalid" />
+                                        <CheckBox Content="Available after capitulating" IsChecked="{Binding AvailableIfCapitulated}" ToolTip.Tip="available_if_capitulated" />
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </TabItem>
+                            <TabItem Header="AI and script">
+                                <ScrollViewer Padding="0,0,10,0">
+                                    <StackPanel Margin="0,6,0,0">
+                                        <views:ScriptSectionView DataContext="{Binding AiWillDo}" />
+                                        <TextBlock Classes="section-heading" Text="Preview" />
+                                        <TextBox IsReadOnly="True" Text="{Binding Preview, Mode=OneWay}" TextWrapping="NoWrap" AcceptsReturn="True"
+                                                 FontFamily="Cascadia Mono,Consolas,DejaVu Sans Mono,monospace" FontSize="12" />
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </TabItem>
+                        </TabControl>
+                        </DockPanel>
                     </DataTemplate>
                 </ContentControl.ContentTemplate>
             </ContentControl>

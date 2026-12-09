@@ -85,19 +85,19 @@ public static class FocusTreeMapper
                 case "search_filters" when entry.Value is PdxBlock b:
                     focus.SearchFilters.AddRange(b.BareScalars());
                     break;
-                case "available" when entry.Value is PdxBlock b:
+                case "available" when entry.Value is PdxBlock b && focus.Available is null:
                     focus.Available = b;
                     break;
-                case "bypass" when entry.Value is PdxBlock b:
+                case "bypass" when entry.Value is PdxBlock b && focus.Bypass is null:
                     focus.Bypass = b;
                     break;
-                case "allow_branch" when entry.Value is PdxBlock b:
+                case "allow_branch" when entry.Value is PdxBlock b && focus.AllowBranch is null:
                     focus.AllowBranch = b;
                     break;
-                case "completion_reward" when entry.Value is PdxBlock b:
+                case "completion_reward" when entry.Value is PdxBlock b && focus.CompletionReward is null:
                     focus.CompletionReward = b;
                     break;
-                case "ai_will_do" when entry.Value is PdxBlock b:
+                case "ai_will_do" when entry.Value is PdxBlock b && focus.AiWillDo is null:
                     focus.AiWillDo = b;
                     break;
                 default:
