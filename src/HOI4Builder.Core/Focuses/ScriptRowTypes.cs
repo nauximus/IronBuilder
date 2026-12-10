@@ -26,6 +26,9 @@ public enum ScriptFieldKind
     Decision,   // a decision or mission
     DecisionCategory,
     Modifier,
+    Balance,      // a balance of power
+    BalanceSide,
+    BalanceRange,
 }
 
 // Key is the script key inside a block; for a row of the form "key = value" it is the key itself.
@@ -186,7 +189,8 @@ public static class ScriptRowCatalog
     private static ScriptField K(string key, string label, ScriptFieldKind kind, string def = "", bool optional = false) => new(key, label, kind, def, optional);
 
     private const string Politics = "Politics", Spirits = "National spirits", Economy = "Economy", Research = "Research",
-        Military = "Military", Diplomacy = "Diplomacy", Land = "States", Story = "Events and script", Time = "Progress", War = "War";
+        Military = "Military", Diplomacy = "Diplomacy", Land = "States", Story = "Events and script", Time = "Progress", War = "War",
+        Balance = "Balance of power";
 
     public static readonly IReadOnlyList<ScriptRowType> Effects = new[]
     {
@@ -260,6 +264,22 @@ public static class ScriptRowCatalog
         ScriptRowType.Scalar("clr_country_flag", "Clear country flag", Story, F(ScriptFieldKind.Text)),
         ScriptRowType.Scalar("custom_effect_tooltip", "Tooltip text key", Story, F(ScriptFieldKind.Text)),
         ScriptRowType.Scalar("load_focus_tree", "Load focus tree", Story, F(ScriptFieldKind.Text)),
+
+        ScriptRowType.Block("set_power_balance", "Start or set balance of power", Balance,
+            K("id", "", ScriptFieldKind.Balance), K("left_side", "left", ScriptFieldKind.BalanceSide, "", true),
+            K("right_side", "right", ScriptFieldKind.BalanceSide, "", true),
+            K("set_default", "at its start value", ScriptFieldKind.YesNo, "yes", true), K("set_value", "or at", ScriptFieldKind.Decimal, "", true)),
+        ScriptRowType.Block("add_power_balance_value", "Move balance of power", Balance,
+            K("id", "", ScriptFieldKind.Balance), K("value", "by", ScriptFieldKind.Decimal, "0.1"),
+            K("tooltip_side", "shown as towards", ScriptFieldKind.BalanceSide, "", true)),
+        ScriptRowType.Block("remove_power_balance", "End balance of power", Balance, K("id", "", ScriptFieldKind.Balance)),
+        ScriptRowType.Block("set_power_balance_gfx", "Change a side's icon", Balance,
+            K("id", "", ScriptFieldKind.Balance), K("side", "side", ScriptFieldKind.BalanceSide), K("gfx", "icon", ScriptFieldKind.Text)),
+        ScriptRowType.Block("add_power_balance_modifier", "Add modifier to balance", Balance,
+            K("id", "", ScriptFieldKind.Balance), K("modifier", "static modifier", ScriptFieldKind.Text)),
+        ScriptRowType.Block("remove_power_balance_modifier", "Remove modifier from balance", Balance,
+            K("id", "", ScriptFieldKind.Balance), K("modifier", "static modifier", ScriptFieldKind.Text)),
+        ScriptRowType.Block("remove_all_power_balance_modifiers", "Remove all modifiers from balance", Balance, K("id", "", ScriptFieldKind.Balance)),
     };
 
     public static readonly IReadOnlyList<ScriptRowType> Triggers = new[]
@@ -303,6 +323,18 @@ public static class ScriptRowCatalog
         ScriptRowType.Compare("num_of_military_factories", "Military factories", Economy, F(ScriptFieldKind.Integer, def: "15")),
         ScriptRowType.Compare("num_of_naval_factories", "Dockyards", Economy, F(ScriptFieldKind.Integer, def: "5")),
         ScriptRowType.Compare("has_manpower", "Manpower", Economy, F(ScriptFieldKind.Integer, def: "10000")),
+
+        ScriptRowType.Block("has_power_balance", "Has balance of power", Balance, K("id", "", ScriptFieldKind.Balance)),
+        BalanceRow("power_balance_value", "Balance of power is", "0.5"),
+        ScriptRowType.Block("is_power_balance_in_range", "Balance is in range", Balance,
+            K("id", "", ScriptFieldKind.Balance), K("range", "range", ScriptFieldKind.BalanceRange)),
+        ScriptRowType.Block("is_power_balance_side_active", "Balance is on side", Balance,
+            K("id", "", ScriptFieldKind.Balance), K("side", "side", ScriptFieldKind.BalanceSide)),
+        BalanceRow("power_balance_weekly_change", "Weekly change of balance", "0.01"),
+        BalanceRow("power_balance_daily_change", "Daily change of balance", "0.01"),
+        ScriptRowType.Block("has_power_balance_modifier", "Balance has modifier", Balance,
+            K("id", "", ScriptFieldKind.Balance), K("modifier", "static modifier", ScriptFieldKind.Text)),
+        ScriptRowType.Scalar("has_any_power_balance", "Has any balance of power", Balance, F(ScriptFieldKind.YesNo, def: "yes")),
     };
 
     // how likely the AI is to do something: ai_will_do, ai_chance
@@ -342,6 +374,7 @@ public static class ScriptRowCatalog
         .Where(t => t.Shape == ScriptRowShape.Block)
         .SelectMany(t => t.Fields.Select(f => (Key: (t.Id, f.Key), Field: f)))
         .Concat(new[] { "country_event", "news_event", "state_event" }.Select(e => (Key: (e, "id"), Field: F(ScriptFieldKind.Event))))
+        .Concat(new[] { "power_balance_value", "power_balance_weekly_change", "power_balance_daily_change" }.Select(t => (Key: (t, "id"), Field: F(ScriptFieldKind.Balance))))
         .Append((Key: ("unlock_decision_tooltip", "decision"), Field: F(ScriptFieldKind.Decision)))
         .Append((Key: ("remove_targeted_decision", "decision"), Field: F(ScriptFieldKind.Decision)))
         .ToDictionary(x => x.Key, x => x.Field);
@@ -355,6 +388,9 @@ public static class ScriptRowCatalog
         lines["country_event"] = lines["news_event"] = lines["state_event"] = F(ScriptFieldKind.Event);
         lines["complete_national_focus"] = F(ScriptFieldKind.Focus);
         lines["unlock_national_focus"] = F(ScriptFieldKind.Focus);
+        // the lines of a balance of power
+        lines["decision_category"] = F(ScriptFieldKind.DecisionCategory);
+        lines["left_side"] = lines["right_side"] = F(ScriptFieldKind.BalanceSide);
         return lines;
     }
 
@@ -368,6 +404,21 @@ public static class ScriptRowCatalog
                 : e.Value is PdxBlock b ? ScriptRowType.ReadFields(b, fields) : null,
             v => v[1].Length == 0 ? new PdxEntry(key, new PdxScalar(v[0])) : new PdxEntry(key, ScriptRowType.BuildFields(fields, v)));
     }
+
+    // key = { id = x value > n }
+    private static ScriptRowType BalanceRow(string key, string label, string def) =>
+        ScriptRowType.Custom(key, label, Balance,
+            new[] { K("id", "", ScriptFieldKind.Balance), K("compare", "", ScriptFieldKind.Compare, ">"), K("value", "", ScriptFieldKind.Decimal, def) },
+            e => e.Key == key && e.Operator == PdxOperator.Equal && e.Value is PdxBlock { Entries.Count: 2 } b && ScriptRowType.IsPlain(b)
+                 && b.Find("id") is { Operator: PdxOperator.Equal, Value: PdxScalar { Quoted: false } id }
+                 && b.Find("value") is { Operator: PdxOperator.Greater or PdxOperator.Less, Value: PdxScalar { Quoted: false } value } compare
+                ? new[] { id.Text, compare.Operator.ToText(), value.Text } : null,
+            v =>
+            {
+                var block = new PdxBlock();
+                block.Add("id", v[0]).Add("value", v[2], v[1] == "<" ? PdxOperator.Less : PdxOperator.Greater);
+                return new PdxEntry(key, block);
+            });
 
     // <state> = { add_extra_state_shared_building_slots = n  add_building_construction = { type level instant_build = yes } }
     private static ScriptRowType BuildRow()

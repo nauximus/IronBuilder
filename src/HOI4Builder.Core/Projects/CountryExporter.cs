@@ -302,6 +302,14 @@ public static class CountryExporter
                 sb.Append($"recruit_character = {id}\n");
         }
 
+        // the balance of power from its page
+        if (BalanceExporter.StartingId(project, country.Tag) is { } balance)
+        {
+            var start = new PdxBlock();
+            start.Entries.Add(BalanceExporter.StartEntry(balance));
+            sb.Append('\n').Append(PdxWriter.Write(start));
+        }
+
         // anything the forms don't cover yet, written by hand
         if (!Blank(country.HistoryScript))
         {

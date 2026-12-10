@@ -12,7 +12,7 @@ public sealed record ScriptSource(
     IReadOnlyList<(string Key, string Text)> Drafts,
     IEnumerable<(string? Parent, PdxEntry Entry)> Lines);
 
-// The script of focuses, decisions, laws and events, gone through as one.
+// The script of focuses, decisions, laws, balances of power and events, gone through as one.
 public static class ScriptReferences
 {
     public static HealthTarget TargetOf(DecisionCategory category, Decision? decision = null) =>
@@ -45,6 +45,10 @@ public static class ScriptReferences
                 yield return Source(law.Id, ProjectLaws.TargetOf(category, law), law);
         }
 
+        foreach (var balance in project.Balances)
+            foreach (var item in balance.Items)
+                yield return Source(item.Id, ProjectBalances.TargetOf(balance, item == balance ? null : item), item);
+
         foreach (var e in project.Events)
             yield return Source(e.Id, TargetOf(e), e.Options.Prepend<ScriptItem>(e).ToArray());
     }
@@ -60,12 +64,13 @@ public static class ScriptReferences
         .Select(l => ((PdxScalar)l.Entry.Value).Text)
         .ToHashSet(StringComparer.Ordinal);
 
-    // commands that make all script follow the rename of a spirit or law, focus, event, decision or category
+    // commands that make all script follow the rename of a spirit or law, focus, event, decision, category or balance of power
     public static List<IEditCommand> RenameCommands(ModProject project, ScriptFieldKind kind, string from, string to)
     {
         var commands = FocusScript.RenameCommands(project.FocusTrees, kind, from, to);
         var items = project.DecisionCategories.SelectMany(c => c.Decisions.Prepend<ScriptItem>(c))
             .Concat(project.LawCategories.SelectMany(c => c.Laws.Prepend<ScriptItem>(c)))
+            .Concat(ProjectBalances.Items(project))
             .Concat(project.Events.SelectMany(e => e.Options.Prepend<ScriptItem>(e)));
         foreach (var item in items)
             if (FocusScript.Renamed(item.Body, null, kind, from, to) is { } changed)

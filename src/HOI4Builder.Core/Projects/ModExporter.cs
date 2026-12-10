@@ -104,6 +104,7 @@ public static class ModExporter
                      (EventExporter.BuildFiles(project, warnings), EventExporter.PossibleFiles(project), "no events need it"),
                      (ScenarioExporter.BuildFiles(project, warnings), ScenarioExporter.PossibleFiles(project), "no scenarios need it"),
                      (LawExporter.BuildFiles(project, warnings), LawExporter.PossibleFiles(project), "no laws need it"),
+                     (BalanceExporter.BuildFiles(project, existingTags, warnings), BalanceExporter.PossibleFiles(project), "no balances of power need it"),
                  })
         {
             foreach (var file in files)
@@ -126,6 +127,7 @@ public static class ModExporter
                      .Concat(EventExporter.PictureCopies(project))
                      .Concat(ScenarioExporter.PictureCopies(project))
                      .Concat(LawExporter.PictureCopies(project))
+                     .Concat(BalanceExporter.PictureCopies(project))
                      .Concat(ImportedMod.DefinesCopies(project, modFolder)))
         {
             var target = SafeCombine(modFolder, copy.RelativePath);
@@ -193,6 +195,7 @@ public static class ModExporter
             EventExporter.Texts(project),
             ScenarioExporter.Texts(project),
             LawExporter.Texts(project),
+            BalanceExporter.Texts(project),
         };
         texts.AddRange(IdeologyExporter.Texts(project, gameIdeologies, ideologyFiles));
         var textFiles = LocalisationExporter.BuildFiles(project, texts, warnings);

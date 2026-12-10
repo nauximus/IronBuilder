@@ -96,7 +96,7 @@ public sealed partial class LocalisationViewModel : ViewModelBase
 {
     public static IReadOnlyList<string> KindNames { get; } = new[]
     {
-        "All kinds", "Countries", "Ideologies", "Characters", "States", "Focuses", "National spirits", "Decisions", "Events", "Scenarios", "Laws", "Custom keys",
+        "All kinds", "Countries", "Ideologies", "Characters", "States", "Focuses", "National spirits", "Decisions", "Events", "Scenarios", "Laws", "Balances of power", "Custom keys",
     };
 
     public static IReadOnlyList<string> ShowNames { get; } = new[] { "All texts", "No English text", "Not translated" };

@@ -32,6 +32,10 @@ internal static class ScriptHealth
         var decisions = project.DecisionCategories.SelectMany(c => c.Decisions).GroupBy(d => d.Id)
             .ToDictionary(g => g.Key, g => g.First().IsMission, StringComparer.Ordinal);
 
+        var balances = project.Balances.Select(b => b.Id).ToHashSet(StringComparer.Ordinal);
+        var sides = project.Balances.SelectMany(b => b.Sides).Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
+        var ranges = project.Balances.SelectMany(b => b.Ranges).Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
+
         string? Missing(ScriptFieldKind kind, string value)
         {
             // an event id has a dot of its own
@@ -55,6 +59,12 @@ internal static class ScriptHealth
                     return game.Decisions.Count == 0 || game.Decisions.ContainsKey(value) ? null : $"the decision {value}";
                 case ScriptFieldKind.DecisionCategory when !categories.Contains(value):
                     return game.DecisionCategories.Count == 0 || game.DecisionCategories.Contains(value) ? null : $"the decision category {value}";
+                case ScriptFieldKind.Balance when !balances.Contains(value):
+                    return game.Balances.Count == 0 || game.Balances.ContainsKey(value) ? null : $"the balance of power {value}";
+                case ScriptFieldKind.BalanceSide when !sides.Contains(value):
+                    return game.Balances.Count == 0 || game.Balances.Values.Any(b => b.Sides.Contains(value)) ? null : $"the side {value}";
+                case ScriptFieldKind.BalanceRange when !ranges.Contains(value):
+                    return game.Balances.Count == 0 || game.Balances.Values.Any(b => b.Ranges.Contains(value)) ? null : $"the range {value}";
                 default:
                     return null;
             }
@@ -81,6 +91,9 @@ internal static class ScriptHealth
                     continue;
 
                 var key = entry.Key ?? parent;
+                // a balance's own sides and limits are checked with the balance
+                if (parent is null && field.Kind == ScriptFieldKind.BalanceSide)
+                    continue;
                 if (key is "activate_mission" or "remove_mission" or "has_active_mission" or "mission"
                     && decisions.TryGetValue(scalar.Text, out var isMission) && !isMission)
                     Report(HealthSeverity.Warning, $"{key} in {source.Name}: {scalar.Text} is a decision, not a mission; give it a time limit.");

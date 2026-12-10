@@ -69,6 +69,8 @@ public sealed class ModProject
     // put them in the game's Government row instead
     public bool LawsInGovernmentRow { get; set; }
 
+    public List<BalanceOfPower> Balances { get; } = new();
+
     public List<ModEvent> Events { get; } = new();
 
     public List<Scenario> Scenarios { get; } = new();

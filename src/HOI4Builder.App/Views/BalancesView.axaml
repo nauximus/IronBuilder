@@ -1,0 +1,227 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:vm="using:HOI4Builder.App.ViewModels"
+      xmlns:v="using:HOI4Builder.App.Views"
+      x:Class="HOI4Builder.App.Views.BalancesView"
+      x:DataType="vm:BalancesViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="Grid.field">
+            <Setter Property="Margin" Value="0,2" />
+        </Style>
+        <Style Selector="Grid.field > TextBlock.hint">
+            <Setter Property="Margin" Value="8,0,0,0" />
+        </Style>
+        <Style Selector="TextBox.code">
+            <Setter Property="FontFamily" Value="Cascadia Mono,Consolas,DejaVu Sans Mono,monospace" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextWrapping" Value="NoWrap" />
+            <Setter Property="AcceptsReturn" Value="True" />
+        </Style>
+        <Style Selector="Button.small">
+            <Setter Property="Padding" Value="4,0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="FontSize" Value="11" />
+        </Style>
+    </UserControl.Styles>
+    <UserControl.DataTemplates>
+        <DataTemplate x:DataType="vm:SuggestOption">
+            <Grid ColumnDefinitions="Auto,*">
+                <TextBlock Text="{Binding Key}" />
+                <TextBlock Grid.Column="1" Classes="hint" Margin="8,0,0,0" TextWrapping="NoWrap" Text="{Binding Info}" />
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:DataType="vm:BalanceEditorViewModel">
+            <TabControl SelectedIndex="{Binding $parent[UserControl].((vm:BalancesViewModel)DataContext).BalanceTab, Mode=TwoWay}">
+                <TabItem Header="Balance of power">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Name" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <TextBox Grid.Column="1" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Id" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <TextBox Grid.Column="1" Text="{Binding Id, UpdateSourceTrigger=LostFocus}" FontWeight="Bold" />
+                                <TextBlock Grid.Column="2" Classes="hint" Text="Used by set_power_balance." />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Country" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <v:SuggestBox Grid.Column="1" ItemsSource="{Binding Countries}" Value="{Binding Country}" Width="90" HorizontalAlignment="Left" />
+                            </Grid>
+                            <CheckBox Margin="120,0,0,0" Content="The country has it from the start" IsChecked="{Binding StartsActive}" ToolTip.Tip="Otherwise start it from a focus, decision or event with Start or set balance of power. A country can have one at a time." />
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Starting value" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <TextBox Grid.Column="1" Text="{Binding InitialValue, UpdateSourceTrigger=LostFocus}" Width="90" HorizontalAlignment="Left" />
+                                <TextBlock Grid.Column="2" Classes="hint" Text="From -1, all left, to 1, all right." />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Decisions" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <v:SuggestBox Grid.Column="1" ItemsSource="{Binding Categories}" Value="{Binding Category}" HorizontalAlignment="Stretch" PlaceholderText="optional decision category" />
+                                <TextBlock Grid.Column="2" Classes="hint" Text="The category shown under the bar in the game." />
+                            </Grid>
+                            <StackPanel Orientation="Horizontal" Margin="120,0,0,4">
+                                <Button Content="Open its decisions" IsVisible="{Binding HasOwnCategory}" Click="OnOpenCategory" />
+                                <Button Content="Make a category" IsVisible="{Binding HasNoOwnCategory}" Command="{Binding NewCategoryCommand}" ToolTip.Tip="Adds a decision category for this balance to the Decisions page" />
+                            </StackPanel>
+                            <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Script">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <v:ScriptSectionView DataContext="{Binding Other}" />
+                            <TextBlock Classes="section-heading" Text="Preview" />
+                            <TextBox Classes="code" IsReadOnly="True" Text="{Binding Preview, Mode=OneWay}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+            </TabControl>
+        </DataTemplate>
+        <DataTemplate x:DataType="vm:BalanceSideEditorViewModel">
+            <TabControl SelectedIndex="{Binding $parent[UserControl].((vm:BalancesViewModel)DataContext).BalanceTab, Mode=TwoWay}">
+                <TabItem Header="Side">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Name" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <TextBox Grid.Column="1" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Id" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <TextBox Grid.Column="1" Text="{Binding Id, UpdateSourceTrigger=LostFocus}" FontWeight="Bold" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Place" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding Places}" SelectedItem="{Binding Place}" />
+                                <TextBlock Grid.Column="2" Classes="hint" Text="Script can put another side in a place later." />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Icon" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <v:ItemPictureView Grid.Column="1" />
+                                <TextBlock Grid.Column="2" Classes="hint" Text="72 x 88 pixels in the game." />
+                            </Grid>
+                            <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Script">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <v:ScriptSectionView DataContext="{Binding Other}" />
+                            <TextBlock Classes="section-heading" Text="Preview" />
+                            <TextBox Classes="code" IsReadOnly="True" Text="{Binding Preview, Mode=OneWay}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+            </TabControl>
+        </DataTemplate>
+        <DataTemplate x:DataType="vm:BalanceRangeEditorViewModel">
+            <TabControl SelectedIndex="{Binding $parent[UserControl].((vm:BalancesViewModel)DataContext).RangeTab, Mode=TwoWay}">
+                <TabItem Header="Range">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Name" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <TextBox Grid.Column="1" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Id" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <TextBox Grid.Column="1" Text="{Binding Id, UpdateSourceTrigger=LostFocus}" FontWeight="Bold" />
+                                <TextBlock Grid.Column="2" Classes="hint" Text="Used by Balance is in range." />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Side" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding Owners}" SelectedItem="{Binding Owner}" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="From" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <TextBox Grid.Column="1" Text="{Binding Min, UpdateSourceTrigger=LostFocus}" Width="90" HorizontalAlignment="Left" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="To" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <TextBox Grid.Column="1" Text="{Binding Max, UpdateSourceTrigger=LostFocus}" Width="90" HorizontalAlignment="Left" />
+                                <TextBlock Grid.Column="2" Classes="hint" Text="The range next to it moves along." />
+                            </Grid>
+                            <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
+                            <v:ScriptSectionView DataContext="{Binding Modifier}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Effects">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <v:ScriptSectionView DataContext="{Binding OnActivate}" />
+                            <v:ScriptSectionView DataContext="{Binding OnDeactivate}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Script">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <v:ScriptSectionView DataContext="{Binding Other}" />
+                            <TextBlock Classes="section-heading" Text="Preview" />
+                            <TextBox Classes="code" IsReadOnly="True" Text="{Binding Preview, Mode=OneWay}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+            </TabControl>
+        </DataTemplate>
+    </UserControl.DataTemplates>
+
+    <Grid ColumnDefinitions="260,*">
+        <DockPanel Grid.Column="0" Margin="8">
+            <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,6">
+                <TextBlock Classes="page-title" Text="Balance of power" />
+                <ComboBox ItemsSource="{Binding Selection.All}" SelectedItem="{Binding Selection.Selected}" HorizontalAlignment="Stretch" PlaceholderText="No countries yet" />
+                <CheckBox Content="Show every country's" IsChecked="{Binding ShowAll}" />
+                <TextBlock Classes="hint" Text="{Binding CountText}" />
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Bottom" Spacing="4" Margin="0,8,0,0">
+                <Grid ColumnDefinitions="*,4,*">
+                    <Button Grid.Column="0" Content="Duplicate" Command="{Binding DuplicateCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                    <Button Grid.Column="2" Content="Delete" Command="{Binding DeleteCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                </Grid>
+                <TextBlock Classes="section-heading" Text="Add" Margin="0,4,0,0" />
+                <TextBox Text="{Binding NewName}" PlaceholderText="Name, e.g. Crown and parliament" />
+                <Grid ColumnDefinitions="*,4,*">
+                    <Button Grid.Column="0" Content="Range" Command="{Binding AddRangeCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" ToolTip.Tip="Splits the selected range, or fills what no range covers" />
+                    <Button Grid.Column="2" Content="Side" Command="{Binding AddSideCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" ToolTip.Tip="A third side that script can put in a place later" />
+                </Grid>
+                <Button Content="Balance of power" Command="{Binding AddBalanceCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
+            </StackPanel>
+            <ListBox ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:BalanceRow">
+                        <StackPanel Margin="{Binding Indent}">
+                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding Subtitle}" Classes="hint" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+        <DockPanel Grid.Column="1" Margin="0,8,8,8">
+            <StackPanel DockPanel.Dock="Top" Margin="8,0,8,4" IsVisible="{Binding HasItem}">
+                <Grid ColumnDefinitions="*,*">
+                    <TextBlock Text="{Binding LeftName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="1" Text="{Binding RightName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" HorizontalAlignment="Right" />
+                </Grid>
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Image Width="48" Height="58" Source="{Binding LeftIcon}" VerticalAlignment="Center" />
+                    <v:BalanceBar Grid.Column="1" Segments="{Binding Segments}" Start="{Binding StartValue}" Command="{Binding ShowRangeCommand}" VerticalAlignment="Center" />
+                    <Image Grid.Column="2" Width="48" Height="58" Source="{Binding RightIcon}" VerticalAlignment="Center" />
+                </Grid>
+                <TextBlock Classes="hint" Text="{Binding BarNote}" IsVisible="{Binding BarNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </StackPanel>
+            <Panel>
+                <TextBlock Margin="8" Classes="hint" FontSize="13" TextWrapping="Wrap" IsVisible="{Binding HasNoItem}" VerticalAlignment="Top"
+                      Text="Two sides pull a value between -1 and 1, and the range it is in gives the country modifiers. Type a name on the left and add one." />
+                <ContentControl Content="{Binding Editor}" IsVisible="{Binding HasItem}" />
+            </Panel>
+        </DockPanel>
+    </Grid>
+</UserControl>

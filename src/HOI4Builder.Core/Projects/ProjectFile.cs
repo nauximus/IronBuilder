@@ -44,6 +44,7 @@ internal sealed class ProjectDto
     public List<ScriptItemDto>? LawCategories { get; set; }
     public string? LawRowName { get; set; }
     public bool? LawsInGovernmentRow { get; set; }
+    public List<ScriptItemDto>? Balances { get; set; }
     public List<ScriptItemDto>? Events { get; set; }
     public List<Scenario>? Scenarios { get; set; }
     public bool? HideGameScenarios { get; set; }
@@ -187,7 +188,7 @@ internal sealed class FocusTextDto
     public Dictionary<FocusSection, string>? ScriptDrafts { get; set; }
 }
 
-// A decision category, decision, law group, law, event or event option.
+// A decision category, decision, law group, law, event, event option, or balance of power, side or range of one.
 internal sealed class ScriptItemDto
 {
     public string? Id { get; set; }
@@ -197,7 +198,10 @@ internal sealed class ScriptItemDto
     public string? Image { get; set; }
     public string? Script { get; set; }
     public Dictionary<string, string>? ScriptDrafts { get; set; }
-    public List<ScriptItemDto>? Items { get; set; }   // a category's decisions, a group's laws, an event's options
+    public List<ScriptItemDto>? Items { get; set; }   // a category's decisions, a group's laws, an event's options, a balance's sides, a side's ranges
+    public List<ScriptItemDto>? Middle { get; set; }  // a balance's ranges that belong to no side
+    public string? Country { get; set; }
+    public bool? StartsActive { get; set; }
 }
 
 public static class ProjectFile
@@ -233,6 +237,7 @@ public static class ProjectFile
                 : project.LawCategories.Select(c => ToDto(c, c.IsGame ? "game" : null, c.Laws)).ToList(),
             LawRowName = project.LawRowName == "Laws" ? null : project.LawRowName,
             LawsInGovernmentRow = project.LawsInGovernmentRow ? true : null,
+            Balances = project.Balances.Count == 0 ? null : project.Balances.Select(ToDto).ToList(),
             Events = project.Events.Count == 0 ? null : project.Events.Select(e => ToDto(e, e.Kind, e.Options)).ToList(),
             Scenarios = project.Scenarios.Count == 0 ? null : project.Scenarios.ToList(),
             HideGameScenarios = project.HideGameScenarios ? true : null,
@@ -303,6 +308,16 @@ public static class ProjectFile
             ScriptDrafts = item.ScriptDrafts.Count == 0 ? null : new(item.ScriptDrafts),
             Items = items?.Select(i => ToDto(i, null, null)).ToList(),
         };
+    }
+
+    private static ScriptItemDto ToDto(BalanceOfPower balance)
+    {
+        var dto = ToDto(balance, null, null);
+        dto.Items = balance.Sides.Select(s => ToDto(s, null, s.Ranges)).ToList();
+        dto.Middle = balance.Middle.Select(r => ToDto(r, null, null)).ToList();
+        dto.Country = balance.CountryTag.Length == 0 ? null : balance.CountryTag;
+        dto.StartsActive = balance.StartsActive ? true : null;
+        return dto;
     }
 
     private static T Fill<T>(T item, ScriptItemDto dto) where T : ScriptItem
@@ -447,6 +462,19 @@ public static class ProjectFile
         }
         project.LawRowName = dto.LawRowName ?? "Laws";
         project.LawsInGovernmentRow = dto.LawsInGovernmentRow == true;
+
+        foreach (var b in dto.Balances ?? new())
+        {
+            var balance = Fill(new BalanceOfPower { CountryTag = b.Country ?? "", StartsActive = b.StartsActive == true }, b);
+            balance.Middle.AddRange((b.Middle ?? new()).Select(r => Fill(new BalanceRange(), r)));
+            foreach (var s in b.Items ?? new())
+            {
+                var side = Fill(new BalanceSide(), s);
+                side.Ranges.AddRange((s.Items ?? new()).Select(r => Fill(new BalanceRange(), r)));
+                balance.Sides.Add(side);
+            }
+            project.Balances.Add(balance);
+        }
 
         foreach (var e in dto.Events ?? new())
         {

@@ -6,6 +6,8 @@ namespace HOI4Builder.Core.Projects;
 
 public sealed record GameDecision(string Id, string Name, string Category, bool IsMission);
 
+public sealed record GameBalance(string Id, string Name, IReadOnlyList<string> Sides, IReadOnlyList<string> Ranges);
+
 // Ids from an install that rewards and requirements refer to. Each list is read when first needed.
 public sealed class GameScriptLists
 {
@@ -20,9 +22,13 @@ public sealed class GameScriptLists
     private readonly Lazy<IReadOnlyDictionary<string, string>> _events;
     private readonly Lazy<IReadOnlyDictionary<string, GameDecision>> _decisions;
     private readonly Lazy<IReadOnlyList<string>> _categories;
+    private readonly Lazy<IReadOnlyDictionary<string, GameBalance>> _balances;
+    private readonly Lazy<IReadOnlySet<string>> _balanceIds;
 
     private GameScriptLists(string folder)
     {
+        _balances = new(() => ReadBalances(folder));
+        _balanceIds = new(() => Balances.Values.SelectMany(b => b.Sides.Concat(b.Ranges).Prepend(b.Id)).ToHashSet(StringComparer.Ordinal));
         _techCategories = new(() => BareWords(folder, "common/technology_tags", "technology_categories"));
         _technologies = new(() => Keys(folder, "common/technologies", "technologies"));
         _warGoals = new(() => Keys(folder, "common/wargoals", "wargoal_types"));
@@ -53,6 +59,30 @@ public sealed class GameScriptLists
     public IReadOnlyDictionary<string, GameDecision> Decisions => _decisions.Value;
 
     public IReadOnlyList<string> DecisionCategories => _categories.Value;
+
+    // balances of power by id
+    public IReadOnlyDictionary<string, GameBalance> Balances => _balances.Value;
+
+    // the ids of the balances, their sides and their ranges
+    public IReadOnlySet<string> BalanceIds => _balanceIds.Value;
+
+    private static IReadOnlyDictionary<string, GameBalance> ReadBalances(string folder)
+    {
+        var balances = new SortedDictionary<string, GameBalance>(StringComparer.Ordinal);
+        foreach (var file in Files(folder, "common/bop"))
+        {
+            if (!PdxParser.TryParse(ReadText(file), out var root, out _))
+                continue;
+            var names = GameLocalisation.English(folder);
+            static IEnumerable<string> Ids(IEnumerable<PdxBlock> blocks) => blocks.Select(b => b.GetString("id")).OfType<string>();
+            static IEnumerable<PdxBlock> Parts(PdxBlock b, string key) => b.FindAll(key).Select(e => e.Value).OfType<PdxBlock>();
+            foreach (var entry in root.Entries)
+                if (entry is { Key: { } id, Value: PdxBlock b })
+                    balances.TryAdd(id, new GameBalance(id, names.GetValueOrDefault(id, ""), Ids(Parts(b, "side")).ToList(),
+                        Ids(Parts(b, "side").SelectMany(s => Parts(s, "range")).Concat(Parts(b, "range"))).ToList()));
+        }
+        return balances;
+    }
 
     private static IReadOnlyDictionary<string, string> ReadEvents(string folder)
     {

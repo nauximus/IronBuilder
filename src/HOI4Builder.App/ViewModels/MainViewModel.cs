@@ -198,6 +198,7 @@ public partial class MainViewModel : ViewModelBase
             HealthArea.Decision => "decisions",
             HealthArea.Event => "events",
             HealthArea.Law => "custom-laws",
+            HealthArea.Balance => "balance-of-power",
             HealthArea.Scenario => "game-setup",
             HealthArea.Localisation => "localisation",
             _ => "overview",
@@ -224,6 +225,9 @@ public partial class MainViewModel : ViewModelBase
 
         if (target.Area == HealthArea.Law && page.ViewModel is LawsViewModel laws)
             laws.Select(target.CategoryId, target.LawId);
+
+        if (target.BalanceId is { } balanceId && page.ViewModel is BalancesViewModel balances)
+            balances.Select(balanceId, target.BalancePartId);
 
         if (target.EventId is { } eventId && page.ViewModel is EventsViewModel events)
             events.Select(eventId);

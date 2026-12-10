@@ -42,6 +42,9 @@ public abstract class ScriptFieldVm : ObservableObject
         ScriptFieldKind.Decision => "decision",
         ScriptFieldKind.DecisionCategory => "category",
         ScriptFieldKind.Modifier => "modifier",
+        ScriptFieldKind.Balance => "balance of power",
+        ScriptFieldKind.BalanceSide => "side",
+        ScriptFieldKind.BalanceRange => "range",
         _ => "",
     };
 
@@ -54,7 +57,8 @@ public abstract class ScriptFieldVm : ObservableObject
         ScriptFieldKind.Country or ScriptFieldKind.State => 86,
         ScriptFieldKind.Text => 150,
         ScriptFieldKind.Spirit or ScriptFieldKind.Focus or ScriptFieldKind.Decision
-            or ScriptFieldKind.DecisionCategory or ScriptFieldKind.Modifier => 200,
+            or ScriptFieldKind.DecisionCategory or ScriptFieldKind.Modifier
+            or ScriptFieldKind.Balance or ScriptFieldKind.BalanceSide or ScriptFieldKind.BalanceRange => 200,
         _ => 150,
     };
 

@@ -29,7 +29,8 @@ public sealed class ScriptOptions
     public static bool HasList(ScriptFieldKind kind) => kind is ScriptFieldKind.Spirit or ScriptFieldKind.Country
         or ScriptFieldKind.State or ScriptFieldKind.Focus or ScriptFieldKind.Ideology or ScriptFieldKind.Building
         or ScriptFieldKind.TechCategory or ScriptFieldKind.Technology or ScriptFieldKind.WarGoal
-        or ScriptFieldKind.Event or ScriptFieldKind.Decision or ScriptFieldKind.DecisionCategory or ScriptFieldKind.Modifier;
+        or ScriptFieldKind.Event or ScriptFieldKind.Decision or ScriptFieldKind.DecisionCategory or ScriptFieldKind.Modifier
+        or ScriptFieldKind.Balance or ScriptFieldKind.BalanceSide or ScriptFieldKind.BalanceRange;
 
     public IReadOnlyList<SuggestOption> For(ScriptFieldKind kind)
     {
@@ -43,7 +44,8 @@ public sealed class ScriptOptions
     {
         foreach (var kind in _lists.Keys.Where(k => k is ScriptFieldKind.Spirit or ScriptFieldKind.Country
                      or ScriptFieldKind.State or ScriptFieldKind.Focus or ScriptFieldKind.Ideology or ScriptFieldKind.Event
-                     or ScriptFieldKind.Decision or ScriptFieldKind.DecisionCategory).ToList())
+                     or ScriptFieldKind.Decision or ScriptFieldKind.DecisionCategory
+                     or ScriptFieldKind.Balance or ScriptFieldKind.BalanceSide or ScriptFieldKind.BalanceRange).ToList())
         {
             var now = Make(kind);
             if (!now.SequenceEqual(_lists[kind]))
@@ -85,6 +87,12 @@ public sealed class ScriptOptions
             ScriptFieldKind.DecisionCategory => _project.DecisionCategories.Select(c => new SuggestOption(c.Id, c.Name))
                 .Concat(Plain(game.DecisionCategories)),
             ScriptFieldKind.Modifier => GameSpirits.Modifiers(install).Select(m => new SuggestOption(m.Key, m.Categories)),
+            ScriptFieldKind.Balance => _project.Balances.Select(b => new SuggestOption(b.Id, $"{b.Name} - this project"))
+                .Concat(game.Balances.Values.Select(b => new SuggestOption(b.Id, b.Name))),
+            ScriptFieldKind.BalanceSide => _project.Balances.SelectMany(b => b.Sides.Select(s => new SuggestOption(s.Id, $"{s.Name} - {b.Id}")))
+                .Concat(game.Balances.Values.SelectMany(b => b.Sides.Select(s => new SuggestOption(s, b.Id)))),
+            ScriptFieldKind.BalanceRange => _project.Balances.SelectMany(b => b.Ranges.Select(r => new SuggestOption(r.Id, $"{r.Name} - {b.Id}")))
+                .Concat(game.Balances.Values.SelectMany(b => b.Ranges.Select(r => new SuggestOption(r, b.Id)))),
             _ => Array.Empty<SuggestOption>(),
         };
         return options.Where(o => o.Key.Length > 0).DistinctBy(o => o.Key).ToList();

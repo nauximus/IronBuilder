@@ -4,7 +4,7 @@ using HOI4Builder.Core.Map;
 
 namespace HOI4Builder.Core.Projects;
 
-public enum TextKind { Country, Ideology, Character, State, Focus, Spirit, Decision, Event, Scenario, Law, Custom }
+public enum TextKind { Country, Ideology, Character, State, Focus, Spirit, Decision, Event, Scenario, Law, Balance, Custom }
 
 // One text the mod shows in the game: its localisation key, what it belongs to and how to change it.
 public sealed class ModText
@@ -113,6 +113,10 @@ public static class ModTexts
                 foreach (var t in Of(category, law))
                     yield return t;
         }
+
+        foreach (var balance in project.Balances)
+            foreach (var t in Of(balance))
+                yield return t;
 
         foreach (var key in project.CustomTexts.Keys.OrderBy(k => k, StringComparer.Ordinal))
             yield return Custom(project, key);
@@ -321,6 +325,9 @@ public static class ModTexts
         yield return Item(law, law.Id, "name", TextKind.Law, law.Id, target, () => law.Name, v => law.Name = v, named);
         yield return Item(law, law.Id + "_desc", "description", TextKind.Law, law.Id, target, () => law.Description, v => law.Description = v, named);
     }
+
+    public static IEnumerable<ModText> Of(BalanceOfPower balance) => balance.Items.Select(i =>
+        Item(i, i.Id, "name", TextKind.Balance, i.Id, ProjectBalances.TargetOf(balance, i == balance ? null : i), () => i.Name, v => i.Name = v, false));
 
     private static ModText Item(object owner, string key, string slot, TextKind kind, string ownerName, HealthTarget target,
         Func<string> get, Action<string> set, bool optional) => new()
