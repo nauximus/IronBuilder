@@ -1,0 +1,155 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:vm="using:HOI4Builder.App.ViewModels"
+      xmlns:v="using:HOI4Builder.App.Views"
+      x:Class="HOI4Builder.App.Views.EventsView"
+      x:DataType="vm:EventsViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="Grid.field">
+            <Setter Property="Margin" Value="0,2" />
+        </Style>
+        <Style Selector="Grid.field > TextBlock.hint">
+            <Setter Property="Margin" Value="8,0,0,0" />
+        </Style>
+        <Style Selector="TextBox.code">
+            <Setter Property="FontFamily" Value="Cascadia Mono,Consolas,DejaVu Sans Mono,monospace" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextWrapping" Value="NoWrap" />
+            <Setter Property="AcceptsReturn" Value="True" />
+        </Style>
+        <Style Selector="Button.small">
+            <Setter Property="Padding" Value="4,0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="FontSize" Value="11" />
+        </Style>
+    </UserControl.Styles>
+    <UserControl.DataTemplates>
+        <DataTemplate x:DataType="vm:EventOptionViewModel">
+            <Border BorderBrush="{DynamicResource SystemControlBackgroundBaseLowBrush}" BorderThickness="0,0,0,1" Margin="0,0,0,8" Padding="0,0,0,4">
+                <StackPanel Spacing="3">
+                    <Grid ColumnDefinitions="118,*,Auto,Auto">
+                        <TextBlock Classes="section-heading" Text="{Binding Title}" VerticalAlignment="Center" />
+                        <TextBox Grid.Column="1" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" PlaceholderText="The button's text" />
+                        <Button Grid.Column="2" Classes="small" Content="▲" Margin="4,0,0,0" IsEnabled="{Binding CanMoveUp}" ToolTip.Tip="Move up"
+                              Command="{Binding Owner.MoveOptionUpCommand}" CommandParameter="{Binding}" />
+                        <Button Grid.Column="3" Classes="small" Content="✕" ToolTip.Tip="Remove this option"
+                              Command="{Binding Owner.RemoveOptionCommand}" CommandParameter="{Binding}" />
+                    </Grid>
+                    <v:ScriptSectionView DataContext="{Binding Effects}" />
+                    <Expander Header="{Binding MoreTitle}" HorizontalAlignment="Stretch">
+                        <StackPanel>
+                            <v:ScriptSectionView DataContext="{Binding Trigger}" />
+                            <v:ScriptSectionView DataContext="{Binding Ai}" />
+                        </StackPanel>
+                    </Expander>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+        <DataTemplate x:DataType="vm:EventEditorViewModel">
+            <TabControl SelectedIndex="{Binding $parent[UserControl].((vm:EventsViewModel)DataContext).Tab, Mode=TwoWay}">
+                <TabItem Header="Event">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Title" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <TextBox Grid.Column="1" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Id" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <TextBox Grid.Column="1" Text="{Binding Id, UpdateSourceTrigger=LostFocus}" FontWeight="Bold" />
+                                <TextBlock Grid.Column="2" Classes="hint" Text="namespace.number; used to fire it." />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Kind" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding KindNames}" SelectedIndex="{Binding Kind}" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Picture" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <v:ItemPictureView Grid.Column="1" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Description" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <TextBox Grid.Column="1" Grid.ColumnSpan="2" MinHeight="70" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" Text="{Binding Description, UpdateSourceTrigger=LostFocus}" PlaceholderText="The text of the event." />
+                            </Grid>
+                            <CheckBox Margin="120,0,0,0" Content="Only happens when fired" IsChecked="{Binding TriggeredOnly}" ToolTip.Tip="is_triggered_only: by a focus, decision, event or other script" />
+                            <CheckBox Margin="120,0,0,0" Content="Only once" IsChecked="{Binding OnlyOnce}" ToolTip.Tip="fire_only_once" />
+                            <CheckBox Margin="120,0,0,0" Content="Hidden" IsChecked="{Binding Hidden}" ToolTip.Tip="hidden: runs its effects without being shown" />
+                            <CheckBox Margin="120,0,0,0" Content="Shown to everyone" IsChecked="{Binding Major}" ToolTip.Tip="major: every country sees it; usual for news" />
+                            <TextBlock Classes="hint" Margin="120,2,0,0" Text="{Binding FiredBy}" TextWrapping="Wrap" />
+                            <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Options">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <TextBlock Classes="hint" Text="No options yet. A visible event needs at least one, or players can't close it." IsVisible="{Binding HasNoOptions}" Margin="0,0,0,6" />
+                            <ItemsControl ItemsSource="{Binding OptionItems}" />
+                            <Button Content="Add option" Command="{Binding AddOptionCommand}" HorizontalAlignment="Left" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="When it happens">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <v:ScriptSectionView DataContext="{Binding Trigger}" />
+                            <v:ScriptSectionView DataContext="{Binding WaitTime}" />
+                            <v:ScriptSectionView DataContext="{Binding Immediate}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Script">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <v:ScriptSectionView DataContext="{Binding Other}" />
+                            <TextBlock Classes="section-heading" Text="Preview" />
+                            <TextBox Classes="code" IsReadOnly="True" Text="{Binding Preview, Mode=OneWay}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+            </TabControl>
+        </DataTemplate>
+    </UserControl.DataTemplates>
+
+    <Grid ColumnDefinitions="260,*">
+        <DockPanel Grid.Column="0" Margin="8">
+            <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,6">
+                <TextBlock Classes="page-title" Text="Events" />
+                <TextBox Text="{Binding Filter}" PlaceholderText="Search" />
+                <TextBlock Classes="hint" Text="{Binding CountText}" />
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Bottom" Spacing="4" Margin="0,8,0,0">
+                <TextBlock Classes="section-heading" Text="Add event" />
+                <TextBox Text="{Binding NewTitle}" PlaceholderText="Title, e.g. Riots in the capital" />
+                <Grid ColumnDefinitions="80,*">
+                    <TextBlock Text="Namespace" VerticalAlignment="Center" />
+                    <TextBox Grid.Column="1" Text="{Binding NewNamespace}" ToolTip.Tip="The first part of the id; the number is added for you." />
+                </Grid>
+                <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Static vm:EventsViewModel.KindNames}" SelectedIndex="{Binding NewKind}" />
+                <Button Content="Add event" Command="{Binding AddCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                <Grid ColumnDefinitions="*,4,*">
+                    <Button Grid.Column="0" Content="Duplicate" Command="{Binding DuplicateCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                    <Button Grid.Column="2" Content="Delete" Command="{Binding DeleteCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                </Grid>
+                <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
+            </StackPanel>
+            <ListBox ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:EventRow">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding Subtitle}" Classes="hint" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+        <Panel Grid.Column="1" Margin="0,8,8,8">
+            <TextBlock Margin="8" Classes="hint" FontSize="13" TextWrapping="Wrap" IsVisible="{Binding HasNoEvent}"
+                  Text="Add an event with the form on the left. A focus, decision or another event can fire it." />
+            <ContentControl Content="{Binding Editor}" IsVisible="{Binding HasEvent}" />
+        </Panel>
+    </Grid>
+</UserControl>

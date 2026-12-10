@@ -102,6 +102,17 @@ public static class ModExporter
 
         RetireStaleGeneratedFiles(modFolder, SpiritExporter.PossibleFiles(project), spiritFiles, "no national spirits need it", warnings);
 
+        foreach (var (files, possible, reason) in new[]
+                 {
+                     (DecisionExporter.BuildFiles(project, warnings), DecisionExporter.PossibleFiles(project), "no decisions need it"),
+                     (EventExporter.BuildFiles(project, warnings), EventExporter.PossibleFiles(project), "no events need it"),
+                 })
+        {
+            foreach (var file in files)
+                Write(SafeCombine(modFolder, file.RelativePath), file.Text, file.Utf8Bom ? WithBom : NoBom);
+            RetireStaleGeneratedFiles(modFolder, possible, files, reason, warnings);
+        }
+
         var gameIdeologies = GameIdeologies.Load(project.GameInstallFolder, warnings);
         var ideologyFiles = IdeologyExporter.BuildFiles(project, gameIdeologies, warnings);
         foreach (var file in ideologyFiles)
@@ -112,7 +123,9 @@ public static class ModExporter
         // flags and portrait images are copied as they are
         foreach (var copy in CountryExporter.FlagCopies(project, existingTags, warnings)
                      .Concat(CharacterExporter.PortraitCopies(project, warnings))
-                     .Concat(SpiritExporter.PictureCopies(project, warnings)))
+                     .Concat(SpiritExporter.PictureCopies(project, warnings))
+                     .Concat(DecisionExporter.PictureCopies(project))
+                     .Concat(EventExporter.PictureCopies(project)))
         {
             var target = SafeCombine(modFolder, copy.RelativePath);
             var bytes = File.ReadAllBytes(copy.SourcePath);

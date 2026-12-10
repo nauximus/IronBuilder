@@ -39,6 +39,8 @@ internal sealed class ProjectDto
     public List<IdeologyDto>? Ideologies { get; set; }
     public List<Character>? Characters { get; set; }
     public List<NationalSpirit>? Spirits { get; set; }
+    public List<ScriptItemDto>? DecisionCategories { get; set; }
+    public List<ScriptItemDto>? Events { get; set; }
     public List<TreeDto>? FocusTrees { get; set; }
     public List<string>? ProtectedFiles { get; set; }
     public List<StateEditDto>? StateEdits { get; set; }
@@ -176,6 +178,19 @@ internal sealed class FocusTextDto
     public Dictionary<FocusSection, string>? ScriptDrafts { get; set; }
 }
 
+// A decision category, decision, event or event option.
+internal sealed class ScriptItemDto
+{
+    public string? Id { get; set; }
+    public string? Kind { get; set; }   // "game" for a category the game defines; the script key of an event
+    public string? Name { get; set; }
+    public string? Description { get; set; }
+    public string? Image { get; set; }
+    public string? Script { get; set; }
+    public Dictionary<string, string>? ScriptDrafts { get; set; }
+    public List<ScriptItemDto>? Items { get; set; }   // a category's decisions, an event's options
+}
+
 public static class ProjectFile
 {
     public const int CurrentFormat = 2;
@@ -202,6 +217,9 @@ public static class ProjectFile
             Countries = project.Countries.Select(ToDto).ToList(),
             Characters = project.Characters.Count == 0 ? null : project.Characters.ToList(),
             Spirits = project.Spirits.Count == 0 ? null : project.Spirits.ToList(),
+            DecisionCategories = project.DecisionCategories.Count == 0 ? null
+                : project.DecisionCategories.Select(c => ToDto(c, c.IsGame ? "game" : null, c.Decisions)).ToList(),
+            Events = project.Events.Count == 0 ? null : project.Events.Select(e => ToDto(e, e.Kind, e.Options)).ToList(),
             FocusTrees = new List<TreeDto>(),
             ProtectedFiles = project.ProtectedFiles.OrderBy(f => f, StringComparer.Ordinal).ToList(),
             MapEdits = project.MapEdits.IsEmpty ? null : ToDto(project.MapEdits),
@@ -246,6 +264,41 @@ public static class ProjectFile
         }
 
         return JsonSerializer.Serialize(dto, JsonOptions);
+    }
+
+    private static ScriptItemDto ToDto(ScriptItem item, string? kind, IEnumerable<ScriptItem>? items)
+    {
+        static string? Text(string s) => s.Length == 0 ? null : s;
+        return new ScriptItemDto
+        {
+            Id = Text(item.Id),
+            Kind = kind,
+            Name = Text(item.Name),
+            Description = Text(item.Description),
+            Image = Text(item.Image),
+            Script = Text(PdxWriter.Write(item.Body)),
+            ScriptDrafts = item.ScriptDrafts.Count == 0 ? null : new(item.ScriptDrafts),
+            Items = items?.Select(i => ToDto(i, null, null)).ToList(),
+        };
+    }
+
+    private static T Fill<T>(T item, ScriptItemDto dto) where T : ScriptItem
+    {
+        item.Id = dto.Id ?? "";
+        item.Name = dto.Name ?? "";
+        item.Description = dto.Description ?? "";
+        item.Image = dto.Image ?? "";
+        try
+        {
+            item.Body = PdxParser.Parse(dto.Script ?? "");
+        }
+        catch (PdxParseException ex)
+        {
+            throw new ProjectFileException($"The script of {item.Id} in the project file is damaged: {ex.Message}", ex);
+        }
+        foreach (var (key, draft) in dto.ScriptDrafts ?? new())
+            item.ScriptDrafts[key] = draft ?? "";
+        return item;
     }
 
     public static ModProject Deserialize(string json)
@@ -354,6 +407,20 @@ public static class ProjectFile
                 .Select(m => new SpiritModifier(m.Key ?? "", m.Value ?? ""))
                 .ToList();
             project.Spirits.Add(spirit);
+        }
+
+        foreach (var c in dto.DecisionCategories ?? new())
+        {
+            var category = Fill(new DecisionCategory { IsGame = c.Kind == "game" }, c);
+            category.Decisions.AddRange((c.Items ?? new()).Select(d => Fill(new Decision(), d)));
+            project.DecisionCategories.Add(category);
+        }
+
+        foreach (var e in dto.Events ?? new())
+        {
+            var ev = Fill(new ModEvent { Kind = e.Kind == ModEvent.News ? ModEvent.News : ModEvent.Country }, e);
+            ev.Options.AddRange((e.Items ?? new()).Select(o => Fill(new EventOption(), o)));
+            project.Events.Add(ev);
         }
 
         foreach (var file in dto.ProtectedFiles ?? new List<string>())

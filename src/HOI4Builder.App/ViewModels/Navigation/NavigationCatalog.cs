@@ -62,8 +62,14 @@ public static class NavigationCatalog
                         ? Placeholder("national-spirits", "National spirits", "Ideas & modifiers")
                         : new NavPage("national-spirits", "National spirits", "Ideas & modifiers",
                             new SpiritsViewModel(project, selection)),
-                    Placeholder("events", "Events", "Country & news events"),
-                    Placeholder("decisions", "Decisions", "Categories & decisions"),
+                    project is null
+                        ? Placeholder("events", "Events", "Country & news events")
+                        : new NavPage("events", "Events", "Country & news events",
+                            new EventsViewModel(project)),
+                    project is null || selection is null
+                        ? Placeholder("decisions", "Decisions", "Categories & decisions")
+                        : new NavPage("decisions", "Decisions", "Categories & decisions",
+                            new DecisionsViewModel(project, selection)),
                 }),
                 new NavSection("Military & Industry", new[]
                 {

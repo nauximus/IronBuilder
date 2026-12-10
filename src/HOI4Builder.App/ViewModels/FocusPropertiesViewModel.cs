@@ -27,7 +27,7 @@ public partial class FocusPropertiesViewModel : ViewModelBase, IDisposable
         _options = new ScriptOptions(project, tree);
 
         ScriptSectionViewModel Section(FocusSection section, string title, string hint) =>
-            new(project, focus, section, _options, title, hint);
+            new(project, FocusScript.Section(focus, section), _options, title, hint);
         Reward = Section(FocusSection.Reward, "Reward", "What completing the focus does.");
         SelectEffect = Section(FocusSection.SelectEffect, "When started", "What happens when the focus is picked.");
         Available = Section(FocusSection.Available, "Available when", "All of these must hold to start the focus.");
@@ -104,7 +104,7 @@ public partial class FocusPropertiesViewModel : ViewModelBase, IDisposable
                 Error = null;
                 // rewards and requirements that name the focus follow the rename
                 var old = _focus.Id;
-                var commands = FocusScript.RenameCommands(_project.FocusTrees, ScriptFieldKind.Focus, old, value);
+                var commands = ScriptReferences.RenameCommands(_project, ScriptFieldKind.Focus, old, value);
                 commands.Insert(0, new RenameFocusCommand(_tree, _focus, value));
                 _history.Execute(new CompositeCommand($"Rename {old} to {value}", commands));
             }

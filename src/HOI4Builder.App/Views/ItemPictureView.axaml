@@ -1,0 +1,26 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:HOI4Builder.App.ViewModels"
+             xmlns:v="using:HOI4Builder.App.Views"
+             x:Class="HOI4Builder.App.Views.ItemPictureView"
+             x:DataType="vm:ScriptItemViewModel">
+    <UserControl.DataTemplates>
+        <DataTemplate x:DataType="vm:SuggestOption">
+            <TextBlock Text="{Binding Key}" />
+        </DataTemplate>
+    </UserControl.DataTemplates>
+    <StackPanel>
+        <Grid ColumnDefinitions="*,Auto">
+            <v:SuggestBox ItemsSource="{Binding PictureOptions}" Value="{Binding Picture}" HorizontalAlignment="Stretch"
+                          PlaceholderText="click to list the game's pictures" ToolTip.Tip="{Binding Picture}" />
+            <Button Grid.Column="1" Content="..." Click="OnBrowse" Padding="8,0" Margin="4,0,0,0"
+                    ToolTip.Tip="Choose an image (.dds, .png or .tga)" />
+        </Grid>
+        <TextBlock Classes="hint" Text="{Binding PictureHint}" TextWrapping="Wrap"
+                   IsVisible="{Binding PictureHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <Border MaxWidth="260" MaxHeight="110" Margin="0,4,0,0" HorizontalAlignment="Left" IsVisible="{Binding HasPictureImage}"
+                Background="{DynamicResource SystemControlBackgroundBaseLowBrush}" CornerRadius="3" Padding="3">
+            <Image Source="{Binding PictureImage}" Stretch="Uniform" StretchDirection="DownOnly" />
+        </Border>
+    </StackPanel>
+</UserControl>

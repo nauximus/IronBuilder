@@ -56,6 +56,10 @@ public sealed class ModProject
         return $"{id}_{n}";
     }
 
+    public List<DecisionCategory> DecisionCategories { get; } = new();
+
+    public List<ModEvent> Events { get; } = new();
+
     public List<IdeologyGroup> Ideologies { get; } = IdeologyGroup.CreateVanilla();
 
     public IdeologyGroup? FindIdeology(string id) => Ideologies.FirstOrDefault(i => i.Id == id);

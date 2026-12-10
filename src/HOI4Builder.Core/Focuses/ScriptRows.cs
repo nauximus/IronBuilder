@@ -101,7 +101,12 @@ public static class ScriptRows
     // replaces the script that is not shown as rows: new entries take the old ones' places in order
     public static PdxBlock? WithAdvanced(PdxBlock? block, PdxBlock advanced, IReadOnlyList<ScriptRowType> types)
     {
-        var rows = Read(block, types).Select(r => r.Index).ToHashSet();
+        return WithRest(block, advanced, Read(block, types).Select(r => r.Index).ToHashSet());
+    }
+
+    // the same for any set of entries to leave alone
+    public static PdxBlock? WithRest(PdxBlock? block, PdxBlock advanced, IReadOnlySet<int> rows)
+    {
         var pending = new Queue<PdxEntry>(advanced.Entries);
         var result = new PdxBlock { Tag = block?.Tag };
         var after = -1;   // where entries beyond the old count go
@@ -125,7 +130,7 @@ public static class ScriptRows
     private static PdxBlock? OrNull(PdxBlock block) =>
         block.Entries.Count == 0 && block.DanglingComments.Count == 0 ? null : block;
 
-    private static PdxBlock Copy(PdxBlock? block)
+    internal static PdxBlock Copy(PdxBlock? block)
     {
         var copy = new PdxBlock { Tag = block?.Tag };
         if (block != null)

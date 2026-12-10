@@ -37,7 +37,7 @@
 
     <StackPanel Spacing="3" Margin="0,0,0,12">
         <TextBlock Classes="section-heading" Text="{Binding Title}" />
-        <TextBlock Classes="hint" Text="{Binding Hint}" />
+        <TextBlock Classes="hint" Text="{Binding Hint}" IsVisible="{Binding HasHint}" TextWrapping="Wrap" />
 
         <ItemsControl ItemsSource="{Binding Rows}" IsVisible="{Binding HasRowTypes}">
             <ItemsControl.ItemTemplate>
@@ -63,9 +63,11 @@
             </ItemsControl.ItemTemplate>
         </ItemsControl>
 
-        <v:SuggestBox ItemsSource="{Binding AddOptions}" Value="{Binding AddText}" IsVisible="{Binding HasRowTypes}"
+        <v:SuggestBox ItemsSource="{Binding AddOptions}" Value="{Binding AddText}" IsVisible="{Binding HasRowList}"
                       PlaceholderText="{Binding AddPlaceholder}" Width="260" HorizontalAlignment="Left"
                       ToolTip.Tip="Click to list everything; type to narrow the list." />
+        <Button Content="{Binding AddButtonText}" Command="{Binding AddOnlyCommand}" IsVisible="{Binding HasRowButton}"
+                HorizontalAlignment="Left" />
         <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" />
 
         <Grid ColumnDefinitions="118,*" Margin="0,2,0,0">

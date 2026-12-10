@@ -38,6 +38,10 @@ public abstract class ScriptFieldVm : ObservableObject
         ScriptFieldKind.Ideology => "ideology",
         ScriptFieldKind.TechCategory => "category",
         ScriptFieldKind.Technology => "technology",
+        ScriptFieldKind.Event => "event",
+        ScriptFieldKind.Decision => "decision",
+        ScriptFieldKind.DecisionCategory => "category",
+        ScriptFieldKind.Modifier => "modifier",
         _ => "",
     };
 
@@ -49,7 +53,8 @@ public abstract class ScriptFieldVm : ObservableObject
         ScriptFieldKind.Date => 84,
         ScriptFieldKind.Country or ScriptFieldKind.State => 86,
         ScriptFieldKind.Text => 150,
-        ScriptFieldKind.Spirit or ScriptFieldKind.Focus => 200,
+        ScriptFieldKind.Spirit or ScriptFieldKind.Focus or ScriptFieldKind.Decision
+            or ScriptFieldKind.DecisionCategory or ScriptFieldKind.Modifier => 200,
         _ => 150,
     };
 
@@ -189,21 +194,19 @@ public sealed class ScriptRowVm : ObservableObject
     }
 }
 
-// One script block of a focus, e.g. its reward: rows for the effects or triggers the editor knows,
+// One script block, e.g. a focus's reward: rows for the effects or triggers the editor knows,
 // and a text box with the rest.
 public sealed partial class ScriptSectionViewModel : ViewModelBase
 {
     private readonly ModProject _project;
-    private readonly Focus _focus;
-    private readonly FocusSection _section;
+    private readonly ScriptSection _section;
     private readonly IReadOnlyList<ScriptRowType> _types;
 
-    public ScriptSectionViewModel(ModProject project, Focus focus, FocusSection section, ScriptOptions options, string title, string hint)
+    public ScriptSectionViewModel(ModProject project, ScriptSection section, ScriptOptions options, string title, string hint)
     {
         _project = project;
-        _focus = focus;
         _section = section;
-        _types = FocusScript.Types(section);
+        _types = section.Types;
         Options = options;
         Title = title;
         Hint = hint;
@@ -215,8 +218,18 @@ public sealed partial class ScriptSectionViewModel : ViewModelBase
     public string Title { get; }
     public string Hint { get; }
     public bool CanNegate => ReferenceEquals(_types, ScriptRowCatalog.Triggers);
+    public bool HasHint => Hint.Length > 0;
     public bool HasRowTypes => _types.Count > 0;
-    public string AddPlaceholder => CanNegate ? "Add a requirement" : "Add an effect";
+
+    // a section with one kind of row has a button instead of a list of kinds
+    public bool HasRowList => _types.Count > 1;
+    public bool HasRowButton => _types.Count == 1;
+    public string AddPlaceholder => CanNegate ? "Add a requirement" : _section.Types.Contains(ScriptRowCatalog.AiWeight[0]) ? "Add a weight"
+        : _section.Types.Contains(ScriptRowCatalog.WaitTimes[0]) ? "Add a time" : "Add an effect";
+    public string AddButtonText => HasRowButton ? $"Add {_types[0].Label.ToLowerInvariant()}" : "";
+
+    [RelayCommand]
+    private void AddOnly() => AddRow(_types[0]);
     public string AdvancedLabel => HasRowTypes ? "Other script" : "Script";
 
     public IReadOnlyList<SuggestOption> AddOptions { get; }
@@ -228,7 +241,7 @@ public sealed partial class ScriptSectionViewModel : ViewModelBase
 
     public bool HasError => Error != null;
 
-    private PdxBlock? Block => FocusScript.Get(_focus, _section);
+    private PdxBlock? Block => _section.Get();
 
     // the add box: picking a kind adds a row and empties the box again
     public string? AddText
@@ -263,14 +276,14 @@ public sealed partial class ScriptSectionViewModel : ViewModelBase
     {
         Rows.Move(Rows.IndexOf(row), Rows.Count(r => !r.IsPending));
         row.EntryIndex = Block?.Entries.Count ?? 0;
-        Set(ScriptRows.Add(Block, ScriptRows.Build(row.Type, row.Values, row.Negated)), $"Add {row.Label.ToLowerInvariant()} to {_focus.Id}");
+        Set(ScriptRows.Add(Block, ScriptRows.Build(row.Type, row.Values, row.Negated)), $"Add {row.Label.ToLowerInvariant()} to {_section.Owner()}");
     }
 
     internal void Replace(ScriptRowVm row, IReadOnlyList<string> values, bool negated)
     {
         if (Block is not { } block || row.EntryIndex >= block.Entries.Count)
             return;
-        Set(ScriptRows.Replace(block, row.EntryIndex, ScriptRows.Build(row.Type, values, negated)), $"Set {row.Label.ToLowerInvariant()} of {_focus.Id}");
+        Set(ScriptRows.Replace(block, row.EntryIndex, ScriptRows.Build(row.Type, values, negated)), $"Set {row.Label.ToLowerInvariant()} of {_section.Owner()}");
     }
 
     [RelayCommand]
@@ -282,12 +295,12 @@ public sealed partial class ScriptSectionViewModel : ViewModelBase
         if (row.IsPending)
             Rows.Remove(row);
         else if (Block is { } block && row.EntryIndex < block.Entries.Count)
-            Set(ScriptRows.Remove(block, row.EntryIndex), $"Remove {row.Label.ToLowerInvariant()} from {_focus.Id}");
+            Set(ScriptRows.Remove(block, row.EntryIndex), $"Remove {row.Label.ToLowerInvariant()} from {_section.Owner()}");
     }
 
     public string Advanced
     {
-        get => _focus.ScriptDrafts.TryGetValue(_section, out var draft) ? draft : ScriptRows.AdvancedText(Block, _types);
+        get => _section.Draft() ?? ScriptRows.AdvancedText(Block, _types);
         set
         {
             var text = (value ?? "").Replace("\r\n", "\n").TrimEnd();
@@ -295,28 +308,28 @@ public sealed partial class ScriptSectionViewModel : ViewModelBase
                 return;
 
             Error = null;
-            var description = $"Set {FocusScript.Key(_section)} script of {_focus.Id}";
+            var description = $"Set {_section.Key} script of {_section.Owner()}";
             if (!PdxParser.TryParse(text, out var parsed, out _))
             {
-                _project.History.Execute(DictionaryEntryCommand<FocusSection, string>.Set(description, _focus.ScriptDrafts, _section, text));
+                _project.History.Execute(_section.SetDraft(text, description));
                 return;
             }
 
             var commands = new List<IEditCommand>
             {
-                FocusScript.SetCommand(_focus, _section, ScriptRows.WithAdvanced(Block, parsed, _types), description),
+                _section.Set(ScriptRows.WithAdvanced(Block, parsed, _types), description),
             };
-            if (_focus.ScriptDrafts.ContainsKey(_section))
-                commands.Add(DictionaryEntryCommand<FocusSection, string>.Remove(description, _focus.ScriptDrafts, _section));
+            if (_section.Draft() != null)
+                commands.Add(_section.SetDraft(null, description));
             _project.History.Execute(new CompositeCommand(description, commands));
         }
     }
 
-    public string AdvancedError => _focus.ScriptDrafts.TryGetValue(_section, out var draft) && !PdxParser.TryParse(draft, out _, out var error)
+    public string AdvancedError => _section.Draft() is { } draft && !PdxParser.TryParse(draft, out _, out var error)
         ? $"Does not parse, so the last version that did is exported: {error.Message}" : "";
 
     private void Set(PdxBlock? block, string description) =>
-        _project.History.Execute(FocusScript.SetCommand(_focus, _section, block, description));
+        _project.History.Execute(_section.Set(block, description));
 
     // rows are matched by position and kind, so the box being edited keeps its focus
     public void Refresh()

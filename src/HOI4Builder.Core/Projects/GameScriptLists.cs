@@ -4,6 +4,8 @@ using HOI4Builder.Core.Script;
 
 namespace HOI4Builder.Core.Projects;
 
+public sealed record GameDecision(string Id, string Name, string Category, bool IsMission);
+
 // Ids from an install that rewards and requirements refer to. Each list is read when first needed.
 public sealed class GameScriptLists
 {
@@ -15,6 +17,9 @@ public sealed class GameScriptLists
     private readonly Lazy<IReadOnlyList<string>> _warGoals;
     private readonly Lazy<IReadOnlySet<string>> _focusIds;
     private readonly Lazy<IReadOnlySet<string>> _ideaTokens;
+    private readonly Lazy<IReadOnlyDictionary<string, string>> _events;
+    private readonly Lazy<IReadOnlyDictionary<string, GameDecision>> _decisions;
+    private readonly Lazy<IReadOnlyList<string>> _categories;
 
     private GameScriptLists(string folder)
     {
@@ -23,6 +28,10 @@ public sealed class GameScriptLists
         _warGoals = new(() => Keys(folder, "common/wargoals", "wargoal_types"));
         _focusIds = new(() => Matches(folder, "common/national_focus", new Regex(@"\bid\s*=\s*""?([\w.\-]+)")));
         _ideaTokens = new(() => Matches(folder, "common/characters", new Regex(@"\bidea_token\s*=\s*""?([\w.\-]+)")));
+        _events = new(() => ReadEvents(folder));
+        _decisions = new(() => ReadDecisions(folder));
+        _categories = new(() => Sorted(Files(folder, "common/decisions/categories")
+            .SelectMany(f => ScriptScanner.Scan(ReadText(f)).Where(l => l.Depth == 0 && l.Value is null).Select(l => l.Key))));
     }
 
     public static GameScriptLists For(string? installFolder) =>
@@ -37,6 +46,83 @@ public sealed class GameScriptLists
 
     // advisors, which has_idea and add_ideas also accept
     public IReadOnlySet<string> IdeaTokens => _ideaTokens.Value;
+
+    // event id -> title; the title is empty when the game has no text for it
+    public IReadOnlyDictionary<string, string> Events => _events.Value;
+
+    public IReadOnlyDictionary<string, GameDecision> Decisions => _decisions.Value;
+
+    public IReadOnlyList<string> DecisionCategories => _categories.Value;
+
+    private static IReadOnlyDictionary<string, string> ReadEvents(string folder)
+    {
+        var events = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        if (folder.Length == 0)
+            return events;
+
+        var names = GameLocalisation.English(folder);
+        foreach (var file in Files(folder, "events"))
+        {
+            string? id = null, title = null;
+            void Flush()
+            {
+                if (id != null)
+                    events.TryAdd(id, names.GetValueOrDefault(title ?? id + ".t", ""));
+                id = title = null;
+            }
+            foreach (var line in ScriptScanner.Scan(ReadText(file)))
+            {
+                if (line.Depth == 0)
+                    Flush();
+                else if (line.Depth == 1 && line.Key == "id")
+                    id ??= line.Value;
+                else if (line.Depth == 1 && line.Key == "title")
+                    title ??= line.Value;
+            }
+            Flush();
+        }
+        return events;
+    }
+
+    private static IReadOnlyDictionary<string, GameDecision> ReadDecisions(string folder)
+    {
+        var decisions = new SortedDictionary<string, GameDecision>(StringComparer.Ordinal);
+        if (folder.Length == 0)
+            return decisions;
+
+        var names = GameLocalisation.English(folder);
+        foreach (var file in Files(folder, "common/decisions"))
+        {
+            string category = "";
+            string? id = null;
+            foreach (var line in ScriptScanner.Scan(ReadText(file)))
+            {
+                if (line.Depth == 0)
+                    category = line.Key;
+                else if (line.Depth == 1)
+                {
+                    id = line.Value is null ? line.Key : null;
+                    if (id != null)
+                        decisions.TryAdd(id, new GameDecision(id, names.GetValueOrDefault(id, ""), category, false));
+                }
+                else if (line.Depth == 2 && line.Key == "days_mission_timeout" && id != null)
+                    decisions[id] = decisions[id] with { IsMission = true };
+            }
+        }
+        return decisions;
+    }
+
+    private static string ReadText(string file)
+    {
+        try
+        {
+            return File.ReadAllText(file);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return "";
+        }
+    }
 
     private static IEnumerable<string> Files(string folder, string relative)
     {

@@ -63,6 +63,18 @@ public static class FocusScript
         }, block);
     }
 
+    // a section as the row editor sees it
+    public static ScriptSection Section(Focus focus, FocusSection section) => new(
+        Key(section),
+        () => focus.Id,
+        Types(section),
+        () => Get(focus, section),
+        (block, description) => SetCommand(focus, section, block, description),
+        () => focus.ScriptDrafts.GetValueOrDefault(section),
+        (draft, description) => draft is null
+            ? DictionaryEntryCommand<FocusSection, string>.Remove(description, focus.ScriptDrafts, section)
+            : DictionaryEntryCommand<FocusSection, string>.Set(description, focus.ScriptDrafts, section, draft));
+
     // yes/no settings of a focus such as cancel_if_invalid; null when the focus leaves it to the game
     public static bool? GetFlag(Focus focus, string key) =>
         focus.ExtraEntries.FirstOrDefault(e => e.Key == key)?.Value is PdxScalar s ? s.IsYes ? true : s.IsNo ? false : null : null;
@@ -97,7 +109,7 @@ public static class FocusScript
                     yield return line;
     }
 
-    private static IEnumerable<(string? Parent, PdxEntry Entry)> Lines(PdxBlock block, string? parent)
+    internal static IEnumerable<(string? Parent, PdxEntry Entry)> Lines(PdxBlock block, string? parent)
     {
         foreach (var entry in block.Entries)
         {
@@ -138,7 +150,7 @@ public static class FocusScript
     }
 
     // a copy with the id replaced, or null when it is not used
-    private static PdxBlock? Renamed(PdxBlock block, string? parent, ScriptFieldKind kind, string from, string to)
+    internal static PdxBlock? Renamed(PdxBlock block, string? parent, ScriptFieldKind kind, string from, string to)
     {
         PdxBlock? copy = null;
         for (int i = 0; i < block.Entries.Count; i++)

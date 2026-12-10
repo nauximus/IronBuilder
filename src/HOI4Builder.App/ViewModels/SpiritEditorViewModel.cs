@@ -118,7 +118,7 @@ public sealed partial class SpiritEditorViewModel : ViewModelBase, IDisposable
                 return;
             }
 
-            // countries that start with the spirit, and focuses that use it, follow the rename
+            // countries that start with the spirit, and script that uses it, follow the rename
             var old = _s.Id;
             var commands = new List<IEditCommand>
             {
@@ -127,7 +127,7 @@ public sealed partial class SpiritEditorViewModel : ViewModelBase, IDisposable
             foreach (var country in _project.Countries.Where(c => c.StartingSpirits.Contains(old)))
                 commands.Add(new ListContentsCommand<string>($"Rename {old} in {country.Tag}'s starting spirits",
                     country.StartingSpirits, country.StartingSpirits.Select(x => x == old ? id : x)));
-            commands.AddRange(FocusScript.RenameCommands(_project.FocusTrees, ScriptFieldKind.Spirit, old, id));
+            commands.AddRange(ScriptReferences.RenameCommands(_project, ScriptFieldKind.Spirit, old, id));
             Error = null;
             _project.History.Execute(new CompositeCommand($"Rename national spirit {old} to {id}", commands));
         }
@@ -243,7 +243,7 @@ public sealed partial class SpiritEditorViewModel : ViewModelBase, IDisposable
             PictureHint += " (No preview for this image format.)";
     }
 
-    private static Bitmap? ReadImage(string file)
+    internal static Bitmap? ReadImage(string file)
     {
         try
         {

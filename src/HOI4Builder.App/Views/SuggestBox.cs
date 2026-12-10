@@ -27,6 +27,7 @@ public class SuggestBox : AutoCompleteBox
             && (string.IsNullOrEmpty(search) || search == Value
                 || o.Key.Contains(search, StringComparison.OrdinalIgnoreCase)
                 || o.Info.Contains(search, StringComparison.OrdinalIgnoreCase));
+        AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Bubble, handledEventsToo: true);
         DropDownClosed += (_, _) =>
         {
             // the selected item can be a stale one while typing
@@ -54,6 +55,13 @@ public class SuggestBox : AutoCompleteBox
     {
         base.OnGotFocus(e);
         if (!IsDropDownOpen && e.Source is TextBox)
+            IsDropDownOpen = true;
+    }
+
+    // a click lists everything even when the box already had the focus
+    private void OnPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (IsKeyboardFocusWithin && !IsDropDownOpen && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
             IsDropDownOpen = true;
     }
 

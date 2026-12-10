@@ -1,0 +1,223 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:vm="using:HOI4Builder.App.ViewModels"
+      xmlns:v="using:HOI4Builder.App.Views"
+      x:Class="HOI4Builder.App.Views.DecisionsView"
+      x:DataType="vm:DecisionsViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="Grid.field">
+            <Setter Property="Margin" Value="0,2" />
+        </Style>
+        <Style Selector="Grid.field > TextBlock.hint">
+            <Setter Property="Margin" Value="8,0,0,0" />
+        </Style>
+        <Style Selector="TextBox.code">
+            <Setter Property="FontFamily" Value="Cascadia Mono,Consolas,DejaVu Sans Mono,monospace" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextWrapping" Value="NoWrap" />
+            <Setter Property="AcceptsReturn" Value="True" />
+        </Style>
+        <Style Selector="Button.small">
+            <Setter Property="Padding" Value="4,0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="FontSize" Value="11" />
+        </Style>
+    </UserControl.Styles>
+    <UserControl.DataTemplates>
+        <DataTemplate x:DataType="vm:SuggestOption">
+            <Grid ColumnDefinitions="Auto,*">
+                <TextBlock Text="{Binding Key}" />
+                <TextBlock Grid.Column="1" Classes="hint" Margin="8,0,0,0" TextWrapping="NoWrap" Text="{Binding Info}" />
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:DataType="vm:CategoryEditorViewModel">
+            <TabControl SelectedIndex="{Binding $parent[UserControl].((vm:DecisionsViewModel)DataContext).CategoryTab, Mode=TwoWay}">
+                <TabItem Header="Category">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <TextBlock IsVisible="{Binding IsGame}" Text="{Binding GameNote}" TextWrapping="Wrap" MaxWidth="600" HorizontalAlignment="Left" />
+                            <StackPanel IsVisible="{Binding IsOwn}">
+                                <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                    <TextBlock Classes="form-label" Text="Name" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                    <TextBox Grid.Column="1" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" />
+                                </Grid>
+                                <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                    <TextBlock Classes="form-label" Text="Id" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                    <TextBox Grid.Column="1" Text="{Binding Id, UpdateSourceTrigger=LostFocus}" FontWeight="Bold" />
+                                </Grid>
+                                <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                    <TextBlock Classes="form-label" Text="Icon" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                    <v:ItemPictureView Grid.Column="1" />
+                                </Grid>
+                                <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                    <TextBlock Classes="form-label" Text="Banner" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                    <v:SuggestBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding BannerOptions}" Value="{Binding Banner}" PlaceholderText="optional wide picture" />
+                                </Grid>
+                                <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                    <TextBlock Classes="form-label" Text="Priority" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                    <TextBox Grid.Column="1" Width="90" HorizontalAlignment="Left" Text="{Binding Priority, UpdateSourceTrigger=LostFocus}" PlaceholderText="default" />
+                                    <TextBlock Grid.Column="2" Classes="hint" Text="Higher is listed first." />
+                                </Grid>
+                                <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                    <TextBlock Classes="form-label" Text="Description" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                    <TextBox Grid.Column="1" Grid.ColumnSpan="2" MinHeight="70" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" Text="{Binding Description, UpdateSourceTrigger=LostFocus}" PlaceholderText="Shown under the category; exported as &lt;id&gt;_desc." />
+                                </Grid>
+                                <CheckBox Margin="120,0,0,0" Content="Show even when empty" IsChecked="{Binding ShowWhenEmpty}" ToolTip.Tip="visible_when_empty" />
+                                <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
+                                <v:ScriptSectionView DataContext="{Binding Allowed}" />
+                                <v:ScriptSectionView DataContext="{Binding Visible}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Script">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <TextBlock IsVisible="{Binding IsGame}" Text="{Binding GameNote}" TextWrapping="Wrap" MaxWidth="600" HorizontalAlignment="Left" />
+                            <StackPanel IsVisible="{Binding IsOwn}">
+                                <v:ScriptSectionView DataContext="{Binding Other}" />
+                                <TextBlock Classes="section-heading" Text="Preview" />
+                                <TextBox Classes="code" IsReadOnly="True" Text="{Binding Preview, Mode=OneWay}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+            </TabControl>
+        </DataTemplate>
+        <DataTemplate x:DataType="vm:DecisionEditorViewModel">
+            <TabControl SelectedIndex="{Binding $parent[UserControl].((vm:DecisionsViewModel)DataContext).DecisionTab, Mode=TwoWay}">
+                <TabItem Header="Decision">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Name" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <TextBox Grid.Column="1" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Id" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <TextBox Grid.Column="1" Text="{Binding Id, UpdateSourceTrigger=LostFocus}" FontWeight="Bold" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Category" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding Categories}" SelectedItem="{Binding Category}" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Icon" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <v:ItemPictureView Grid.Column="1" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Description" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <TextBox Grid.Column="1" Grid.ColumnSpan="2" MinHeight="70" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" Text="{Binding Description, UpdateSourceTrigger=LostFocus}" PlaceholderText="Shown in the tooltip; exported as &lt;id&gt;_desc." />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Cost" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <TextBox Grid.Column="1" Width="90" HorizontalAlignment="Left" Text="{Binding Cost, UpdateSourceTrigger=LostFocus}" PlaceholderText="0" />
+                                <TextBlock Grid.Column="2" Classes="hint" Text="Political power." />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Lasts" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <TextBox Grid.Column="1" Width="90" HorizontalAlignment="Left" Text="{Binding DaysRemove, UpdateSourceTrigger=LostFocus}" PlaceholderText="days" />
+                                <TextBlock Grid.Column="2" Classes="hint" Text="Days its modifiers apply, until When it ends." />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Wait after" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <TextBox Grid.Column="1" Width="90" HorizontalAlignment="Left" Text="{Binding DaysReEnable, UpdateSourceTrigger=LostFocus}" PlaceholderText="days" />
+                                <TextBlock Grid.Column="2" Classes="hint" Text="Days before it can be taken again." />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Time limit" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <TextBox Grid.Column="1" Width="90" HorizontalAlignment="Left" Text="{Binding TimeLimit, UpdateSourceTrigger=LostFocus}" PlaceholderText="days" />
+                                <TextBlock Grid.Column="2" Classes="hint" Text="{Binding KindHint}" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Priority" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <TextBox Grid.Column="1" Width="90" HorizontalAlignment="Left" Text="{Binding Priority, UpdateSourceTrigger=LostFocus}" PlaceholderText="default" />
+                                <TextBlock Grid.Column="2" Classes="hint" Text="Higher is listed first." />
+                            </Grid>
+                            <CheckBox Margin="120,0,0,0" Content="Only once" IsChecked="{Binding OnlyOnce}" ToolTip.Tip="fire_only_once" />
+                            <CheckBox Margin="120,0,0,0" Content="Cancel when no longer visible" IsChecked="{Binding CancelWhenHidden}" ToolTip.Tip="cancel_if_not_visible" />
+                            <StackPanel IsVisible="{Binding IsMission}">
+                                <CheckBox Margin="120,0,0,0" Content="Good for the player to let it run out" IsChecked="{Binding IsGood}" ToolTip.Tip="is_good: running out of time is a good thing" />
+                                <CheckBox Margin="120,0,0,0" Content="Started by the player" IsChecked="{Binding ByHand}" ToolTip.Tip="selectable_mission: taken from the list instead of starting by itself" />
+                            </StackPanel>
+                            <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Requirements">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <v:ScriptSectionView DataContext="{Binding Allowed}" />
+                            <v:ScriptSectionView DataContext="{Binding Visible}" />
+                            <v:ScriptSectionView DataContext="{Binding Available}" />
+                            <Panel IsVisible="{Binding IsMission}"><v:ScriptSectionView DataContext="{Binding Activation}" /></Panel>
+                            <v:ScriptSectionView DataContext="{Binding Cancel}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Effects">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <v:ScriptSectionView DataContext="{Binding Complete}" />
+                            <v:ScriptSectionView DataContext="{Binding Modifier}" />
+                            <v:ScriptSectionView DataContext="{Binding Remove}" />
+                            <Panel IsVisible="{Binding IsMission}"><v:ScriptSectionView DataContext="{Binding Timeout}" /></Panel>
+                            <v:ScriptSectionView DataContext="{Binding CancelEffect}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="AI and script">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <v:ScriptSectionView DataContext="{Binding Ai}" />
+                            <v:ScriptSectionView DataContext="{Binding Other}" />
+                            <TextBlock Classes="section-heading" Text="Preview" />
+                            <TextBox Classes="code" IsReadOnly="True" Text="{Binding Preview, Mode=OneWay}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+            </TabControl>
+        </DataTemplate>
+    </UserControl.DataTemplates>
+
+    <Grid ColumnDefinitions="260,*">
+        <DockPanel Grid.Column="0" Margin="8">
+            <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,6">
+                <TextBlock Classes="page-title" Text="Decisions" />
+                <TextBlock Classes="hint" Text="{Binding CountText}" />
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Bottom" Spacing="4" Margin="0,8,0,0">
+                <TextBlock Classes="section-heading" Text="Add" />
+                <TextBox Text="{Binding NewName}" PlaceholderText="Name, e.g. Land reform" />
+                <Grid ColumnDefinitions="*,4,*">
+                    <Button Grid.Column="0" Content="Decision" Command="{Binding AddDecisionCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                    <Button Grid.Column="2" Content="Mission" Command="{Binding AddMissionCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                </Grid>
+                <Button Content="Category" Command="{Binding AddCategoryCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                <v:SuggestBox ItemsSource="{Binding GameCategories}" Value="{Binding GameCategory}" HorizontalAlignment="Stretch" PlaceholderText="Use one of the game's categories" ToolTip.Tip="Decisions added to it join the game's own." />
+                <Grid ColumnDefinitions="*,4,*">
+                    <Button Grid.Column="0" Content="Duplicate" Command="{Binding DuplicateCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                    <Button Grid.Column="2" Content="Delete" Command="{Binding DeleteCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                </Grid>
+                <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
+            </StackPanel>
+            <ListBox ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:DecisionRow">
+                        <StackPanel Margin="{Binding Indent}">
+                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding Subtitle}" Classes="hint" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+        <Panel Grid.Column="1" Margin="0,8,8,8">
+            <TextBlock Margin="8" Classes="hint" FontSize="13" TextWrapping="Wrap" IsVisible="{Binding HasNoItem}"
+                  Text="Decisions live in categories. Add a category with the form on the left, or pick one of the game's, then add decisions to it." />
+            <ContentControl Content="{Binding Editor}" IsVisible="{Binding HasItem}" />
+        </Panel>
+    </Grid>
+</UserControl>

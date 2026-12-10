@@ -6,10 +6,10 @@ using HOI4Builder.Core.Script;
 
 namespace HOI4Builder.Core.Projects;
 
-// Checks the rewards, requirements and other script of focuses: text that does not parse, values
-// of the wrong kind, and spirits, focuses, countries and states that nothing defines. It reads
-// the whole script, not only what the editor shows as rows.
-internal static class FocusScriptHealth
+// Checks the script of focuses, decisions and events: text that does not parse, values
+// of the wrong kind, and spirits, focuses, countries, states, events and decisions that nothing
+// defines. It reads the whole script, not only what the editor shows as rows.
+internal static class ScriptHealth
 {
     private static readonly Regex Tag = new("^[A-Z][A-Z0-9]{2}$", RegexOptions.Compiled);
     private static readonly Regex DynamicTag = new("^D[0-9]{2}$", RegexOptions.Compiled);   // civil war countries
@@ -27,9 +27,15 @@ internal static class FocusScriptHealth
             .Concat(project.Characters.Select(c => string.IsNullOrWhiteSpace(c.Advisor?.IdeaToken) ? c.Id : c.Advisor.IdeaToken))
             .ToHashSet(StringComparer.Ordinal);
 
+        var eventIds = project.Events.Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
+        var categories = project.DecisionCategories.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
+        var decisions = project.DecisionCategories.SelectMany(c => c.Decisions).GroupBy(d => d.Id)
+            .ToDictionary(g => g.Key, g => g.First().IsMission, StringComparer.Ordinal);
+
         string? Missing(ScriptFieldKind kind, string value)
         {
-            if (!haveGame || ScriptFieldRules.IsDynamic(value))
+            // an event id has a dot of its own
+            if (!haveGame || ScriptFieldRules.IsDynamic(kind == ScriptFieldKind.Event ? value.Replace('.', '_') : value))
                 return null;
             switch (kind)
             {
@@ -43,42 +49,49 @@ internal static class FocusScriptHealth
                 case ScriptFieldKind.State when int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var id):
                     return index.Value.States.Count == 0 || index.Value.States.ContainsKey(id) || newStates.Value.Contains(id)
                         ? null : $"the state {id}";
+                case ScriptFieldKind.Event when !eventIds.Contains(value):
+                    return game.Events.Count == 0 || game.Events.ContainsKey(value) ? null : $"the event {value}";
+                case ScriptFieldKind.Decision when !decisions.ContainsKey(value):
+                    return game.Decisions.Count == 0 || game.Decisions.ContainsKey(value) ? null : $"the decision {value}";
+                case ScriptFieldKind.DecisionCategory when !categories.Contains(value):
+                    return game.DecisionCategories.Count == 0 || game.DecisionCategories.Contains(value) ? null : $"the decision category {value}";
                 default:
                     return null;
             }
         }
 
-        foreach (var tree in project.FocusTrees)
-        foreach (var focus in tree.Focuses)
+        foreach (var source in ScriptReferences.Sources(project))
         {
-            var target = new HealthTarget(HealthArea.FocusTree, tree.CountryTag, tree.Id, FocusId: focus.Id);
             var found = new HashSet<string>();
             void Report(HealthSeverity severity, string message)
             {
                 if (found.Add(message))
-                    issues.Add(new HealthIssue(severity, message, target));
+                    issues.Add(new HealthIssue(severity, message, source.Target));
             }
 
-            foreach (var (section, text) in focus.ScriptDrafts)
+            foreach (var (key, text) in source.Drafts)
             {
                 if (!PdxParser.TryParse(text, out _, out var error))
-                    Report(HealthSeverity.Error, $"The {FocusScript.Key(section)} script of {focus.Id} does not parse, so its last version that did is exported: {error.Message}");
+                    Report(HealthSeverity.Error, $"The {key} script of {source.Name} does not parse, so its last version that did is exported: {error.Message}");
             }
 
-            foreach (var (parent, entry) in FocusScript.Lines(focus))
+            foreach (var (parent, entry) in source.Lines)
             {
                 if (entry.Value is not PdxScalar scalar || FocusScript.FieldOf(parent, entry) is not { } field)
                     continue;
 
                 var key = entry.Key ?? parent;
+                if (key is "activate_mission" or "remove_mission" or "has_active_mission" or "mission"
+                    && decisions.TryGetValue(scalar.Text, out var isMission) && !isMission)
+                    Report(HealthSeverity.Warning, $"{key} in {source.Name}: {scalar.Text} is a decision, not a mission; give it a time limit.");
                 if (field.Kind is ScriptFieldKind.Integer or ScriptFieldKind.Decimal or ScriptFieldKind.Date or ScriptFieldKind.YesNo
                     && ScriptFieldRules.Problem(field, scalar.Text) is { } problem)
-                    Report(HealthSeverity.Warning, $"{key} in {focus.Id}: {problem}.");
+                    Report(HealthSeverity.Warning, $"{key} in {source.Name}: {problem}.");
                 else if (scalar.Text.Length == 0)
-                    Report(HealthSeverity.Error, $"{key} in {focus.Id} has no value.");
+                    Report(HealthSeverity.Error, $"{key} in {source.Name} has no value.");
                 // show_ideas_tooltip also takes manufacturers, which are not ideas
                 else if (key != "show_ideas_tooltip" && Missing(field.Kind, scalar.Text) is { } what)
-                    Report(HealthSeverity.Warning, $"{focus.Id} uses {what} ({key}), which neither the project nor the game defines.");
+                    Report(HealthSeverity.Warning, $"{source.Name} uses {what} ({key}), which neither the project nor the game defines.");
             }
         }
     }

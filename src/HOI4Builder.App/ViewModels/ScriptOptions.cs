@@ -17,10 +17,10 @@ public sealed record SuggestOption(string Key, string Info)
 public sealed class ScriptOptions
 {
     private readonly ModProject _project;
-    private readonly FocusTree _tree;
+    private readonly FocusTree? _tree;
     private readonly Dictionary<ScriptFieldKind, IReadOnlyList<SuggestOption>> _lists = new();
 
-    public ScriptOptions(ModProject project, FocusTree tree)
+    public ScriptOptions(ModProject project, FocusTree? tree = null)
     {
         _project = project;
         _tree = tree;
@@ -28,7 +28,8 @@ public sealed class ScriptOptions
 
     public static bool HasList(ScriptFieldKind kind) => kind is ScriptFieldKind.Spirit or ScriptFieldKind.Country
         or ScriptFieldKind.State or ScriptFieldKind.Focus or ScriptFieldKind.Ideology or ScriptFieldKind.Building
-        or ScriptFieldKind.TechCategory or ScriptFieldKind.Technology or ScriptFieldKind.WarGoal;
+        or ScriptFieldKind.TechCategory or ScriptFieldKind.Technology or ScriptFieldKind.WarGoal
+        or ScriptFieldKind.Event or ScriptFieldKind.Decision or ScriptFieldKind.DecisionCategory or ScriptFieldKind.Modifier;
 
     public IReadOnlyList<SuggestOption> For(ScriptFieldKind kind)
     {
@@ -41,7 +42,8 @@ public sealed class ScriptOptions
     public void Refresh()
     {
         foreach (var kind in _lists.Keys.Where(k => k is ScriptFieldKind.Spirit or ScriptFieldKind.Country
-                     or ScriptFieldKind.State or ScriptFieldKind.Focus or ScriptFieldKind.Ideology).ToList())
+                     or ScriptFieldKind.State or ScriptFieldKind.Focus or ScriptFieldKind.Ideology or ScriptFieldKind.Event
+                     or ScriptFieldKind.Decision or ScriptFieldKind.DecisionCategory).ToList())
         {
             var now = Make(kind);
             if (!now.SequenceEqual(_lists[kind]))
@@ -58,7 +60,7 @@ public sealed class ScriptOptions
         var options = kind switch
         {
             ScriptFieldKind.Spirit => _project.Spirits
-                .OrderBy(s => s.CountryTag == _tree.CountryTag ? 0 : s.CountryTag.Length == 0 ? 1 : 2)
+                .OrderBy(s => s.CountryTag == _tree?.CountryTag ? 0 : s.CountryTag.Length == 0 ? 1 : 2)
                 .Select(s => new SuggestOption(s.Id, $"{s.Name} - this project"))
                 .Concat(GameSpirits.All(install).Select(s => new SuggestOption(s.Id, s.Name))),
             ScriptFieldKind.Country => _project.Countries.Select(c => new SuggestOption(c.Tag, c.Name))
@@ -67,13 +69,21 @@ public sealed class ScriptOptions
                     : Array.Empty<SuggestOption>()),
             ScriptFieldKind.State => StateCatalog.All(_project, BaseGameIndex.For(_project)).Values
                 .OrderBy(s => s.Id).Select(s => new SuggestOption(s.Id.ToString(), s.Name)),
-            ScriptFieldKind.Focus => _tree.Focuses.Concat(_project.FocusTrees.Where(t => t != _tree).SelectMany(t => t.Focuses))
+            ScriptFieldKind.Focus => _project.FocusTrees.OrderBy(t => t == _tree ? 0 : 1).SelectMany(t => t.Focuses)
                 .Select(f => new SuggestOption(f.Id, f.Name ?? "")),
             ScriptFieldKind.Ideology => _project.Ideologies.Select(i => new SuggestOption(i.Id, i.Name ?? "")),
             ScriptFieldKind.Building => Plain(BaseGameIndex.For(_project).StateBuildingTypes),
             ScriptFieldKind.TechCategory => Plain(game.TechCategories),
             ScriptFieldKind.Technology => Plain(game.Technologies),
             ScriptFieldKind.WarGoal => Plain(game.WarGoals),
+            ScriptFieldKind.Event => _project.Events.Select(e => new SuggestOption(e.Id, $"{e.Name} - this project"))
+                .Concat(game.Events.Select(e => new SuggestOption(e.Key, e.Value))),
+            ScriptFieldKind.Decision => _project.DecisionCategories.SelectMany(c => c.Decisions)
+                .Select(d => new SuggestOption(d.Id, $"{d.Name} - {(d.IsMission ? "mission, " : "")}this project"))
+                .Concat(game.Decisions.Values.Select(d => new SuggestOption(d.Id, d.Name + (d.IsMission ? " - mission" : "")))),
+            ScriptFieldKind.DecisionCategory => _project.DecisionCategories.Select(c => new SuggestOption(c.Id, c.Name))
+                .Concat(Plain(game.DecisionCategories)),
+            ScriptFieldKind.Modifier => GameSpirits.Modifiers(install).Select(m => new SuggestOption(m.Key, m.Categories)),
             _ => Array.Empty<SuggestOption>(),
         };
         return options.Where(o => o.Key.Length > 0).DistinctBy(o => o.Key).ToList();

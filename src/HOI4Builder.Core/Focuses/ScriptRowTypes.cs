@@ -22,6 +22,10 @@ public enum ScriptFieldKind
     TechCategory,
     Technology,
     WarGoal,
+    Event,
+    Decision,   // a decision or mission
+    DecisionCategory,
+    Modifier,
 }
 
 // Key is the script key inside a block; for a row of the form "key = value" it is the key itself.
@@ -240,6 +244,16 @@ public static class ScriptRowCatalog
         ScriptRowType.Scalar("add_to_faction", "Invite to the faction", Diplomacy, F(ScriptFieldKind.Country)),
         ScriptRowType.Scalar("create_faction", "Create a faction", Diplomacy, F(ScriptFieldKind.Text)),
 
+        ScriptRowType.Scalar("activate_mission", "Start a mission", Story, F(ScriptFieldKind.Decision)),
+        ScriptRowType.Scalar("remove_mission", "Remove a mission", Story, F(ScriptFieldKind.Decision)),
+        ScriptRowType.Block("add_days_mission_timeout", "Extend a mission", Story,
+            K("mission", "", ScriptFieldKind.Decision), K("days", "days", ScriptFieldKind.Integer, "30")),
+        ScriptRowType.Scalar("activate_decision", "Activate a decision", Story, F(ScriptFieldKind.Decision)),
+        ScriptRowType.Block("activate_targeted_decision", "Activate on a target", Story,
+            K("target", "", ScriptFieldKind.Country), K("decision", "", ScriptFieldKind.Decision)),
+        ScriptRowType.Scalar("remove_decision", "Remove a decision", Story, F(ScriptFieldKind.Decision)),
+        ScriptRowType.Scalar("unlock_decision_tooltip", "Show a decision unlocks", Story, F(ScriptFieldKind.Decision)),
+        ScriptRowType.Scalar("unlock_decision_category_tooltip", "Show a category unlocks", Story, F(ScriptFieldKind.DecisionCategory)),
         EventRow("country_event", "Country event"),
         EventRow("news_event", "News event"),
         ScriptRowType.Scalar("set_country_flag", "Set country flag", Story, F(ScriptFieldKind.Text)),
@@ -255,6 +269,8 @@ public static class ScriptRowCatalog
         ScriptRowType.Scalar("has_idea", "Has national spirit", Time, F(ScriptFieldKind.Spirit)),
         ScriptRowType.Scalar("has_tech", "Has technology", Time, F(ScriptFieldKind.Technology)),
         ScriptRowType.Scalar("has_country_flag", "Has country flag", Time, F(ScriptFieldKind.Text)),
+        ScriptRowType.Scalar("has_decision", "Has active decision", Time, F(ScriptFieldKind.Decision)),
+        ScriptRowType.Scalar("has_active_mission", "Has active mission", Time, F(ScriptFieldKind.Decision)),
         ScriptRowType.Scalar("has_global_flag", "Has global flag", Time, F(ScriptFieldKind.Text)),
         ScriptRowType.Scalar("has_dlc", "Has DLC", Time, F(ScriptFieldKind.Text, hint: "text"), quoted: true),
 
@@ -289,6 +305,30 @@ public static class ScriptRowCatalog
         ScriptRowType.Compare("has_manpower", "Manpower", Economy, F(ScriptFieldKind.Integer, def: "10000")),
     };
 
+    // how likely the AI is to do something: ai_will_do, ai_chance
+    public static readonly IReadOnlyList<ScriptRowType> AiWeight = new[]
+    {
+        ScriptRowType.Scalar("base", "Base", Time, F(ScriptFieldKind.Decimal, def: "1")),
+        ScriptRowType.Scalar("factor", "Factor", Time, F(ScriptFieldKind.Decimal, def: "1")),
+    };
+
+    // mean_time_to_happen
+    public static readonly IReadOnlyList<ScriptRowType> WaitTimes = new[]
+    {
+        ScriptRowType.Scalar("days", "Days", Time, F(ScriptFieldKind.Integer, def: "30")),
+        ScriptRowType.Scalar("months", "Months", Time, F(ScriptFieldKind.Integer, def: "6")),
+    };
+
+    // modifier = { key = number ... }
+    public static readonly IReadOnlyList<ScriptRowType> Modifiers = new[]
+    {
+        ScriptRowType.Custom("modifier", "Modifier", Politics,
+            new[] { K("key", "", ScriptFieldKind.Modifier), K("value", "", ScriptFieldKind.Decimal, "0.1") },
+            e => e is { Key: not null, Operator: PdxOperator.Equal, Value: PdxScalar { Quoted: false } s } && ScriptFieldRules.IsNumber(s.Text)
+                ? new[] { e.Key, s.Text } : null,
+            v => new PdxEntry(v[0], new PdxScalar(v[1]))),
+    };
+
     // the field a "key = value" line or a block's child line fills, for checks of script outside rows too
     public static ScriptField? FieldFor(string? parentKey, string key)
     {
@@ -301,6 +341,9 @@ public static class ScriptRowCatalog
     private static readonly Dictionary<(string, string), ScriptField> Children = Effects.Concat(Triggers)
         .Where(t => t.Shape == ScriptRowShape.Block)
         .SelectMany(t => t.Fields.Select(f => (Key: (t.Id, f.Key), Field: f)))
+        .Concat(new[] { "country_event", "news_event", "state_event" }.Select(e => (Key: (e, "id"), Field: F(ScriptFieldKind.Event))))
+        .Append((Key: ("unlock_decision_tooltip", "decision"), Field: F(ScriptFieldKind.Decision)))
+        .Append((Key: ("remove_targeted_decision", "decision"), Field: F(ScriptFieldKind.Decision)))
         .ToDictionary(x => x.Key, x => x.Field);
 
     private static Dictionary<string, ScriptField> MakeLines()
@@ -309,6 +352,7 @@ public static class ScriptRowCatalog
             .Where(t => t.Shape is ScriptRowShape.Scalar or ScriptRowShape.Compare)
             .ToDictionary(t => t.Id, t => t.Fields[^1]);
         lines["show_ideas_tooltip"] = F(ScriptFieldKind.Spirit);
+        lines["country_event"] = lines["news_event"] = lines["state_event"] = F(ScriptFieldKind.Event);
         lines["complete_national_focus"] = F(ScriptFieldKind.Focus);
         lines["unlock_national_focus"] = F(ScriptFieldKind.Focus);
         return lines;
@@ -317,7 +361,7 @@ public static class ScriptRowCatalog
     // country_event = id, or country_event = { id = x days = n }
     private static ScriptRowType EventRow(string key, string label)
     {
-        var fields = new[] { K("id", "id", ScriptFieldKind.Text), K("days", "after days", ScriptFieldKind.Integer, "", true) };
+        var fields = new[] { K("id", "id", ScriptFieldKind.Event), K("days", "after days", ScriptFieldKind.Integer, "", true) };
         return ScriptRowType.Custom(key, label, Story, fields,
             e => e.Key != key || e.Operator != PdxOperator.Equal ? null
                 : e.Value is PdxScalar { Quoted: false } s ? new[] { s.Text, "" }

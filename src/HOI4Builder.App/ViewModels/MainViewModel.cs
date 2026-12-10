@@ -192,6 +192,8 @@ public partial class MainViewModel : ViewModelBase
             HealthArea.Map => "map-editor",
             HealthArea.Character => "characters",
             HealthArea.Spirit => "national-spirits",
+            HealthArea.Decision => "decisions",
+            HealthArea.Event => "events",
             _ => "overview",
         };
 
@@ -210,6 +212,12 @@ public partial class MainViewModel : ViewModelBase
 
         if (target.SpiritId is { } spiritId && page.ViewModel is SpiritsViewModel spirits)
             spirits.Select(spiritId);
+
+        if (target.Area == HealthArea.Decision && page.ViewModel is DecisionsViewModel decisions)
+            decisions.Select(target.CategoryId, target.DecisionId);
+
+        if (target.EventId is { } eventId && page.ViewModel is EventsViewModel events)
+            events.Select(eventId);
 
         if (target.Area == HealthArea.Map && page.ViewModel is MapEditorViewModel map)
             map.ShowIssue(target.StateId, target.CountryTag);
