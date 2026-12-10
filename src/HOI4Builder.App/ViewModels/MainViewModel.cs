@@ -197,6 +197,7 @@ public partial class MainViewModel : ViewModelBase
             HealthArea.Spirit => "national-spirits",
             HealthArea.Decision => "decisions",
             HealthArea.Event => "events",
+            HealthArea.Scenario => "game-setup",
             HealthArea.Localisation => "localisation",
             _ => "overview",
         };
@@ -222,6 +223,9 @@ public partial class MainViewModel : ViewModelBase
 
         if (target.EventId is { } eventId && page.ViewModel is EventsViewModel events)
             events.Select(eventId);
+
+        if (target.ScenarioId is { } scenarioId && page.ViewModel is GameSetupViewModel setup)
+            setup.Select(scenarioId);
 
         if (target.TextKey is { } textKey && page.ViewModel is LocalisationViewModel texts)
             texts.Select(textKey);

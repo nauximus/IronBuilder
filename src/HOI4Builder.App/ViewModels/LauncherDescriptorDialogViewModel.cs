@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -11,12 +13,15 @@ public partial class LauncherDescriptorDialogViewModel : ViewModelBase
 {
     public LauncherDescriptorDialogViewModel(ModProject project)
     {
+        _replacePaths = ImportedMod.ReplacePaths(project, string.IsNullOrWhiteSpace(project.ExportFolder) ? null : Path.Combine(project.ExportFolder, project.ModId));
         ModName = project.Name;
         SupportedVersion = project.GameVersion;
         _version = project.ModVersion ?? "";
         Tags = new ObservableCollection<string>(project.Tags);
         Tags.CollectionChanged += (_, _) => OnPropertyChanged(nameof(Preview));
     }
+
+    private readonly List<string> _replacePaths;
 
     // Read-only here, edited on the Overview page.
     public string ModName { get; }
@@ -52,7 +57,7 @@ public partial class LauncherDescriptorDialogViewModel : ViewModelBase
         {
             var temp = new ModProject { Name = ModName, GameVersion = SupportedVersion, ModVersion = ResultVersion };
             temp.Tags.AddRange(Tags);
-            return ModExporter.BuildDescriptor(temp, null).TrimEnd();
+            return ModExporter.BuildDescriptor(temp, null, _replacePaths).TrimEnd();
         }
     }
 

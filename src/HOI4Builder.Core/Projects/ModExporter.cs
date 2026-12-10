@@ -56,10 +56,6 @@ public static class ModExporter
             written.Add(Path.GetRelativePath(root, path).Replace('\\', '/'));
         }
 
-        Write(Path.Combine(modFolder, "descriptor.mod"), BuildDescriptor(project, null), NoBom);
-        Write(Path.Combine(root, project.ModId + ".mod"),
-            BuildDescriptor(project, LauncherPath(root, modFolder, project.ModId)), NoBom);
-        
         foreach (var group in project.FocusTrees.GroupBy(t => t.SourceFile ?? DefaultFocusPath(t)))
         {
             if (project.ProtectedFiles.Contains(group.Key))
@@ -106,6 +102,7 @@ public static class ModExporter
                  {
                      (DecisionExporter.BuildFiles(project, warnings), DecisionExporter.PossibleFiles(project), "no decisions need it"),
                      (EventExporter.BuildFiles(project, warnings), EventExporter.PossibleFiles(project), "no events need it"),
+                     (ScenarioExporter.BuildFiles(project, warnings), ScenarioExporter.PossibleFiles(project), "no scenarios need it"),
                  })
         {
             foreach (var file in files)
@@ -125,7 +122,9 @@ public static class ModExporter
                      .Concat(CharacterExporter.PortraitCopies(project, warnings))
                      .Concat(SpiritExporter.PictureCopies(project, warnings))
                      .Concat(DecisionExporter.PictureCopies(project))
-                     .Concat(EventExporter.PictureCopies(project)))
+                     .Concat(EventExporter.PictureCopies(project))
+                     .Concat(ScenarioExporter.PictureCopies(project))
+                     .Concat(ImportedMod.DefinesCopies(project, modFolder)))
         {
             var target = SafeCombine(modFolder, copy.RelativePath);
             var bytes = File.ReadAllBytes(copy.SourcePath);
@@ -190,6 +189,7 @@ public static class ModExporter
             SpiritExporter.Texts(project),
             DecisionExporter.Texts(project),
             EventExporter.Texts(project),
+            ScenarioExporter.Texts(project),
         };
         texts.AddRange(IdeologyExporter.Texts(project, gameIdeologies, ideologyFiles));
         var textFiles = LocalisationExporter.BuildFiles(project, texts, warnings);
@@ -229,6 +229,16 @@ public static class ModExporter
         }
 
         RetireStaleMapFiles(modFolder, mapExport?.AllPaths.ToList() ?? new List<string>(), warnings);
+
+        // last, because which lines it can have depends on the files that are there
+        var left = new List<string>();
+        var replacePaths = ImportedMod.ReplacePaths(project, modFolder, left);
+        if (left.Count > 0)
+            warnings.Add($"{left.Count} of the imported mod's replace_path lines were left out of the descriptor ({string.Join(", ", left.Take(5))}{(left.Count > 5 ? ", ..." : "")}): " +
+                         "they make the game skip its own files there, and the imported mod's files that take their place are not all in the exported mod. Copy those files into it to get the lines back.");
+        Write(Path.Combine(modFolder, "descriptor.mod"), BuildDescriptor(project, null, replacePaths), NoBom);
+        Write(Path.Combine(root, project.ModId + ".mod"),
+            BuildDescriptor(project, LauncherPath(root, modFolder, project.ModId), replacePaths), NoBom);
 
         return new ExportResult(modFolder, written, unchanged, warnings);
     }
@@ -431,7 +441,7 @@ public static class ModExporter
         ? "mod/" + modId
         : modFolder.Replace('\\', '/');
 
-    public static string BuildDescriptor(ModProject project, string? launcherPath)
+    public static string BuildDescriptor(ModProject project, string? launcherPath, IEnumerable<string>? replacePaths = null)
     {
         var sb = new StringBuilder();
         sb.Append("version=").Append(Quote(project.ModVersion ?? "1.0")).Append('\n');
@@ -446,6 +456,9 @@ public static class ModExporter
 
         sb.Append("name=").Append(Quote(project.Name)).Append('\n');
         sb.Append("supported_version=").Append(Quote(project.GameVersion)).Append('\n');
+
+        foreach (var path in replacePaths ?? Array.Empty<string>())
+            sb.Append("replace_path=").Append(Quote(path)).Append('\n');
 
         if (launcherPath != null)
             sb.Append("path=").Append(Quote(launcherPath)).Append('\n');

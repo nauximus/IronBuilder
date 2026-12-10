@@ -11,7 +11,9 @@ public static class PdxParser
         return new ParserState(tokens).ParseRoot();
     }
 
-    public static PdxBlock ParseFile(string path) => Parse(File.ReadAllText(path));
+    // Several of the game's own files lack their last '}'; like the game, this closes it for them.
+    public static PdxBlock ParseFile(string path) =>
+        new ParserState(new PdxTokenizer(File.ReadAllText(path)).Tokenize(), closeAtEnd: true).ParseRoot();
 
     public static bool TryParse(string source, [NotNullWhen(true)] out PdxBlock? result, [NotNullWhen(false)] out PdxParseException? error)
     {
@@ -35,7 +37,13 @@ public static class PdxParser
         private int _index;
         private int _lastLine = 1;
 
-        public ParserState(List<Token> tokens) => _tokens = tokens;
+        private readonly bool _closeAtEnd;
+
+        public ParserState(List<Token> tokens, bool closeAtEnd = false)
+        {
+            _tokens = tokens;
+            _closeAtEnd = closeAtEnd;
+        }
 
         private Token Current => _tokens[_index];
 
@@ -82,7 +90,7 @@ public static class PdxParser
                 
                 if (token.Kind == TokenKind.Eof)
                 {
-                    if (!isRoot)
+                    if (!isRoot && !_closeAtEnd)
                         throw Error("Unexpected end of file: missing '}'", token);
                     break;
                 }
@@ -178,7 +186,9 @@ public static class PdxParser
             Advance(); // '{'
             var block = new PdxBlock { Tag = tag };
             ParseEntries(block, isRoot: false);
-            
+
+            if (_closeAtEnd && Current.Kind == TokenKind.Eof)
+                return block;
             if (Current.Kind != TokenKind.RBrace)
                 throw Error("Expected '}", Current);
             Advance();

@@ -21,12 +21,13 @@ public enum HealthArea
     Spirit,     // Country > National spirits
     Decision,   // Country > Decisions
     Event,      // Country > Events
+    Scenario,   // World Setup > Game setup
     Localisation, // Project files > Localisation
 }
 
 // Where an issue can be fixed. CountryTag / TreeId narrow it down when the area has a list.
 public sealed record HealthTarget(HealthArea Area, string? CountryTag = null, string? TreeId = null, string? IdeologyId = null, int? StateId = null, string? CharacterId = null, string? SpiritId = null, string? FocusId = null,
-    string? CategoryId = null, string? DecisionId = null, string? EventId = null, string? TextKey = null);
+    string? CategoryId = null, string? DecisionId = null, string? EventId = null, string? TextKey = null, string? ScenarioId = null);
 
 public sealed record HealthIssue(HealthSeverity Severity, string Message, HealthTarget Target);
 
@@ -54,6 +55,7 @@ public static class ProjectHealth
         CheckCharacters(project, issues);
         CheckSpirits(project, issues);
         DecisionEventHealth.Check(project, issues);
+        ScenarioHealth.Check(project, issues);
         TextHealth.Check(project, issues);
 
         int authored = project.Countries.Count
@@ -63,7 +65,8 @@ public static class ProjectHealth
             + project.Spirits.Count
             + project.DecisionCategories.Count
             + project.DecisionCategories.Sum(c => c.Decisions.Count)
-            + project.Events.Count;
+            + project.Events.Count
+            + project.Scenarios.Count;
 
         // errors first, otherwise keep the order the checks found them in
         var ordered = issues.OrderBy(i => i.Severity).ToList();

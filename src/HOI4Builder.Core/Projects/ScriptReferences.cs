@@ -61,6 +61,11 @@ public static class ScriptReferences
         foreach (var item in items)
             if (FocusScript.Renamed(item.Body, null, kind, from, to) is { } changed)
                 commands.Add(ItemScript.SetBody(item, changed, $"Rename {from} to {to} in {item.Id}"));
+        if (kind is ScriptFieldKind.Spirit or ScriptFieldKind.Focus)
+            foreach (var s in project.Scenarios)
+                foreach (var c in s.Countries)
+                    if ((kind == ScriptFieldKind.Focus ? c.Focuses : c.Ideas) is var shown && shown.Contains(from))
+                        commands.Add(new ListContentsCommand<string>($"Rename {from} to {to} in {s.Id}", shown, shown.Select(x => x == from ? to : x)));
         return commands;
     }
 }

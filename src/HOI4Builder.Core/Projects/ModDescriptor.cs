@@ -10,6 +10,9 @@ public sealed class ModDescriptor
     public string? SupportedVersion { get; private set; }
     public List<string> Tags { get; } = new();
 
+    // the folders of the game's that the mod leaves out
+    public List<string> ReplacePaths { get; } = new();
+
     public static ModDescriptor Parse(string text)
     {
         var root = PdxParser.Parse(text);
@@ -25,6 +28,8 @@ public sealed class ModDescriptor
         if (tags != null)
             descriptor.Tags.AddRange(tags.BareScalars());
         
+        descriptor.ReplacePaths.AddRange(root.FindAll("replace_path").Select(e => e.Value).OfType<PdxScalar>().Select(s => s.Text.Trim('/')));
+
         return descriptor;
     }
 }

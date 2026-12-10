@@ -4,7 +4,7 @@ using HOI4Builder.Core.Map;
 
 namespace HOI4Builder.Core.Projects;
 
-public enum TextKind { Country, Ideology, Character, State, Focus, Spirit, Decision, Event, Custom }
+public enum TextKind { Country, Ideology, Character, State, Focus, Spirit, Decision, Event, Scenario, Custom }
 
 // One text the mod shows in the game: its localisation key, what it belongs to and how to change it.
 public sealed class ModText
@@ -96,6 +96,10 @@ public static class ModTexts
 
         foreach (var e in project.Events)
             foreach (var t in Of(e))
+                yield return t;
+
+        foreach (var s in project.Scenarios)
+            foreach (var t in Of(s))
                 yield return t;
 
         foreach (var key in project.CustomTexts.Keys.OrderBy(k => k, StringComparer.Ordinal))
@@ -262,6 +266,16 @@ public static class ModTexts
             var o = e.Options[i];
             yield return Item(o, e.OptionKey(i), "name", TextKind.Event, e.Id, target, () => o.Name, v => o.Name = v, hidden || o.Body.Find("name") != null);
         }
+    }
+
+    public static IEnumerable<ModText> Of(Scenario s)
+    {
+        var target = new HealthTarget(HealthArea.Scenario, ScenarioId: s.Id);
+        yield return Item(s, s.NameKey, "name", TextKind.Scenario, s.Id, target, () => s.Name, v => s.Name = v, Scenario.Sets(s.ExtraScript, "name"));
+        yield return Item(s, s.DescriptionKey, "description", TextKind.Scenario, s.Id, target, () => s.Description, v => s.Description = v, Scenario.Sets(s.ExtraScript, "desc"));
+        foreach (var c in s.Countries)
+            yield return Item(c, s.HistoryKey(c), "history", TextKind.Scenario, $"{s.Id}, {c.Tag}", target,
+                () => c.History, v => c.History = v, Scenario.Sets(c.ExtraScript, "history"));
     }
 
     private static ModText Item(object owner, string key, string slot, TextKind kind, string ownerName, HealthTarget target,

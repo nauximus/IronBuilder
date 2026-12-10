@@ -20,6 +20,9 @@ public sealed class ModProject
     public WorldMode WorldMode { get; set; } = WorldMode.StandardMod;
     public List<string> Tags { get; } = new();
 
+    // the replace_path lines of the imported mod's descriptor (see ImportedMod)
+    public List<string> ReplacePaths { get; } = new();
+
     public List<FocusTree> FocusTrees { get; } = new();
 
     public List<Country> Countries { get; } = new();
@@ -59,6 +62,23 @@ public sealed class ModProject
     public List<DecisionCategory> DecisionCategories { get; } = new();
 
     public List<ModEvent> Events { get; } = new();
+
+    public List<Scenario> Scenarios { get; } = new();
+
+    // leave the game's own scenarios out; only export does so when the project has one of its own
+    public bool HideGameScenarios { get; set; }
+
+    // the id itself when free, otherwise id_2, id_3, ...
+    public string MakeUniqueScenarioId(string id)
+    {
+        bool Free(string x) => Scenarios.All(s => s.Id != x) && GameScenarios.All(this).All(s => s.Id != x);
+        if (Free(id))
+            return id;
+        int n = 2;
+        while (!Free($"{id}_{n}"))
+            n++;
+        return $"{id}_{n}";
+    }
 
     public List<IdeologyGroup> Ideologies { get; } = IdeologyGroup.CreateVanilla();
 

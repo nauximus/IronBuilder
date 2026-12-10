@@ -35,12 +35,15 @@ internal sealed class ProjectDto
     public bool isSubmod { get; set; }
     public WorldMode WorldMode { get; set; } = WorldMode.StandardMod;
     public List<string>? Tags { get; set; }
+    public List<string>? ReplacePaths { get; set; }
     public List<CountryDto>? Countries { get; set; }
     public List<IdeologyDto>? Ideologies { get; set; }
     public List<Character>? Characters { get; set; }
     public List<NationalSpirit>? Spirits { get; set; }
     public List<ScriptItemDto>? DecisionCategories { get; set; }
     public List<ScriptItemDto>? Events { get; set; }
+    public List<Scenario>? Scenarios { get; set; }
+    public bool? HideGameScenarios { get; set; }
     public List<TreeDto>? FocusTrees { get; set; }
     public List<string>? ProtectedFiles { get; set; }
     public List<StateEditDto>? StateEdits { get; set; }
@@ -216,6 +219,7 @@ public static class ProjectFile
             isSubmod = project.isSubmod,
             WorldMode = project.WorldMode,
             Tags = new List<string>(project.Tags),
+            ReplacePaths = project.ReplacePaths.Count == 0 ? null : project.ReplacePaths.ToList(),
             Ideologies = project.Ideologies.Select(ToDto).ToList(),
             Countries = project.Countries.Select(ToDto).ToList(),
             Characters = project.Characters.Count == 0 ? null : project.Characters.ToList(),
@@ -223,6 +227,8 @@ public static class ProjectFile
             DecisionCategories = project.DecisionCategories.Count == 0 ? null
                 : project.DecisionCategories.Select(c => ToDto(c, c.IsGame ? "game" : null, c.Decisions)).ToList(),
             Events = project.Events.Count == 0 ? null : project.Events.Select(e => ToDto(e, e.Kind, e.Options)).ToList(),
+            Scenarios = project.Scenarios.Count == 0 ? null : project.Scenarios.ToList(),
+            HideGameScenarios = project.HideGameScenarios ? true : null,
             FocusTrees = new List<TreeDto>(),
             ProtectedFiles = project.ProtectedFiles.OrderBy(f => f, StringComparer.Ordinal).ToList(),
             Languages = project.Languages.Count == 0 ? null : project.Languages.OrderBy(l => l, StringComparer.Ordinal).ToList(),
@@ -433,9 +439,33 @@ public static class ProjectFile
             project.Events.Add(ev);
         }
 
+        project.HideGameScenarios = dto.HideGameScenarios == true;
+        foreach (var s in (dto.Scenarios ?? new()).Where(s => s != null))
+        {
+            s.Id ??= "";
+            s.Name ??= "";
+            s.Description ??= "";
+            s.Date ??= "";
+            s.Picture ??= "";
+            s.DefaultCountry ??= "";
+            s.ExtraScript ??= "";
+            s.Countries = (s.Countries ?? new()).Where(c => c != null).ToList();
+            foreach (var c in s.Countries)
+            {
+                c.Tag ??= "";
+                c.History ??= "";
+                c.Ideology ??= "";
+                c.ExtraScript ??= "";
+                c.Ideas = (c.Ideas ?? new()).Where(i => i != null).ToList();
+                c.Focuses = (c.Focuses ?? new()).Where(f => f != null).ToList();
+            }
+            project.Scenarios.Add(s);
+        }
+
         foreach (var file in dto.ProtectedFiles ?? new List<string>())
             project.ProtectedFiles.Add(file);
 
+        project.ReplacePaths.AddRange((dto.ReplacePaths ?? new()).Where(p => p != null));
         project.Languages.AddRange((dto.Languages ?? new()).Where(GameLanguages.IsOther).Distinct());
         foreach (var (key, text) in dto.CustomTexts ?? new())
             project.CustomTexts[key] = text ?? "";

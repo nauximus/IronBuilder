@@ -35,7 +35,10 @@ public static class NavigationCatalog
                         ? Placeholder("map-editor", "Map Editor", "Maps, state owners, cores")
                         : new NavPage("map-editor", "Map Editor", "Maps, state owners, cores",
                             new MapEditorViewModel(project)),
-                    Placeholder("game-setup", "Game setup", "Scenarios & featured countries"),
+                    project is null
+                        ? Placeholder("game-setup", "Game setup", "Scenarios & featured countries")
+                        : new NavPage("game-setup", "Game setup", "Scenarios & featured countries",
+                            new GameSetupViewModel(project)),
                     Placeholder("generic-content", "Generic content", "Fallback names & countries")
                 }),
                 new NavSection("Politics", new[]

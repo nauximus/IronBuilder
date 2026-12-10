@@ -50,12 +50,20 @@ public static class ModImporter
         };
 
         if (descriptor != null)
+        {
             project.Tags.AddRange(descriptor.Tags);
+
+            // hiding the game's scenarios is a setting of the project's own
+            project.ReplacePaths.AddRange(descriptor.ReplacePaths.Distinct()
+                .Where(p => p != ScenarioExporter.BookmarkFolder && ImportedMod.IsValidPath(p)));
+        }
         
         CountryImporter.Import(folder, project, warnings);
         ImportFocusFiles(folder, project, warnings);
         project.EnsureCountriesForTrees();
+        var scenarioKeys = ScenarioImporter.Import(folder, project, descriptor?.ReplacePaths.Contains(ScenarioExporter.BookmarkFolder) == true, warnings);
         LocalisationImporter.Import(folder, project, warnings);
+        ScenarioImporter.MoveTexts(project, scenarioKeys);
 
         return new ImportResult(project, warnings);
     }

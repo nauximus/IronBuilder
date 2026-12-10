@@ -1,0 +1,224 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:vm="using:HOI4Builder.App.ViewModels"
+      xmlns:v="using:HOI4Builder.App.Views"
+      x:Class="HOI4Builder.App.Views.GameSetupView"
+      x:DataType="vm:GameSetupViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="Grid.field">
+            <Setter Property="Margin" Value="0,2" />
+        </Style>
+        <Style Selector="Grid.field > TextBlock.hint">
+            <Setter Property="Margin" Value="8,0,0,0" />
+        </Style>
+        <Style Selector="TextBox.code">
+            <Setter Property="FontFamily" Value="Cascadia Mono,Consolas,DejaVu Sans Mono,monospace" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextWrapping" Value="NoWrap" />
+            <Setter Property="AcceptsReturn" Value="True" />
+            <Setter Property="AcceptsTab" Value="True" />
+        </Style>
+        <Style Selector="Button.small">
+            <Setter Property="Padding" Value="4,0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="FontSize" Value="11" />
+        </Style>
+        <Style Selector="Button.wide">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+        </Style>
+    </UserControl.Styles>
+    <UserControl.DataTemplates>
+        <DataTemplate x:DataType="vm:SuggestOption">
+            <Grid ColumnDefinitions="Auto,*">
+                <TextBlock Text="{Binding Key}" />
+                <TextBlock Grid.Column="1" Classes="hint" Margin="8,0,0,0" TextWrapping="NoWrap" Text="{Binding Info}" />
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:DataType="vm:ShownItem">
+            <Grid ColumnDefinitions="*,Auto,Auto">
+                <TextBlock Text="{Binding Id}" ToolTip.Tip="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <Button Grid.Column="1" Classes="small" Content="▲" ToolTip.Tip="Move up"
+                        Command="{Binding Owner.MoveItemUpCommand}" CommandParameter="{Binding}" />
+                <Button Grid.Column="2" Classes="small" Content="✕" ToolTip.Tip="Stop showing it"
+                        Command="{Binding Owner.RemoveItemCommand}" CommandParameter="{Binding}" />
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:DataType="vm:FeaturedEditorViewModel">
+            <StackPanel>
+                <StackPanel IsVisible="{Binding IsCountry}">
+                    <Grid Classes="field" ColumnDefinitions="90,150,*">
+                        <TextBlock Classes="form-label" Text="Country" />
+                        <v:SuggestBox Grid.Column="1" ItemsSource="{Binding CountryOptions}" Value="{Binding Tag}" HorizontalAlignment="Stretch" />
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10" Margin="10,0,0,0">
+                            <RadioButton Content="Major" IsChecked="{Binding IsMajor}" ToolTip.Tip="One of the large entries in the row of majors" />
+                            <RadioButton Content="Minor" IsChecked="{Binding IsMinor}" ToolTip.Tip="In the list of smaller countries" />
+                        </StackPanel>
+                    </Grid>
+                    <Grid Classes="field" ColumnDefinitions="90,150,*">
+                        <TextBlock Classes="form-label" Text="Ideology" />
+                        <v:SuggestBox Grid.Column="1" ItemsSource="{Binding IdeologyOptions}" Value="{Binding Ideology}" HorizontalAlignment="Stretch" />
+                    </Grid>
+                </StackPanel>
+                <Grid Classes="field" ColumnDefinitions="90,*">
+                    <TextBlock Classes="form-label" Text="History" VerticalAlignment="Top" Margin="0,4,8,0" />
+                    <TextBox Grid.Column="1" MinHeight="84" MaxHeight="160" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top"
+                             Text="{Binding History, UpdateSourceTrigger=LostFocus}" PlaceholderText="The text shown when the country is picked." />
+                </Grid>
+                <Grid IsVisible="{Binding IsCountry}" ColumnDefinitions="*,12,*" Margin="0,6,0,0">
+                    <StackPanel Spacing="2">
+                        <TextBlock Classes="section-heading" Text="National spirits shown" />
+                        <ItemsControl ItemsSource="{Binding IdeaItems}" />
+                        <v:SuggestBox ItemsSource="{Binding IdeaOptions}" Value="{Binding AddIdea}" HorizontalAlignment="Stretch" PlaceholderText="add a spirit" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Spacing="2">
+                        <TextBlock Classes="section-heading" Text="Focuses shown" />
+                        <ItemsControl ItemsSource="{Binding FocusItems}" />
+                        <v:SuggestBox ItemsSource="{Binding FocusOptions}" Value="{Binding AddFocus}" HorizontalAlignment="Stretch" PlaceholderText="add a focus" />
+                    </StackPanel>
+                </Grid>
+                <TextBlock Classes="hint" Margin="0,2,0,0" IsVisible="{Binding IsCountry}" Text="The game shows up to three or so of each. They are only shown: giving spirits is done on the country's own pages." />
+                <TextBlock Classes="section-heading" Text="Advanced script" Margin="0,8,0,2" />
+                <TextBox Classes="code" MinHeight="46" MaxHeight="140" Text="{Binding ExtraScript, UpdateSourceTrigger=LostFocus}"
+                         PlaceholderText="required_dlc = { &quot;La Resistance&quot; }" ToolTip.Tip="Anything else for its block: version, required_dlc, available, label..." />
+                <TextBlock Classes="error" Text="{Binding ExtraError}" IsVisible="{Binding ExtraError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:DataType="vm:ScenarioEditorViewModel">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Bottom" Classes="error" Margin="8,0" Text="{Binding Error}" IsVisible="{Binding HasError}" />
+                <TabControl SelectedIndex="{Binding $parent[UserControl].((vm:GameSetupViewModel)DataContext).Tab, Mode=TwoWay}">
+                    <TabItem Header="Scenario">
+                        <ScrollViewer>
+                            <StackPanel Margin="8" MaxWidth="700" HorizontalAlignment="Left">
+                                <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                    <TextBlock Classes="form-label" Text="Name" />
+                                    <TextBox Grid.Column="1" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" />
+                                </Grid>
+                                <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                    <TextBlock Classes="form-label" Text="Id" />
+                                    <TextBox Grid.Column="1" Text="{Binding Id, UpdateSourceTrigger=LostFocus}" />
+                                    <TextBlock Grid.Column="2" Classes="hint" Text="The start of its text keys." />
+                                </Grid>
+                                <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                    <TextBlock Classes="form-label" Text="Start date" />
+                                    <TextBox Grid.Column="1" Width="120" HorizontalAlignment="Left" Text="{Binding Date, UpdateSourceTrigger=LostFocus}" PlaceholderText="1936.1.1.12" />
+                                    <TextBlock Grid.Column="2" Classes="hint" Text="year.month.day.hour" />
+                                </Grid>
+                                <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                    <TextBlock Classes="form-label" Text="Default country" />
+                                    <v:SuggestBox Grid.Column="1" ItemsSource="{Binding CountryOptions}" Value="{Binding DefaultCountry}" HorizontalAlignment="Stretch" PlaceholderText="the first featured country" />
+                                </Grid>
+                                <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                    <CheckBox Grid.Column="1" Content="Default scenario" IsChecked="{Binding IsDefault}" />
+                                    <TextBlock Grid.Column="2" Classes="hint" Text="{Binding DefaultHint}" />
+                                </Grid>
+                                <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                    <TextBlock Classes="form-label" Text="Picture" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                    <StackPanel Grid.Column="1">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <v:SuggestBox ItemsSource="{Binding PictureOptions}" Value="{Binding Picture}" HorizontalAlignment="Stretch"
+                                                          PlaceholderText="click to list the game's pictures" ToolTip.Tip="{Binding Picture}" />
+                                            <Button Grid.Column="1" Content="..." Click="OnBrowse" Padding="8,0" Margin="4,0,0,0" ToolTip.Tip="Choose an image (.dds, .png or .tga)" />
+                                        </Grid>
+                                        <Border MaxWidth="260" MaxHeight="120" Margin="0,4,0,0" HorizontalAlignment="Left" IsVisible="{Binding HasPictureImage}"
+                                                Background="{DynamicResource SystemControlBackgroundBaseLowBrush}" CornerRadius="3" Padding="3">
+                                            <Image Source="{Binding PictureImage}" Stretch="Uniform" StretchDirection="DownOnly" />
+                                        </Border>
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="2" Classes="hint" VerticalAlignment="Top" Margin="8,6,0,0" Text="{Binding PictureHint}" />
+                                </Grid>
+                                <Grid Classes="field" ColumnDefinitions="120,*">
+                                    <TextBlock Classes="form-label" Text="Description" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                    <TextBox Grid.Column="1" MinHeight="80" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top"
+                                             Text="{Binding Description, UpdateSourceTrigger=LostFocus}" PlaceholderText="What the world looks like on that day." />
+                                </Grid>
+                                <TextBlock Classes="hint" Margin="120,6,0,0" Text="A later start only moves the date. Countries and states start as set up on their pages, plus any dated lines (1939.1.1 = { ... }) in their history that fall before the start." />
+                            </StackPanel>
+                        </ScrollViewer>
+                    </TabItem>
+                    <TabItem Header="Featured countries">
+                        <Grid ColumnDefinitions="210,*" Margin="8">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Bottom" Spacing="4" Margin="0,6,0,0">
+                                    <v:SuggestBox ItemsSource="{Binding CountryOptions}" Value="{Binding AddTag}" HorizontalAlignment="Stretch" PlaceholderText="add a country" />
+                                    <Button Classes="wide" Content="Add 'other countries'" Command="{Binding AddOtherCommand}" IsVisible="{Binding HasNoOther}"
+                                            ToolTip.Tip="The entry for picking any country that isn't listed" />
+                                    <Grid ColumnDefinitions="*,4,*,4,2*">
+                                        <Button Classes="wide" Content="▲" Command="{Binding MoveUpCommand}" ToolTip.Tip="Move up" />
+                                        <Button Grid.Column="2" Classes="wide" Content="▼" Command="{Binding MoveDownCommand}" ToolTip.Tip="Move down" />
+                                        <Button Grid.Column="4" Classes="wide" Content="Remove" Command="{Binding RemoveCommand}" />
+                                    </Grid>
+                                </StackPanel>
+                                <ListBox ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:FeaturedRow">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Subtitle}" Classes="hint" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </DockPanel>
+                            <TextBlock Grid.Column="1" Margin="12,4" VerticalAlignment="Top" Classes="hint" FontSize="13" IsVisible="{Binding HasNoCountry}"
+                                       Text="Add the countries to show on the scenario's screen. Majors make the top row, minors the list under it." />
+                            <ScrollViewer Grid.Column="1" IsVisible="{Binding HasCountry}">
+                                <ContentControl Margin="12,0,12,8" MaxWidth="640" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Content="{Binding Featured}" />
+                            </ScrollViewer>
+                        </Grid>
+                    </TabItem>
+                    <TabItem Header="Script">
+                        <ScrollViewer>
+                            <StackPanel Margin="8" MaxWidth="700" HorizontalAlignment="Left">
+                                <TextBlock Classes="section-heading" Text="Advanced script" />
+                                <TextBlock Classes="hint" Text="Anything else for the bookmark's block, exported as written." />
+                                <TextBox Classes="code" MinHeight="70" MinWidth="600" Text="{Binding ExtraScript, UpdateSourceTrigger=LostFocus}" PlaceholderText="filters = { new_content continent }" />
+                                <TextBlock Classes="error" Text="{Binding ExtraError}" IsVisible="{Binding ExtraError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                <TextBlock Classes="section-heading" Text="Preview" Margin="0,8,0,2" />
+                                <TextBox Classes="code" IsReadOnly="True" Text="{Binding Preview, Mode=OneWay}" />
+                            </StackPanel>
+                        </ScrollViewer>
+                    </TabItem>
+                </TabControl>
+            </DockPanel>
+        </DataTemplate>
+    </UserControl.DataTemplates>
+
+    <Grid ColumnDefinitions="260,*">
+        <DockPanel Margin="8">
+            <TextBlock DockPanel.Dock="Top" Classes="page-title" Text="Game setup" Margin="0,0,0,6" />
+            <StackPanel DockPanel.Dock="Bottom" Spacing="4" Margin="0,8,0,0">
+                <Grid ColumnDefinitions="*,4,*,4,2*,4,2*">
+                    <Button Classes="wide" Content="▲" Command="{Binding MoveUpCommand}" ToolTip.Tip="Move up" />
+                    <Button Grid.Column="2" Classes="wide" Content="▼" Command="{Binding MoveDownCommand}" ToolTip.Tip="Move down" />
+                    <Button Grid.Column="4" Classes="wide" Content="Duplicate" Padding="2,5" Command="{Binding DuplicateCommand}" />
+                    <Button Grid.Column="6" Classes="wide" Content="Delete" Padding="2,5" Command="{Binding DeleteCommand}" />
+                </Grid>
+                <TextBlock Classes="section-heading" Text="Add scenario" Margin="0,4,0,0" />
+                <TextBox Text="{Binding NewName}" PlaceholderText="Name, e.g. The Long Winter" />
+                <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Sources}" SelectedItem="{Binding NewSource}" />
+                <Button Classes="wide" Content="Add scenario" Command="{Binding AddCommand}" />
+                <CheckBox Content="Hide the game's scenarios" IsChecked="{Binding HideGame}" Margin="0,4,0,0" />
+                <TextBlock Classes="hint" Text="{Binding HideHint}" />
+            </StackPanel>
+            <ListBox ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ScenarioRow">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding Subtitle}" Classes="hint" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+        <Panel Grid.Column="1" Margin="0,8,8,8">
+            <TextBlock Margin="8" Classes="hint" FontSize="13" IsVisible="{Binding HasNoScenario}" VerticalAlignment="Top"
+                       Text="Scenarios are the start dates on the new-game screen. Add one with the form on the left, blank or as a copy of one of the game's." />
+            <ContentControl Content="{Binding Editor}" IsVisible="{Binding HasScenario}" />
+        </Panel>
+    </Grid>
+</UserControl>
