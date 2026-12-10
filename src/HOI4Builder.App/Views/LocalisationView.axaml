@@ -1,0 +1,111 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:vm="using:HOI4Builder.App.ViewModels"
+      x:Class="HOI4Builder.App.Views.LocalisationView"
+      x:DataType="vm:LocalisationViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="ListBox.table ListBoxItem">
+            <Setter Property="Padding" Value="8,2" />
+            <Setter Property="MinHeight" Value="0" />
+        </Style>
+        <Style Selector="ListBox.table TextBlock">
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            <Setter Property="Margin" Value="0,0,10,0" />
+        </Style>
+        <Style Selector="ListBox.languages ListBoxItem">
+            <Setter Property="Padding" Value="4,0" />
+            <Setter Property="MinHeight" Value="0" />
+        </Style>
+    </UserControl.Styles>
+
+    <Grid ColumnDefinitions="270,*">
+        <DockPanel Grid.Column="0" Margin="8">
+            <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,10">
+                <TextBlock Classes="page-title" Text="Localisation" />
+                <TextBox Text="{Binding Filter}" PlaceholderText="Search keys and texts" />
+                <Grid ColumnDefinitions="*,4,*">
+                    <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Static vm:LocalisationViewModel.KindNames}" SelectedIndex="{Binding Kind}" />
+                    <ComboBox Grid.Column="2" HorizontalAlignment="Stretch" ItemsSource="{x:Static vm:LocalisationViewModel.ShowNames}" SelectedIndex="{Binding Show}" />
+                </Grid>
+                <TextBlock Classes="hint" Text="{Binding CountText}" />
+            </StackPanel>
+
+            <StackPanel DockPanel.Dock="Bottom" Spacing="4" Margin="0,8,0,0">
+                <TextBlock Classes="section-heading" Text="Custom keys" />
+                <TextBlock Classes="hint" Text="For script that refers to a text key of its own." />
+                <TextBox Text="{Binding NewKey}" PlaceholderText="Key, e.g. my_mod_tooltip" />
+                <Grid ColumnDefinitions="*,4,*">
+                    <Button Content="Add key" Command="{Binding AddCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                    <Button Grid.Column="2" Content="Delete key" Command="{Binding DeleteCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                </Grid>
+                <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" />
+            </StackPanel>
+
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Classes="section-heading" Text="Languages" />
+                <TextBlock DockPanel.Dock="Top" Classes="hint" Margin="0,0,0,4" Text="English is always exported. Tick the others to export them; click one to translate to it." />
+                <ListBox Classes="languages" ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage}" VerticalAlignment="Top">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:LanguageRow">
+                            <Grid ColumnDefinitions="Auto,*,44,Auto" ToolTip.Tip="{Binding Tip}">
+                                <CheckBox IsChecked="{Binding IsOn}" MinWidth="0" />
+                                <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <ProgressBar Grid.Column="2" MinWidth="0" Value="{Binding Percent}" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="3" Classes="hint" Text="{Binding Coverage}" Margin="6,0,0,0" MinWidth="44" TextAlignment="Right" TextWrapping="NoWrap" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </DockPanel>
+
+        <Grid Grid.Column="1" Margin="0,8,8,8" RowDefinitions="Auto,*,Auto">
+            <Grid ColumnDefinitions="3*,90,4*,4*" Margin="8,0,8,4">
+                <TextBlock Classes="column-header" Text="Key" />
+                <TextBlock Grid.Column="1" Classes="column-header" Text="Kind" />
+                <TextBlock Grid.Column="2" Classes="column-header" Text="English" />
+                <TextBlock Grid.Column="3" Classes="column-header" Text="{Binding LanguageName}" />
+            </Grid>
+
+            <ListBox Grid.Row="1" Classes="table" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}"
+                  ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:LocalisationRow">
+                        <Grid ColumnDefinitions="3*,90,4*,4*">
+                            <TextBlock Text="{Binding Text.Key}" ToolTip.Tip="{Binding Text.OwnerName}" />
+                            <TextBlock Grid.Column="1" Text="{Binding KindName}" Opacity="0.6" />
+                            <TextBlock Grid.Column="2" Text="{Binding EnglishLine}" Opacity="{Binding EnglishOpacity}" />
+                            <TextBlock Grid.Column="3" Text="{Binding TranslationLine}" />
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+
+            <StackPanel Grid.Row="2" Margin="8,8,8,0" Spacing="4" IsVisible="{Binding HasRow}">
+                <Grid ColumnDefinitions="Auto,360,*,Auto,Auto">
+                    <TextBlock Classes="form-label" Text="Key" />
+                    <TextBlock Grid.Column="1" Text="{Binding SelectedRow.Text.Key}" FontWeight="Bold" VerticalAlignment="Center" IsVisible="{Binding SelectedRow.IsNotCustom}" TextTrimming="CharacterEllipsis" />
+                    <TextBox Grid.Column="1" Text="{Binding SelectedRow.Key, UpdateSourceTrigger=LostFocus}" FontWeight="Bold" IsVisible="{Binding SelectedRow.IsCustom}" />
+                    <TextBlock Grid.Column="2" Classes="hint" Margin="8,0" Text="{Binding SelectedRow.Text.OwnerName}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                    <Button Grid.Column="3" Content="Open its page" Command="{Binding OpenCommand}" Margin="0,0,4,0" ToolTip.Tip="Shows the item this text belongs to" />
+                    <Button Grid.Column="4" Content="Next" Command="{Binding NextCommand}" ToolTip.Tip="Selects the next text in the list" />
+                </Grid>
+                <Grid ColumnDefinitions="*,8,*">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="English" />
+                        <TextBox Text="{Binding SelectedRow.English, UpdateSourceTrigger=LostFocus}" IsReadOnly="{Binding SelectedRow.IsReadOnly}"
+                              Height="84" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" />
+                        <TextBlock Classes="hint" Text="{Binding SelectedRow.EnglishHint}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Spacing="2">
+                        <TextBlock Text="{Binding LanguageName}" />
+                        <TextBox Text="{Binding SelectedRow.Translation, UpdateSourceTrigger=LostFocus}"
+                              Height="84" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" />
+                        <TextBlock Classes="hint" Text="{Binding LanguageNote}" />
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</UserControl>

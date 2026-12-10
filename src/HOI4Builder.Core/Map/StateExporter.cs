@@ -72,7 +72,7 @@ public static class StateExporter
     }
 
     // The relative path of the localisation file holding new states' names.
-    public static string NameFilePath(ModProject project) => $"localisation/english/{project.ModId}_states_l_english.yml";
+    public static string NameFilePath(ModProject project) => LocalisationText.PathFor(project, "states");
 
     private static ExportFile NewStateFile(ModProject project, NewState state, List<int> provinces, List<string> warnings)
     {
@@ -97,13 +97,11 @@ public static class StateExporter
         return new ExportFile($"history/states/{state.FileName}", text, false);
     }
 
-    private static ExportFile NameFile(ModProject project)
-    {
-        var lines = new List<string> { "l_english:" };
-        foreach (var s in project.MapEdits.NewStates.Values.OrderBy(s => s.Id))
-            lines.Add($" {s.NameKey}:0 \"{s.Name.Replace("\"", "'")}\"");
-        return new ExportFile(NameFilePath(project), string.Join("\n", lines) + "\n", true);
-    }
+    public static TextGroup Texts(ModProject project) =>
+        new("states", false, project.MapEdits.NewStates.Values.OrderBy(s => s.Id).Select(s => ModTexts.Of(project, s)).ToList());
+
+    private static ExportFile NameFile(ModProject project) =>
+        new(NameFilePath(project), LocalisationText.English(Texts(project).Texts)!, true);
 
     // Victory points and province buildings (in the written file) that name a province the state does not have.
     private static void WarnAboutLeftBehind(StateInfo state, string written, IReadOnlyList<int> provinces, List<string> warnings)

@@ -55,6 +55,7 @@ public static class ModImporter
         CountryImporter.Import(folder, project, warnings);
         ImportFocusFiles(folder, project, warnings);
         project.EnsureCountriesForTrees();
+        LocalisationImporter.Import(folder, project, warnings);
 
         return new ImportResult(project, warnings);
     }

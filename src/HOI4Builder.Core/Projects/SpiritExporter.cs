@@ -14,7 +14,7 @@ namespace HOI4Builder.Core.Projects;
 public static class SpiritExporter
 {
     public static string IdeasPath(ModProject project) => $"common/ideas/{project.ModId}_ideas.txt";
-    public static string LocalisationPath(ModProject project) => $"localisation/english/{project.ModId}_ideas_l_english.yml";
+    public static string LocalisationPath(ModProject project) => LocalisationText.PathFor(project, "ideas");
     public static string GfxPath(ModProject project) => $"interface/{project.ModId}_ideas.gfx";
     public static string OnActionsPath(ModProject project) => $"common/on_actions/{project.ModId}_spirits.txt";
 
@@ -68,7 +68,7 @@ public static class SpiritExporter
         if (spirits.Count > 0)
         {
             files.Add(new ExportFile(IdeasPath(project), BuildIdeas(spirits, project, warnings), false));
-            if (BuildLocalisation(spirits) is { } loc)
+            if (LocalisationText.English(spirits.SelectMany(ModTexts.Of)) is { } loc)
                 files.Add(new ExportFile(LocalisationPath(project), loc, true));
             if (BuildGfx(project, spirits) is { } gfx)
                 files.Add(new ExportFile(GfxPath(project), gfx, false));
@@ -163,18 +163,7 @@ public static class SpiritExporter
         return sb.ToString();
     }
 
-    private static string? BuildLocalisation(IEnumerable<NationalSpirit> spirits)
-    {
-        var lines = new List<string> { "l_english:" };
-        foreach (var s in spirits)
-        {
-            if (!Blank(s.Name))
-                lines.Add($" {s.Id}:0 \"{Loc(s.Name)}\"");
-            if (!Blank(s.Description))
-                lines.Add($" {s.Id}_desc:0 \"{Loc(s.Description)}\"");
-        }
-        return lines.Count == 1 ? null : string.Join("\n", lines) + "\n";
-    }
+    public static TextGroup Texts(ModProject project) => new("ideas", false, Exportable(project).SelectMany(ModTexts.Of).ToList());
 
     private static string? BuildGfx(ModProject project, IEnumerable<NationalSpirit> spirits)
     {
@@ -241,6 +230,4 @@ public static class SpiritExporter
 
     private static bool Blank(string? text) => string.IsNullOrWhiteSpace(text);
 
-    private static string Loc(string text) =>
-        text.Trim().Replace("\r\n", "\n").Replace("\n", "\\n").Replace("\"", "\\\"");
 }

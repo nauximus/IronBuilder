@@ -46,6 +46,9 @@ internal sealed class ProjectDto
     public List<StateEditDto>? StateEdits { get; set; }
     public List<StateDetailDto>? StateDetails { get; set; }
     public MapEditsDto? MapEdits { get; set; }
+    public List<string>? Languages { get; set; }
+    public Dictionary<string, string>? CustomTexts { get; set; }
+    public Dictionary<string, Dictionary<string, string>>? Translations { get; set; }   // language -> key -> text
 }
 
 internal sealed class MapEditsDto
@@ -222,6 +225,10 @@ public static class ProjectFile
             Events = project.Events.Count == 0 ? null : project.Events.Select(e => ToDto(e, e.Kind, e.Options)).ToList(),
             FocusTrees = new List<TreeDto>(),
             ProtectedFiles = project.ProtectedFiles.OrderBy(f => f, StringComparer.Ordinal).ToList(),
+            Languages = project.Languages.Count == 0 ? null : project.Languages.OrderBy(l => l, StringComparer.Ordinal).ToList(),
+            CustomTexts = project.CustomTexts.Count == 0 ? null : Sorted(project.CustomTexts),
+            Translations = project.Translations.Values.All(t => t.Count == 0) ? null
+                : project.Translations.Where(t => t.Value.Count > 0).OrderBy(t => t.Key, StringComparer.Ordinal).ToDictionary(t => t.Key, t => Sorted(t.Value)),
             MapEdits = project.MapEdits.IsEmpty ? null : ToDto(project.MapEdits),
             StateEdits = project.StateEdits.OrderBy(e => e.Key).Select(e => new StateEditDto
             {
@@ -265,6 +272,9 @@ public static class ProjectFile
 
         return JsonSerializer.Serialize(dto, JsonOptions);
     }
+
+    private static Dictionary<string, string> Sorted(Dictionary<string, string> texts) =>
+        texts.OrderBy(t => t.Key, StringComparer.Ordinal).ToDictionary(t => t.Key, t => t.Value);
 
     private static ScriptItemDto ToDto(ScriptItem item, string? kind, IEnumerable<ScriptItem>? items)
     {
@@ -425,6 +435,14 @@ public static class ProjectFile
 
         foreach (var file in dto.ProtectedFiles ?? new List<string>())
             project.ProtectedFiles.Add(file);
+
+        project.Languages.AddRange((dto.Languages ?? new()).Where(GameLanguages.IsOther).Distinct());
+        foreach (var (key, text) in dto.CustomTexts ?? new())
+            project.CustomTexts[key] = text ?? "";
+        foreach (var (language, texts) in dto.Translations ?? new())
+            foreach (var (key, text) in texts ?? new())
+                if (!string.IsNullOrWhiteSpace(text))
+                    project.TranslationsTo(language)[key] = text;
 
         if (dto.MapEdits is { } mapEdits)
             ReadMapEdits(mapEdits, project.MapEdits);

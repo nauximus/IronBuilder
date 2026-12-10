@@ -110,6 +110,9 @@ public partial class MainViewModel : ViewModelBase
             if (FindPage("map-states")?.ViewModel is MapStatesViewModel states)
                 states.OpenOnMapRequested += id => NavigateTo(new HealthTarget(HealthArea.Map, StateId: id));
 
+            if (FindPage("localisation")?.ViewModel is LocalisationViewModel localisation)
+                localisation.NavigateRequested += NavigateTo;
+
             SelectedPage = Modes
                 .SelectMany(m => m.Sections)
                 .SelectMany(s => s.Pages)
@@ -194,6 +197,7 @@ public partial class MainViewModel : ViewModelBase
             HealthArea.Spirit => "national-spirits",
             HealthArea.Decision => "decisions",
             HealthArea.Event => "events",
+            HealthArea.Localisation => "localisation",
             _ => "overview",
         };
 
@@ -218,6 +222,9 @@ public partial class MainViewModel : ViewModelBase
 
         if (target.EventId is { } eventId && page.ViewModel is EventsViewModel events)
             events.Select(eventId);
+
+        if (target.TextKey is { } textKey && page.ViewModel is LocalisationViewModel texts)
+            texts.Select(textKey);
 
         if (target.Area == HealthArea.Map && page.ViewModel is MapEditorViewModel map)
             map.ShowIssue(target.StateId, target.CountryTag);

@@ -87,7 +87,10 @@ public static class NavigationCatalog
                 }),
                 new NavSection("Project files", new[]
                 {
-                    Placeholder("localisation", "Localisation", "Translation table & languages"),
+                    project is null
+                        ? Placeholder("localisation", "Localisation", "Translation table & languages")
+                        : new NavPage("localisation", "Localisation", "Translation table & languages",
+                            new LocalisationViewModel(project)),
                     Placeholder("mod-files", "Mod files", "Create, edit & preserve every file"),
                     Placeholder("coverage-matrix", "Coverage matrix", "Supported & missing"),
                 }),

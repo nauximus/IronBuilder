@@ -83,7 +83,25 @@ public sealed class ModProject
     // changes to the map itself: province shapes, new provinces, terrain
     public MapEdits MapEdits { get; } = new();
 
+    // texts with keys no item has, for script that refers to its own keys: key -> English
+    public Dictionary<string, string> CustomTexts { get; } = new(StringComparer.Ordinal);
+
+    // the languages besides English that export writes
+    public List<string> Languages { get; } = new();
+
+    // language -> key -> text; may hold languages that are turned off
+    public Dictionary<string, Dictionary<string, string>> Translations { get; } = new(StringComparer.Ordinal);
+
+    public Dictionary<string, string> TranslationsTo(string language)
+    {
+        if (!Translations.TryGetValue(language, out var texts))
+            Translations[language] = texts = new Dictionary<string, string>(StringComparer.Ordinal);
+        return texts;
+    }
+
     public UndoStack History { get; } = new();
+
+    public ModProject() => History.Wrap = command => new TranslationKeeper(this, command);
 
     public static ModProject CreateNew(string name, string modId, string gameVersion, string? exportFolder)
     {

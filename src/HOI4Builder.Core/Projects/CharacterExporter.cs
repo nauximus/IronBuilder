@@ -19,11 +19,11 @@ namespace HOI4Builder.Core.Projects;
 public static class CharacterExporter
 {
     public static string LocalisationPath(ModProject project) =>
-        $"localisation/english/{project.ModId}_characters_l_english.yml";
+        LocalisationText.PathFor(project, "characters");
 
     // renamed characters imported from the game: their name keys already exist in the game
     public static string ReplaceLocalisationPath(ModProject project) =>
-        $"localisation/english/replace/{project.ModId}_characters_l_english.yml";
+        LocalisationText.PathFor(project, "characters", replace: true);
 
     // characters that export writes: a usable id and owner, and at least one role
     public static string OnActionsPath(ModProject project) =>
@@ -84,11 +84,11 @@ public static class CharacterExporter
         if (BuildOnActions(project, existingTags) is { } onActions)
             files.Add(new ExportFile(OnActionsPath(project), onActions, false));
 
-        var loc = BuildLocalisation(project, replace: false);
+        var loc = LocalisationText.English(Texts(project, replace: false).Texts);
         if (loc != null)
             files.Add(new ExportFile(LocalisationPath(project), loc, true));
 
-        var replaceLoc = BuildLocalisation(project, replace: true);
+        var replaceLoc = LocalisationText.English(Texts(project, replace: true).Texts);
         if (replaceLoc != null)
             files.Add(new ExportFile(ReplaceLocalisationPath(project), replaceLoc, true));
 
@@ -306,13 +306,6 @@ public static class CharacterExporter
         return $"\"{text.Replace("\"", "")}\"";
     }
 
-    // a game character renamed in the editor, whose name is a localisation key
-    private static bool NeedsReplaceLocalisation(Character c) =>
-        c.IsFromGame && GameLists.IsScriptId(NameKeyOf(c)) && !Blank(c.Name) && c.Name != c.GameName;
-
-    // the localisation key of a game character's name
-    private static string NameKeyOf(Character c) => Blank(c.NameKey) ? c.Id : c.NameKey;
-
     // script the editor does not model, indented to sit inside the block
     private static void WriteExtra(StringBuilder sb, string script, int depth, string what, List<string> warnings)
     {
@@ -350,23 +343,12 @@ public static class CharacterExporter
         return null;
     }
 
-    private static string? BuildLocalisation(ModProject project, bool replace)
-    {
-        var lines = new List<string> { "l_english:" };
-        foreach (var c in project.Characters.Where(IsExportable).GroupBy(c => c.Id).Select(g => g.First())
-                     .OrderBy(c => c.CountryTag, StringComparer.Ordinal))
-        {
-            if (!replace && !c.IsFromGame && !Blank(c.Name))
-                lines.Add($" {c.Id}:0 \"{Loc(c.Name)}\"");
-            else if (replace && NeedsReplaceLocalisation(c))
-                lines.Add($" {NameKeyOf(c)}:0 \"{Loc(c.Name)}\"");
-        }
-
-        return lines.Count == 1 ? null : string.Join("\n", lines) + "\n";
-    }
+    // names of the mod's own characters, or the game characters' that the project may change
+    public static TextGroup Texts(ModProject project, bool replace) => new("characters", replace,
+        project.Characters.Where(IsExportable).GroupBy(c => c.Id).Select(g => g.First())
+            .OrderBy(c => c.CountryTag, StringComparer.Ordinal)
+            .Select(ModTexts.Of).OfType<ModText>().Where(t => t.IsGame == replace).ToList());
 
     private static bool Blank(string? text) => string.IsNullOrWhiteSpace(text);
 
-    private static string Loc(string text) =>
-        text.Trim().Replace("\r\n", "\n").Replace("\n", "\\n").Replace("\"", "\\\"");
 }

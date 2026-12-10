@@ -89,13 +89,8 @@ public static class IdeologyExporter
     {
         var files = new List<ExportFile>();
 
-        // In the game: compared with the game's own definition. Without an install folder the
-        // built-in ids count as the game's. A built-in id the project only knows by id (bare)
-        // and the game doesn't have is nothing to write.
-        bool InGame(string id) => game is null ? IdeologyGroup.VanillaIds.Contains(id) : game.Find(id) is not null;
-
-        var own = project.Ideologies.Where(g => !InGame(g.Id) && !(g.IsVanilla && g.IsBare)).ToList();
-        var baseInProject = project.Ideologies.Where(g => InGame(g.Id)).ToList();
+        var own = project.Ideologies.Where(g => IsOwn(g, game)).ToList();
+        var baseInProject = project.Ideologies.Where(g => InGame(g.Id, game)).ToList();
 
         var changed = new List<string>();
         if (game is not null)
@@ -149,13 +144,12 @@ public static class IdeologyExporter
 
         if (own.Count > 0)
         {
-            files.Add(new ExportFile($"localisation/english/{project.ModId}_ideologies_l_english.yml",
-                BuildOwnLocalisation(own), true));
+            files.Add(new ExportFile(OwnTextsPath(project), LocalisationText.English(OwnTexts(own))!, true));
         }
 
-        if (game is not null && BuildReplacedLocalisation(baseInProject, game) is { } replaced)
+        if (game is not null && LocalisationText.English(GameTexts(baseInProject, game)) is { } replaced)
         {
-            files.Add(new ExportFile($"localisation/english/replace/{project.ModId}_ideologies_l_english.yml",
+            files.Add(new ExportFile(LocalisationText.PathFor(project, "ideologies", replace: true),
                 replaced, true));
         }
 
@@ -167,66 +161,32 @@ public static class IdeologyExporter
     {
         $"common/ideologies/{GameFileName}",
         $"common/ideologies/{project.ModId}_ideologies.txt",
-        $"localisation/english/{project.ModId}_ideologies_l_english.yml",
-        $"localisation/english/replace/{project.ModId}_ideologies_l_english.yml",
+        OwnTextsPath(project),
+        LocalisationText.PathFor(project, "ideologies", replace: true),
     };
 
-    private static string BuildOwnLocalisation(IEnumerable<IdeologyGroup> groups)
+    private static string OwnTextsPath(ModProject project) => LocalisationText.PathFor(project, "ideologies");
+
+    // the mod's own ideologies' texts (if their file is among those written), and the game's ideologies'
+    public static IEnumerable<TextGroup> Texts(ModProject project, GameIdeologies? game, IReadOnlyList<ExportFile> written)
     {
-        var lines = new List<string> { "l_english:" };
-        foreach (var g in groups)
-        {
-            var name = Blank(g.Name) ? g.Id : g.Name;
-            var noun = Blank(g.Noun) ? name : g.Noun;
-
-            Line(lines, g.Id, name);
-            Line(lines, g.Id + "_noun", noun);
-            if (!Blank(g.Description))
-                Line(lines, g.Id + "_desc", g.Description);
-
-            // the game shows these for the ideology's drift and acceptance modifiers
-            Line(lines, g.Id + "_drift", $"Daily {noun} Support");
-            Line(lines, g.Id + "_acceptance", $"Acceptance of {name} Diplomacy");
-
-            foreach (var s in g.SubIdeologies)
-            {
-                Line(lines, s.Id, Blank(s.Name) ? s.Id : s.Name);
-                if (!Blank(s.Description))
-                    Line(lines, s.Id + "_desc", s.Description);
-            }
-        }
-
-        return string.Join("\n", lines) + "\n";
+        if (written.Any(f => f.RelativePath == OwnTextsPath(project)))
+            yield return new TextGroup("ideologies", false, OwnTexts(project.Ideologies.Where(g => IsOwn(g, game))));
+        if (game != null)
+            yield return new TextGroup("ideologies", true, GameTexts(project.Ideologies.Where(g => InGame(g.Id, game)), game));
     }
 
-    // only the texts that differ from the game's; null when there are none
-    private static string? BuildReplacedLocalisation(IEnumerable<IdeologyGroup> groups, GameIdeologies game)
-    {
-        var lines = new List<string> { "l_english:" };
+    private static List<ModText> OwnTexts(IEnumerable<IdeologyGroup> groups) =>
+        groups.SelectMany(g => ModTexts.Of(g, false, null)).ToList();
 
-        void Changed(string key, string value)
-        {
-            if (!Blank(value) && game.Localisation.GetValueOrDefault(key) != value)
-                Line(lines, key, value);
-        }
+    private static List<ModText> GameTexts(IEnumerable<IdeologyGroup> groups, GameIdeologies game) =>
+        groups.Where(g => !g.IsBare).SelectMany(g => ModTexts.Of(g, true, game.Localisation)).ToList();
 
-        foreach (var g in groups.Where(g => !g.IsBare))
-        {
-            Changed(g.Id, g.Name);
-            Changed(g.Id + "_noun", g.Noun);
-            Changed(g.Id + "_desc", g.Description);
-            foreach (var s in g.SubIdeologies)
-            {
-                Changed(s.Id, s.Name);
-                Changed(s.Id + "_desc", s.Description);
-            }
-        }
+    // In the game: compared with the game's own definition. Without an install folder the
+    // built-in ids count as the game's.
+    private static bool InGame(string id, GameIdeologies? game) => game is null ? IdeologyGroup.VanillaIds.Contains(id) : game.Find(id) is not null;
 
-        return lines.Count == 1 ? null : string.Join("\n", lines) + "\n";
-    }
+    // A built-in id the project only knows by id (bare) and the game doesn't have is nothing to write.
+    private static bool IsOwn(IdeologyGroup g, GameIdeologies? game) => !InGame(g.Id, game) && !(g.IsVanilla && g.IsBare);
 
-    private static void Line(List<string> lines, string key, string text) =>
-        lines.Add($" {key}:0 \"{text.Trim().Replace("\r\n", "\n").Replace("\n", "\\n").Replace("\"", "\\\"")}\"");
-
-    private static bool Blank(string? text) => string.IsNullOrWhiteSpace(text);
 }

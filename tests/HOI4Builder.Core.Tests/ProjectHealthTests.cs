@@ -19,7 +19,7 @@ public sealed class ProjectHealthTests
     {
         var tree = new FocusTree { Id = id, Country = tag is null ? null : CountryAssignment.Build(tag) };
         foreach (var (focusId, x, y) in focuses)
-            tree.Focuses.Add(new Focus { Id = focusId, X = x, Y = y });
+            tree.Focuses.Add(new Focus { Id = focusId, Name = focusId, X = x, Y = y });
         return tree;
     }
 

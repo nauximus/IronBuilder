@@ -74,11 +74,11 @@ public static class ModExporter
             Write(path, PdxWriter.Write(FocusTreeMapper.ToDocument(group)), NoBom);
         }
 
-        var localisation = BuildFocusLocalisation(project);
+        var localisation = LocalisationText.English(FocusTexts(project).Texts);
         if (localisation != null)
         {
             Write(
-                Path.Combine(modFolder, "localisation", "english", project.ModId + "_focuses_l_english.yml"),
+                SafeCombine(modFolder, LocalisationText.PathFor(project, "focuses")),
                 localisation,
                 WithBom);
         }
@@ -179,6 +179,24 @@ public static class ModExporter
             ExportBackup.Move(modFolder, stateNames);
             warnings.Add($"Retired {StateExporter.NameFilePath(project)} (the project has no new states); a copy is in the backup folder.");
         }
+
+        var texts = new List<TextGroup>
+        {
+            CountryExporter.Texts(project, existingTags),
+            CharacterExporter.Texts(project, replace: false),
+            CharacterExporter.Texts(project, replace: true),
+            StateExporter.Texts(project),
+            FocusTexts(project),
+            SpiritExporter.Texts(project),
+            DecisionExporter.Texts(project),
+            EventExporter.Texts(project),
+        };
+        texts.AddRange(IdeologyExporter.Texts(project, gameIdeologies, ideologyFiles));
+        var textFiles = LocalisationExporter.BuildFiles(project, texts, warnings);
+        foreach (var file in textFiles)
+            Write(SafeCombine(modFolder, file.RelativePath), file.Text, file.Utf8Bom ? WithBom : NoBom);
+
+        RetireStaleGeneratedFiles(modFolder, LocalisationExporter.PossibleFiles(project), textFiles, "no text needs it", warnings);
 
         if (mapExport != null)
         {
@@ -307,7 +325,7 @@ public static class ModExporter
 
         // the tag list and localisation have fixed names; they go when no own countries are left
         candidates.Add(SafeCombine(modFolder, $"common/country_tags/{project.ModId}_countries.txt"));
-        candidates.Add(SafeCombine(modFolder, $"localisation/english/{project.ModId}_countries_l_english.yml"));
+        candidates.Add(SafeCombine(modFolder, LocalisationText.PathFor(project, "countries")));
         candidates.Add(SafeCombine(modFolder, CountryNames.FilePath(project)));
 
         foreach (var file in candidates.Where(f => File.Exists(f) && !keep.Contains(Path.GetFullPath(f))))
@@ -437,23 +455,8 @@ public static class ModExporter
 
     private static string Quote(string text) => "\"" + text.Replace("\"", "'") + "\"";
 
-    private static string? BuildFocusLocalisation(ModProject project)
-    {
-        var lines = new List<string> { "l_english:" };
-
-        foreach (var focus in project.FocusTrees.SelectMany(t => t.Focuses))
-        {
-            if (!string.IsNullOrWhiteSpace(focus.Name))
-                lines.Add($" {focus.Id}:0 \"{LocText(focus.Name)}\"");
-
-            if (!string.IsNullOrWhiteSpace(focus.Description))
-                lines.Add($" {focus.Id}_desc:0 \"{LocText(focus.Description)}\"");
-        }
-
-        return lines.Count == 1 ? null : string.Join("\n", lines) + "\n";
-    }
-
-    private static string LocText(string text) => text.Replace("\r\n", "\n").Replace("\n", "\\n");
+    private static TextGroup FocusTexts(ModProject project) => new("focuses", false,
+        project.FocusTrees.SelectMany(t => t.Focuses, (t, f) => ModTexts.Of(t, f)).SelectMany(x => x).ToList());
 
     // a project file is untrusted input. stored path must never lead outside the mod folder.
     private static string SafeCombine(string folder, string relative)

@@ -7,15 +7,6 @@ internal static class ItemExport
 {
     public static string Document(PdxBlock root) => CountryExporter.GeneratedMarker + "\n" + PdxWriter.Write(root);
 
-    public static void AddText(List<string> lines, string key, string text)
-    {
-        if (!string.IsNullOrWhiteSpace(text))
-            lines.Add($" {key}:0 \"{text.Trim().Replace("\r\n", "\n").Replace("\n", "\\n").Replace("\"", "\\\"")}\"");
-    }
-
-    public static string? Localisation(List<string> lines) =>
-        lines.Count == 0 ? null : "l_english:\n" + string.Join("\n", lines) + "\n";
-
     // why the image of an item can't be used, or null
     public static string? ImageProblem(ScriptItem item)
     {
@@ -65,7 +56,7 @@ public static class DecisionExporter
 {
     public static string CategoriesPath(ModProject project) => $"common/decisions/categories/{project.ModId}_categories.txt";
     public static string DecisionsPath(ModProject project) => $"common/decisions/{project.ModId}_decisions.txt";
-    public static string LocalisationPath(ModProject project) => $"localisation/english/{project.ModId}_decisions_l_english.yml";
+    public static string LocalisationPath(ModProject project) => LocalisationText.PathFor(project, "decisions");
     public static string GfxPath(ModProject project) => $"interface/{project.ModId}_decisions.gfx";
 
     public static IEnumerable<string> PossibleFiles(ModProject project) => new[]
@@ -112,6 +103,11 @@ public static class DecisionExporter
     private static IEnumerable<ScriptItem> ExportableItems(ModProject project) => Exportable(project)
         .SelectMany(x => x.Decisions.Concat<ScriptItem>(x.Category.IsGame ? Array.Empty<ScriptItem>() : new ScriptItem[] { x.Category }));
 
+    public static TextGroup Texts(ModProject project) => new("decisions", false, Exportable(project)
+        .SelectMany(x => x.Decisions.SelectMany(d => ModTexts.Of(d, ScriptReferences.TargetOf(x.Category, d)))
+            .Concat(x.Category.IsGame ? [] : ModTexts.Of(x.Category, ScriptReferences.TargetOf(x.Category))))
+        .ToList());
+
     public static IReadOnlyList<ExportFile> BuildFiles(ModProject project, List<string> warnings)
     {
         foreach (var category in project.DecisionCategories)
@@ -142,13 +138,7 @@ public static class DecisionExporter
         if (decisions.Entries.Count > 0)
             files.Add(new ExportFile(DecisionsPath(project), ItemExport.Document(decisions), false));
 
-        var texts = new List<string>();
-        foreach (var item in ExportableItems(project))
-        {
-            ItemExport.AddText(texts, item.Id, item.Name);
-            ItemExport.AddText(texts, item.Id + "_desc", item.Description);
-        }
-        if (ItemExport.Localisation(texts) is { } localisation)
+        if (LocalisationText.English(Texts(project).Texts) is { } localisation)
             files.Add(new ExportFile(LocalisationPath(project), localisation, true));
 
         if (ItemExport.Gfx(ExportableItems(project).Where(ItemExport.HasImage).Select(i => (Sprite(i), ImageTarget(project, i)))) is { } gfx)
@@ -183,7 +173,7 @@ public static class DecisionExporter
 public static class EventExporter
 {
     public static string EventsPath(ModProject project) => $"events/{project.ModId}_events.txt";
-    public static string LocalisationPath(ModProject project) => $"localisation/english/{project.ModId}_events_l_english.yml";
+    public static string LocalisationPath(ModProject project) => LocalisationText.PathFor(project, "events");
     public static string GfxPath(ModProject project) => $"interface/{project.ModId}_events.gfx";
 
     public static IEnumerable<string> PossibleFiles(ModProject project) => new[]
@@ -204,6 +194,8 @@ public static class EventExporter
     private static List<ModEvent> Exportable(ModProject project) =>
         project.Events.Where(e => Problem(project, e) is null).ToList();
 
+    public static TextGroup Texts(ModProject project) => new("events", false, Exportable(project).SelectMany(ModTexts.Of).ToList());
+
     public static IReadOnlyList<ExportFile> BuildFiles(ModProject project, List<string> warnings)
     {
         warnings.AddRange(project.Events.Select(e => Problem(project, e)).OfType<string>());
@@ -221,15 +213,7 @@ public static class EventExporter
             root.Entries.Add(new PdxEntry(e.Kind, Build(e)));
         files.Add(new ExportFile(EventsPath(project), ItemExport.Document(root), false));
 
-        var texts = new List<string>();
-        foreach (var e in events)
-        {
-            ItemExport.AddText(texts, e.Id + ".t", e.Name);
-            ItemExport.AddText(texts, e.Id + ".d", e.Description);
-            for (int i = 0; i < e.Options.Count; i++)
-                ItemExport.AddText(texts, e.OptionKey(i), e.Options[i].Name);
-        }
-        if (ItemExport.Localisation(texts) is { } localisation)
+        if (LocalisationText.English(Texts(project).Texts) is { } localisation)
             files.Add(new ExportFile(LocalisationPath(project), localisation, true));
 
         if (ItemExport.Gfx(events.Where(ItemExport.HasImage).Select(e => (Sprite(e), ImageTarget(project, e)))) is { } gfx)

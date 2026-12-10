@@ -80,8 +80,8 @@ public static class CountryExporter
             files.Add(names);
 
         files.Add(new ExportFile(
-            $"localisation/english/{project.ModId}_countries_l_english.yml",
-            BuildLocalisation(project, own),
+            LocalisationText.PathFor(project, "countries"),
+            LocalisationText.English(Texts(project, existingTags).Texts)!,
             true));
 
         return files;
@@ -319,58 +319,8 @@ public static class CountryExporter
         return sb.ToString();
     }
 
-    private static string BuildLocalisation(ModProject project, IEnumerable<Country> countries)
-    {
-        var lines = new List<string> { "l_english:" };
-
-        foreach (var c in countries)
-        {
-            lines.Add($" {c.Tag}:0 \"{Loc(c.Name)}\"");
-            if (!Blank(c.DefinitieName))
-                lines.Add($" {c.Tag}_DEF:0 \"{Loc(c.DefinitieName)}\"");
-            if (!Blank(c.Adjective))
-                lines.Add($" {c.Tag}_ADJ:0 \"{Loc(c.Adjective)}\"");
-
-            var ideologies = project.Ideologies.Select(i => i.Id)
-                .Concat(c.PartyNames.Keys.OrderBy(k => k, StringComparer.Ordinal))
-                .Concat(c.IdeologyNames.Keys.OrderBy(k => k, StringComparer.Ordinal))
-                .Concat(c.IdeologyDefiniteNames.Keys.OrderBy(k => k, StringComparer.Ordinal))
-                .Concat(c.IdeologyAdjectives.Keys.OrderBy(k => k, StringComparer.Ordinal))
-                .Distinct();
-
-            foreach (var id in ideologies)
-            {
-                // the country's own name while that ideology rules
-                if (c.IdeologyNames.TryGetValue(id, out var countryName) && !Blank(countryName))
-                    lines.Add($" {c.Tag}_{id}:0 \"{Loc(countryName)}\"");
-                if (c.IdeologyDefiniteNames.TryGetValue(id, out var definite) && !Blank(definite))
-                    lines.Add($" {c.Tag}_{id}_DEF:0 \"{Loc(definite)}\"");
-                if (c.IdeologyAdjectives.TryGetValue(id, out var adjective) && !Blank(adjective))
-                    lines.Add($" {c.Tag}_{id}_ADJ:0 \"{Loc(adjective)}\"");
-
-                if (c.PartyNames.TryGetValue(id, out var party))
-                {
-                    if (!Blank(party.Name))
-                        lines.Add($" {c.Tag}_{id}_party:0 \"{Loc(party.Name)}\"");
-                    if (!Blank(party.LongName))
-                        lines.Add($" {c.Tag}_{id}_party_long:0 \"{Loc(party.LongName)}\"");
-                }
-            }
-
-            // cosmetic identities are named by their own id, not the tag
-            foreach (var identity in c.CosmeticIdentities.Where(i => GameLists.IsScriptId(i.Id)))
-            {
-                if (!Blank(identity.DisplayName))
-                    lines.Add($" {identity.Id}:0 \"{Loc(identity.DisplayName)}\"");
-                if (!Blank(identity.DefiniteName))
-                    lines.Add($" {identity.Id}_DEF:0 \"{Loc(identity.DefiniteName)}\"");
-                if (!Blank(identity.Adjective))
-                    lines.Add($" {identity.Id}_ADJ:0 \"{Loc(identity.Adjective)}\"");
-            }
-        }
-
-        return string.Join("\n", lines) + "\n";
-    }
+    public static TextGroup Texts(ModProject project, IReadOnlySet<string> existingTags) =>
+        new("countries", false, OwnCountries(project, existingTags).SelectMany(c => ModTexts.Of(project, c)).ToList());
 
     // true when the country holds anything export would write, compared to a fresh one
     public static bool HasEdits(Country c)

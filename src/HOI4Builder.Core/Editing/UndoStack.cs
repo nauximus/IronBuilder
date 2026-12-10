@@ -51,6 +51,9 @@ public sealed class UndoStack
     // raised after every execute, undo, redo or clear.
     public event Action? Changed;
 
+    // what is executed in place of each command given to Execute
+    public Func<IEditCommand, IEditCommand>? Wrap { get; set; }
+
     public bool CanUndo => _undo.Count > 0;
     public bool CanRedo => _redo.Count > 0;
     public string? UndoDescription => CanUndo ? _undo[^1].Description : null;
@@ -58,6 +61,7 @@ public sealed class UndoStack
 
     public void Execute(IEditCommand command)
     {
+        command = Wrap?.Invoke(command) ?? command;
         command.Do();
         _undo.Add(command);
         _redo.Clear();
