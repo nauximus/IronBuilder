@@ -4,7 +4,7 @@ using HOI4Builder.Core.Map;
 
 namespace HOI4Builder.Core.Projects;
 
-public enum TextKind { Country, Ideology, Character, State, Focus, Spirit, Decision, Event, Scenario, Custom }
+public enum TextKind { Country, Ideology, Character, State, Focus, Spirit, Decision, Event, Scenario, Law, Custom }
 
 // One text the mod shows in the game: its localisation key, what it belongs to and how to change it.
 public sealed class ModText
@@ -101,6 +101,18 @@ public static class ModTexts
         foreach (var s in project.Scenarios)
             foreach (var t in Of(s))
                 yield return t;
+
+        if (project.LawCategories.Any(c => !c.IsGame))
+            yield return LawRow(project);
+        foreach (var category in project.LawCategories)
+        {
+            if (!category.IsGame)
+                foreach (var t in Of(category))
+                    yield return t;
+            foreach (var law in category.Laws)
+                foreach (var t in Of(category, law))
+                    yield return t;
+        }
 
         foreach (var key in project.CustomTexts.Keys.OrderBy(k => k, StringComparer.Ordinal))
             yield return Custom(project, key);
@@ -276,6 +288,38 @@ public static class ModTexts
         foreach (var c in s.Countries)
             yield return Item(c, s.HistoryKey(c), "history", TextKind.Scenario, $"{s.Id}, {c.Tag}", target,
                 () => c.History, v => c.History = v, Scenario.Sets(c.ExtraScript, "history"));
+    }
+
+    public static ModText LawRow(ModProject project) => new()
+    {
+        Key = LawExporter.RowId(project), Kind = TextKind.Law, Owner = "law row", Slot = "name", OwnerName = "Law groups",
+        Target = new HealthTarget(HealthArea.Law), Get = () => project.LawRowName, Set = v => project.LawRowName = v,
+        Optional = project.LawsInGovernmentRow,
+    };
+
+    public static IEnumerable<ModText> Of(LawCategory category)
+    {
+        var target = ProjectLaws.TargetOf(category);
+        string Name() => category.Name.Length > 0 ? category.Name : category.Id;
+
+        // made from the name: the tooltip of an effect that changes the law, and of a modifier of its cost
+        ModText Made(string key, string slot, Func<string> get) => new()
+        {
+            Key = key, Kind = TextKind.Law, Owner = category, Slot = slot, OwnerName = category.Id, Target = target, Get = get, Optional = true,
+        };
+
+        yield return Item(category, category.Id, "name", TextKind.Law, category.Id, target, () => category.Name, v => category.Name = v, false);
+        yield return Made("EFFECT_CHANGE_LAW_" + category.Id, "change", () => $"Change {Name()} to '$NAME|Y$' which grants ($DESC$).");
+        yield return Made(category.Id + "_cost_factor", "cost", () => $"{Name()} Cost");
+    }
+
+    public static IEnumerable<ModText> Of(LawCategory category, Law law)
+    {
+        // a name written in script wins over the one typed in a box
+        var named = law.Body.Find("name") != null;
+        var target = ProjectLaws.TargetOf(category, law);
+        yield return Item(law, law.Id, "name", TextKind.Law, law.Id, target, () => law.Name, v => law.Name = v, named);
+        yield return Item(law, law.Id + "_desc", "description", TextKind.Law, law.Id, target, () => law.Description, v => law.Description = v, named);
     }
 
     private static ModText Item(object owner, string key, string slot, TextKind kind, string ownerName, HealthTarget target,

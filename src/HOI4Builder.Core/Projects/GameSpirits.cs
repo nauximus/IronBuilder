@@ -10,6 +10,9 @@ public sealed record GameSpirit(string Id, string Name, string Picture, string F
     public string Display => Name.Length == 0 || Name == Id ? Id : $"{Name} ({Id})";
 }
 
+// A law the game defines, with its script.
+public sealed record GameLaw(string Id, string Name, PdxBlock Body);
+
 // A modifier key from the game's documentation/modifiers_documentation.md.
 public sealed record GameModifier(string Key, string Categories, string Format);
 
@@ -22,6 +25,8 @@ public static class GameSpirits
         IReadOnlyList<GameSpirit> Spirits,
         IReadOnlyDictionary<string, GameSpirit> ById,
         IReadOnlySet<string> AllIdeaIds,
+        IReadOnlySet<string> Categories,
+        IReadOnlyDictionary<string, IReadOnlyList<GameLaw>> Laws,
         IReadOnlyDictionary<string, string> Sprites,
         IReadOnlyList<GameModifier> Modifiers,
         IReadOnlyDictionary<string, GameModifier> ModifierByKey);
@@ -38,6 +43,14 @@ public static class GameSpirits
     // spirit with the same id would be a duplicate definition
     public static bool HasIdea(string? installFolder, string id) =>
         Load(installFolder) is { } c && c.AllIdeaIds.Contains(id);
+
+    // an idea group the game defines (country, economy, political_advisor, ...)
+    public static bool IsIdeaCategory(string? installFolder, string id) =>
+        Load(installFolder) is { } c && c.Categories.Contains(id);
+
+    // the game's law groups with their laws
+    public static IReadOnlyDictionary<string, IReadOnlyList<GameLaw>> LawCategories(string? installFolder) =>
+        Load(installFolder)?.Laws ?? new Dictionary<string, IReadOnlyList<GameLaw>>();
 
     // sprite key (the value of picture = ...) -> texture file relative to the install
     public static IReadOnlyDictionary<string, string> Sprites(string? installFolder) =>
@@ -57,13 +70,17 @@ public static class GameSpirits
 
     public static bool HasModifierList(string? installFolder) => Modifiers(installFolder).Count > 0;
 
+    private static readonly Regex MadeModifier = new("^production_speed_[a-z0-9_]+_factor$", RegexOptions.Compiled);
+
     // Known when the game documents it, or when it is one of the per-ideology keys
-    // (<ideology>_drift, <ideology>_acceptance) that the documentation leaves out.
+    // (<ideology>_drift, <ideology>_acceptance), per-building or per-idea-group keys that the documentation leaves out.
     public static bool IsKnownModifier(string? installFolder, string key, IEnumerable<string> ideologyIds)
     {
         if (Load(installFolder) is { } c && c.ModifierByKey.ContainsKey(key))
             return true;
-        return ideologyIds.Any(i => key == i + "_drift" || key == i + "_acceptance");
+        return key == "custom_modifier_tooltip" || MadeModifier.IsMatch(key)
+            || key.EndsWith("_cost_factor", StringComparison.Ordinal) && IsIdeaCategory(installFolder, key[..^"_cost_factor".Length])
+            || ideologyIds.Any(i => key == i + "_drift" || key == i + "_acceptance");
     }
 
     public static GameModifier? FindModifier(string? installFolder, string key) =>
@@ -76,7 +93,7 @@ public static class GameSpirits
         return Cache.GetOrAdd(Path.GetFullPath(installFolder), Read);
     }
 
-    private static IEnumerable<(string File, string Category, PdxEntry Idea)> IdeaBlocks(string folder)
+    private static IEnumerable<(string File, PdxEntry Category, PdxEntry Idea)> IdeaBlocks(string folder)
     {
         var dir = Path.Combine(folder, "common", "ideas");
         foreach (var file in Directory.EnumerateFiles(dir, "*.txt").OrderBy(f => f, StringComparer.Ordinal))
@@ -94,7 +111,7 @@ public static class GameSpirits
             foreach (var ideas in root.FindAll("ideas").Select(e => e.Value).OfType<PdxBlock>())
             foreach (var category in ideas.Entries.Where(e => e.Key != null && e.Value is PdxBlock))
             foreach (var idea in ((PdxBlock)category.Value).Entries.Where(e => e.Key != null && e.Value is PdxBlock))
-                yield return (Path.GetFileName(file), category.Key!, idea);
+                yield return (Path.GetFileName(file), category, idea);
         }
     }
 
@@ -102,12 +119,21 @@ public static class GameSpirits
     {
         var names = GameLocalisation.English(folder);
         var spirits = new List<GameSpirit>();
+        var categories = ReadIdeaTags(folder);
+        var laws = new Dictionary<string, List<GameLaw>>(StringComparer.Ordinal);
         var allIds = new HashSet<string>(StringComparer.Ordinal);
 
         foreach (var (file, category, idea) in IdeaBlocks(folder))
         {
             allIds.Add(idea.Key!);
-            if (category != "country")
+            categories.Add(category.Key!);
+            if (((PdxBlock)category.Value).GetString("law") == "yes")
+            {
+                if (!laws.TryGetValue(category.Key!, out var group))
+                    laws[category.Key!] = group = new List<GameLaw>();
+                group.Add(new GameLaw(idea.Key!, names.GetValueOrDefault(idea.Key!, ""), (PdxBlock)idea.Value));
+            }
+            if (category.Key != "country")
                 continue;
 
             var block = (PdxBlock)idea.Value;
@@ -137,9 +163,35 @@ public static class GameSpirits
             byId.Values.OrderBy(s => s.Id, StringComparer.Ordinal).ToList(),
             byId,
             allIds,
+            categories,
+            laws.ToDictionary(g => g.Key, g => (IReadOnlyList<GameLaw>)g.Value, StringComparer.Ordinal),
             ReadIdeaSprites(folder),
             modifierList,
             modifierByKey);
+    }
+
+    // the rows and slots of common/idea_tags
+    private static HashSet<string> ReadIdeaTags(string folder)
+    {
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        var dir = Path.Combine(folder, "common", "idea_tags");
+        if (!Directory.Exists(dir))
+            return ids;
+        foreach (var file in Directory.EnumerateFiles(dir, "*.txt"))
+        {
+            try
+            {
+                foreach (var row in PdxParser.ParseFile(file).GetBlock("idea_categories")?.Entries.Where(e => e.Key != null && e.Value is PdxBlock) ?? Array.Empty<PdxEntry>())
+                {
+                    ids.Add(row.Key!);
+                    ids.UnionWith(((PdxBlock)row.Value).Entries.Where(e => e.Key is "slot" or "character_slot").Select(e => e.Value).OfType<PdxScalar>().Select(s => s.Text));
+                }
+            }
+            catch (Exception ex) when (ex is PdxParseException or IOException or UnauthorizedAccessException)
+            {
+            }
+        }
+        return ids;
     }
 
     private static readonly Regex SpriteName = new("name\\s*=\\s*\"?GFX_idea_([^\"\\s}]+)\"?", RegexOptions.Compiled);

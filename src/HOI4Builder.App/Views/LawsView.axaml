@@ -1,0 +1,201 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:vm="using:HOI4Builder.App.ViewModels"
+      xmlns:v="using:HOI4Builder.App.Views"
+      x:Class="HOI4Builder.App.Views.LawsView"
+      x:DataType="vm:LawsViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="Grid.field">
+            <Setter Property="Margin" Value="0,2" />
+        </Style>
+        <Style Selector="Grid.field > TextBlock.hint">
+            <Setter Property="Margin" Value="8,0,0,0" />
+        </Style>
+        <Style Selector="TextBox.code">
+            <Setter Property="FontFamily" Value="Cascadia Mono,Consolas,DejaVu Sans Mono,monospace" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextWrapping" Value="NoWrap" />
+            <Setter Property="AcceptsReturn" Value="True" />
+        </Style>
+        <Style Selector="Button.small">
+            <Setter Property="Padding" Value="4,0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="FontSize" Value="11" />
+        </Style>
+    </UserControl.Styles>
+    <UserControl.DataTemplates>
+        <DataTemplate x:DataType="vm:SuggestOption">
+            <Grid ColumnDefinitions="Auto,*">
+                <TextBlock Text="{Binding Key}" />
+                <TextBlock Grid.Column="1" Classes="hint" Margin="8,0,0,0" TextWrapping="NoWrap" Text="{Binding Info}" />
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:DataType="vm:LawGroupEditorViewModel">
+            <TabControl SelectedIndex="{Binding $parent[UserControl].((vm:LawsViewModel)DataContext).GroupTab, Mode=TwoWay}">
+                <TabItem Header="Law group">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <TextBlock IsVisible="{Binding IsGame}" Text="{Binding GameNote}" TextWrapping="Wrap" MaxWidth="600" HorizontalAlignment="Left" />
+                            <StackPanel IsVisible="{Binding IsOwn}">
+                                <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                    <TextBlock Classes="form-label" Text="Name" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                    <TextBox Grid.Column="1" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" />
+                                    <TextBlock Grid.Column="2" Classes="hint" Text="Shown over the list of its laws." />
+                                </Grid>
+                                <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                    <TextBlock Classes="form-label" Text="Id" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                    <TextBox Grid.Column="1" Text="{Binding Id, UpdateSourceTrigger=LostFocus}" FontWeight="Bold" />
+                                </Grid>
+                                <CheckBox Margin="120,0,0,0" Content="List one law per line" IsChecked="{Binding OnePerRow}" ToolTip.Tip="use_list_view: laws one under the other, as the game does, instead of two in a row" />
+                                <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
+                                <TextBlock Classes="section-heading" Text="On the politics screen" Margin="0,10,0,2" />
+                                <TextBlock Classes="hint" TextWrapping="Wrap" Margin="0,0,0,4" Text="For all the project's own law groups." />
+                                <RadioButton GroupName="row" Content="In a row of their own" IsChecked="{Binding InOwnRow}" />
+                                <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                    <TextBlock Classes="form-label" Text="Title of the row" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                    <TextBox Grid.Column="1" Text="{Binding RowName, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding InOwnRow}" />
+                                </Grid>
+                                <RadioButton GroupName="row" Content="In the Government row, after the game's laws" IsChecked="{Binding InGovernmentRow}" />
+                                <TextBlock Classes="hint" Margin="28,0,0,0" TextWrapping="Wrap" Text="Room for one group. Export then writes the game's whole common/idea_tags/00_idea.txt, so it clashes with other mods that change that file." />
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Script">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <StackPanel IsVisible="{Binding IsOwn}">
+                                <v:ScriptSectionView DataContext="{Binding Other}" />
+                            </StackPanel>
+                            <TextBlock Classes="section-heading" Text="Preview" />
+                            <TextBox Classes="code" IsReadOnly="True" Text="{Binding Preview, Mode=OneWay}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+            </TabControl>
+        </DataTemplate>
+        <DataTemplate x:DataType="vm:LawEditorViewModel">
+            <TabControl SelectedIndex="{Binding $parent[UserControl].((vm:LawsViewModel)DataContext).LawTab, Mode=TwoWay}">
+                <TabItem Header="Law">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Name" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <TextBox Grid.Column="1" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Id" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <TextBox Grid.Column="1" Text="{Binding Id, UpdateSourceTrigger=LostFocus}" FontWeight="Bold" />
+                                <TextBlock Grid.Column="2" Classes="hint" Text="Used by add_ideas and has_idea." />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Group" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding Groups}" SelectedItem="{Binding Group}" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Picture" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <v:ItemPictureView Grid.Column="1" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Description" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <TextBox Grid.Column="1" Grid.ColumnSpan="2" MinHeight="54" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" Text="{Binding Description, UpdateSourceTrigger=LostFocus}" PlaceholderText="Shown in the tooltip; exported as &lt;id&gt;_desc." />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Cost" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <TextBox Grid.Column="1" Text="{Binding Cost, UpdateSourceTrigger=LostFocus}" Width="90" HorizontalAlignment="Left" PlaceholderText="150" />
+                                <TextBlock Grid.Column="2" Classes="hint" Text="Political power to change to it." />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Removal cost" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <TextBox Grid.Column="1" Text="{Binding RemovalCost, UpdateSourceTrigger=LostFocus}" Width="90" HorizontalAlignment="Left" PlaceholderText="-1" />
+                                <TextBlock Grid.Column="2" Classes="hint" Text="-1: it can only be replaced by another law." />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Level" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <TextBox Grid.Column="1" Text="{Binding Level, UpdateSourceTrigger=LostFocus}" Width="90" HorizontalAlignment="Left" PlaceholderText="none" />
+                                <TextBlock Grid.Column="2" Classes="hint" Text="Optional rank among the group's laws." />
+                            </Grid>
+                            <CheckBox Margin="120,0,0,0" Content="Default law of the group" IsChecked="{Binding IsDefault}" ToolTip.Tip="default: what a country without a law of this group gets" />
+                            <CheckBox Margin="120,0,0,0" Content="Kept when its requirements stop holding" IsChecked="{Binding KeepWhenInvalid}" ToolTip.Tip="cancel_if_invalid = no" />
+                            <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
+                            <v:ScriptSectionView DataContext="{Binding Modifier}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Requirements">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <v:ScriptSectionView DataContext="{Binding Available}" />
+                            <v:ScriptSectionView DataContext="{Binding Allowed}" />
+                            <v:ScriptSectionView DataContext="{Binding Visible}" />
+                            <v:ScriptSectionView DataContext="{Binding AllowedToRemove}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Effects">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <v:ScriptSectionView DataContext="{Binding OnAdd}" />
+                            <v:ScriptSectionView DataContext="{Binding OnRemove}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="AI and script">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <v:ScriptSectionView DataContext="{Binding Ai}" />
+                            <v:ScriptSectionView DataContext="{Binding Other}" />
+                            <TextBlock Classes="section-heading" Text="Preview" />
+                            <TextBox Classes="code" IsReadOnly="True" Text="{Binding Preview, Mode=OneWay}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+            </TabControl>
+        </DataTemplate>
+    </UserControl.DataTemplates>
+
+    <Grid ColumnDefinitions="260,*">
+        <DockPanel Grid.Column="0" Margin="8">
+            <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,6">
+                <TextBlock Classes="page-title" Text="Custom laws" />
+                <TextBlock Classes="hint" Text="{Binding CountText}" />
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Bottom" Spacing="4" Margin="0,8,0,0">
+                <Grid ColumnDefinitions="*,4,*">
+                    <Button Grid.Column="0" Content="Move up" Command="{Binding MoveUpCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                    <Button Grid.Column="2" Content="Move down" Command="{Binding MoveDownCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                </Grid>
+                <Grid ColumnDefinitions="*,4,*">
+                    <Button Grid.Column="0" Content="Duplicate" Command="{Binding DuplicateCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                    <Button Grid.Column="2" Content="Delete" Command="{Binding DeleteCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                </Grid>
+                <TextBlock Classes="section-heading" Text="Add" Margin="0,4,0,0" />
+                <TextBox Text="{Binding NewName}" PlaceholderText="Name, e.g. Press laws" />
+                <Grid ColumnDefinitions="*,4,*">
+                    <Button Grid.Column="0" Content="Law" Command="{Binding AddLawCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                    <Button Grid.Column="2" Content="Law group" Command="{Binding AddGroupCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                </Grid>
+                <v:SuggestBox ItemsSource="{Binding GameGroups}" Value="{Binding GameGroup}" HorizontalAlignment="Stretch" PlaceholderText="Use one of the game's groups" ToolTip.Tip="Laws added to it join the game's own." />
+                <v:SuggestBox ItemsSource="{Binding GameLaws}" Value="{Binding GameLaw}" HorizontalAlignment="Stretch" PlaceholderText="Copy one of the game's laws" ToolTip.Tip="Adds a copy of it to the selected group." />
+                <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
+            </StackPanel>
+            <ListBox ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:LawRow">
+                        <StackPanel Margin="{Binding Indent}">
+                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding Subtitle}" Classes="hint" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+        <Panel Grid.Column="1" Margin="0,8,8,8">
+            <TextBlock Margin="8" Classes="hint" FontSize="13" TextWrapping="Wrap" IsVisible="{Binding HasNoItem}"
+                  Text="A country holds one law of each group. Add a law group with the form on the left, or pick one of the game's, then add laws to it." />
+            <ContentControl Content="{Binding Editor}" IsVisible="{Binding HasItem}" />
+        </Panel>
+    </Grid>
+</UserControl>

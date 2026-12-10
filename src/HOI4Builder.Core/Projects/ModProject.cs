@@ -61,6 +61,14 @@ public sealed class ModProject
 
     public List<DecisionCategory> DecisionCategories { get; } = new();
 
+    public List<LawCategory> LawCategories { get; } = new();
+
+    // the title of the politics screen's row with the project's own law groups
+    public string LawRowName { get; set; } = "Laws";
+
+    // put them in the game's Government row instead
+    public bool LawsInGovernmentRow { get; set; }
+
     public List<ModEvent> Events { get; } = new();
 
     public List<Scenario> Scenarios { get; } = new();

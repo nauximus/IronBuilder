@@ -62,6 +62,7 @@ public sealed class ScriptOptions
             ScriptFieldKind.Spirit => _project.Spirits
                 .OrderBy(s => s.CountryTag == _tree?.CountryTag ? 0 : s.CountryTag.Length == 0 ? 1 : 2)
                 .Select(s => new SuggestOption(s.Id, $"{s.Name} - this project"))
+                .Concat(ProjectLaws.All(_project).Select(l => new SuggestOption(l.Id, $"{l.Name} - law, this project")))
                 .Concat(GameSpirits.All(install).Select(s => new SuggestOption(s.Id, s.Name))),
             ScriptFieldKind.Country => _project.Countries.Select(c => new SuggestOption(c.Tag, c.Name))
                 .Concat(BaseGameIndex.For(_project) is var index

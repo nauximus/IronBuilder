@@ -12,7 +12,7 @@ public sealed record ScriptSource(
     IReadOnlyList<(string Key, string Text)> Drafts,
     IEnumerable<(string? Parent, PdxEntry Entry)> Lines);
 
-// The script of focuses, decisions and events, gone through as one.
+// The script of focuses, decisions, laws and events, gone through as one.
 public static class ScriptReferences
 {
     public static HealthTarget TargetOf(DecisionCategory category, Decision? decision = null) =>
@@ -37,6 +37,14 @@ public static class ScriptReferences
                 yield return Source(decision.Id, TargetOf(category, decision), decision);
         }
 
+        foreach (var category in project.LawCategories)
+        {
+            if (!category.IsGame)
+                yield return Source(category.Id, ProjectLaws.TargetOf(category), category);
+            foreach (var law in category.Laws)
+                yield return Source(law.Id, ProjectLaws.TargetOf(category, law), law);
+        }
+
         foreach (var e in project.Events)
             yield return Source(e.Id, TargetOf(e), e.Options.Prepend<ScriptItem>(e).ToArray());
     }
@@ -52,15 +60,20 @@ public static class ScriptReferences
         .Select(l => ((PdxScalar)l.Entry.Value).Text)
         .ToHashSet(StringComparer.Ordinal);
 
-    // commands that make all script follow the rename of a spirit, focus, event, decision or category
+    // commands that make all script follow the rename of a spirit or law, focus, event, decision or category
     public static List<IEditCommand> RenameCommands(ModProject project, ScriptFieldKind kind, string from, string to)
     {
         var commands = FocusScript.RenameCommands(project.FocusTrees, kind, from, to);
         var items = project.DecisionCategories.SelectMany(c => c.Decisions.Prepend<ScriptItem>(c))
+            .Concat(project.LawCategories.SelectMany(c => c.Laws.Prepend<ScriptItem>(c)))
             .Concat(project.Events.SelectMany(e => e.Options.Prepend<ScriptItem>(e)));
         foreach (var item in items)
             if (FocusScript.Renamed(item.Body, null, kind, from, to) is { } changed)
                 commands.Add(ItemScript.SetBody(item, changed, $"Rename {from} to {to} in {item.Id}"));
+        if (kind == ScriptFieldKind.Spirit)
+            foreach (var c in project.Countries)
+                foreach (var ids in new[] { c.StartingSpirits, c.StartingLaws }.Where(ids => ids.Contains(from)))
+                    commands.Add(new ListContentsCommand<string>($"Rename {from} to {to} in {c.Tag}", ids, ids.Select(x => x == from ? to : x)));
         if (kind is ScriptFieldKind.Spirit or ScriptFieldKind.Focus)
             foreach (var s in project.Scenarios)
                 foreach (var c in s.Countries)

@@ -22,12 +22,13 @@ public enum HealthArea
     Decision,   // Country > Decisions
     Event,      // Country > Events
     Scenario,   // World Setup > Game setup
+    Law,        // Politics > Custom laws
     Localisation, // Project files > Localisation
 }
 
 // Where an issue can be fixed. CountryTag / TreeId narrow it down when the area has a list.
 public sealed record HealthTarget(HealthArea Area, string? CountryTag = null, string? TreeId = null, string? IdeologyId = null, int? StateId = null, string? CharacterId = null, string? SpiritId = null, string? FocusId = null,
-    string? CategoryId = null, string? DecisionId = null, string? EventId = null, string? TextKey = null, string? ScenarioId = null);
+    string? CategoryId = null, string? DecisionId = null, string? EventId = null, string? TextKey = null, string? ScenarioId = null, string? LawId = null);
 
 public sealed record HealthIssue(HealthSeverity Severity, string Message, HealthTarget Target);
 
@@ -55,6 +56,7 @@ public static class ProjectHealth
         CheckCharacters(project, issues);
         CheckSpirits(project, issues);
         DecisionEventHealth.Check(project, issues);
+        LawHealth.Check(project, issues);
         ScenarioHealth.Check(project, issues);
         TextHealth.Check(project, issues);
 
@@ -66,7 +68,8 @@ public static class ProjectHealth
             + project.DecisionCategories.Count
             + project.DecisionCategories.Sum(c => c.Decisions.Count)
             + project.Events.Count
-            + project.Scenarios.Count;
+            + project.Scenarios.Count
+            + project.LawCategories.Sum(c => c.Laws.Count);
 
         // errors first, otherwise keep the order the checks found them in
         var ordered = issues.OrderBy(i => i.Severity).ToList();
@@ -112,6 +115,7 @@ public static class ProjectHealth
                 new HealthTarget(HealthArea.Country, group.Key)));
         }
 
+        var lawGroups = ProjectLaws.Groups(project);
         foreach (var country in project.Countries)
         {
             var target = new HealthTarget(HealthArea.Country, country.Tag);
@@ -134,7 +138,7 @@ public static class ProjectHealth
                     Warning($"{country.Tag}'s party popularity adds up to {total}%, not 100%.");
             }
 
-            CheckSetup(country, Warning);
+            CheckSetup(country, lawGroups, Warning);
             CheckIdentities(country, Error, Warning);
             CheckFlags(country, Warning);
 
@@ -156,7 +160,7 @@ public static class ProjectHealth
         }
     }
 
-    private static void CheckSetup(Country country, Action<string> warning)
+    private static void CheckSetup(Country country, IReadOnlyList<LawGroup> lawGroups, Action<string> warning)
     {
         foreach (var (label, ids) in new[] { ("technology", country.StartingTechnologies), ("idea", country.StartingLaws) })
         {
@@ -167,7 +171,7 @@ public static class ProjectHealth
                 warning($"{country.Tag} lists the starting {label} {id} more than once.");
         }
 
-        foreach (var group in GameLists.LawGroups)
+        foreach (var group in lawGroups)
         {
             var held = country.StartingLaws.Where(group.Laws.Contains).Distinct().ToList();
             if (held.Count > 1)
@@ -444,7 +448,6 @@ public static class ProjectHealth
     private static void CheckSpirits(ModProject project, List<HealthIssue> issues)
     {
         var install = project.GameInstallFolder;
-        var ideologyIds = project.Ideologies.Select(i => i.Id).ToList();
         bool hasModifierList = project.Spirits.Count > 0 && GameSpirits.HasModifierList(install);
         var sprites = project.Spirits.Count > 0 ? GameSpirits.Sprites(install) : new Dictionary<string, string>();
 
@@ -483,7 +486,7 @@ public static class ProjectHealth
                     Error($"A modifier of {s.Id} has no key.");
                 else if (!m.HasNumber)
                     Error($"The modifier {m.Key} of {s.Id} has the value '{m.Value}', which is not a number; it is left out.");
-                else if (hasModifierList && !GameSpirits.IsKnownModifier(install, m.Key.Trim(), ideologyIds))
+                else if (hasModifierList && !ProjectLaws.IsKnownModifier(project, m.Key.Trim()))
                     Warning($"The modifier {m.Key} of {s.Id} is not in the game's modifier list; check the spelling.");
             }
 
@@ -509,7 +512,7 @@ public static class ProjectHealth
         }
 
         // starting spirits that nothing defines
-        var own = project.Spirits.Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
+        var own = project.Spirits.Select(s => s.Id).Concat(ProjectLaws.All(project).Select(l => l.Id)).ToHashSet(StringComparer.Ordinal);
         bool canCheckGame = GameSpirits.All(install).Count > 0;
         foreach (var country in project.Countries)
         {

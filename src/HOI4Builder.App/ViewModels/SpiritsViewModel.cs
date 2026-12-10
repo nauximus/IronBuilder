@@ -104,7 +104,7 @@ public partial class SpiritsViewModel : ViewModelBase
 
         var tag = Selection.Selected?.Tag ?? "";
         var id = _project.MakeUniqueSpiritId(NationalSpirit.SuggestId(tag, name));
-        while (GameSpirits.HasIdea(_project.GameInstallFolder, id))
+        while (GameSpirits.HasIdea(_project.GameInstallFolder, id) || ProjectLaws.Has(_project, id))
             id = _project.MakeUniqueSpiritId(id + "_mod");
 
         var spirit = new NationalSpirit { Id = id, Name = name, CountryTag = tag };

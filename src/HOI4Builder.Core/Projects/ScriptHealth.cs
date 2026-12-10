@@ -23,7 +23,7 @@ internal static class ScriptHealth
         var newStates = new Lazy<HashSet<int>>(() => StateCatalog.NewStates(project).Select(s => s.Id).ToHashSet());
         var focusIds = project.FocusTrees.SelectMany(t => t.Focuses).Select(f => f.Id)
             .Concat(project.FocusTrees.SelectMany(t => t.SharedFocusIds)).ToHashSet(StringComparer.Ordinal);
-        var ideas = project.Spirits.Select(s => s.Id)
+        var ideas = project.Spirits.Select(s => s.Id).Concat(ProjectLaws.All(project).Select(l => l.Id))
             .Concat(project.Characters.Select(c => string.IsNullOrWhiteSpace(c.Advisor?.IdeaToken) ? c.Id : c.Advisor.IdeaToken))
             .ToHashSet(StringComparer.Ordinal);
 

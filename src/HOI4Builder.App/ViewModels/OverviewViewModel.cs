@@ -25,6 +25,7 @@ public sealed record HealthIssueItem(HealthIssue Issue)
         HealthArea.Ideology => "Open ideology",
         HealthArea.Map => "Open map",
         HealthArea.Character => "Open character",
+        HealthArea.Law => "Open laws",
         HealthArea.Scenario => "Open scenario",
         _ => "Open focus tree",
     };

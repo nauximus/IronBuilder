@@ -197,6 +197,7 @@ public partial class MainViewModel : ViewModelBase
             HealthArea.Spirit => "national-spirits",
             HealthArea.Decision => "decisions",
             HealthArea.Event => "events",
+            HealthArea.Law => "custom-laws",
             HealthArea.Scenario => "game-setup",
             HealthArea.Localisation => "localisation",
             _ => "overview",
@@ -220,6 +221,9 @@ public partial class MainViewModel : ViewModelBase
 
         if (target.Area == HealthArea.Decision && page.ViewModel is DecisionsViewModel decisions)
             decisions.Select(target.CategoryId, target.DecisionId);
+
+        if (target.Area == HealthArea.Law && page.ViewModel is LawsViewModel laws)
+            laws.Select(target.CategoryId, target.LawId);
 
         if (target.EventId is { } eventId && page.ViewModel is EventsViewModel events)
             events.Select(eventId);

@@ -22,7 +22,7 @@ internal static class ScenarioHealth
         var sprites = GameSprites.All(install);
         var dates = GameScenarios.Dates(project);
 
-        var ideas = project.Spirits.Select(s => s.Id)
+        var ideas = project.Spirits.Select(s => s.Id).Concat(ProjectLaws.All(project).Select(l => l.Id))
             .Concat(project.Characters.Select(c => string.IsNullOrWhiteSpace(c.Advisor?.IdeaToken) ? c.Id : c.Advisor.IdeaToken))
             .ToHashSet(StringComparer.Ordinal);
         var focuses = project.FocusTrees.SelectMany(t => t.Focuses.Select(f => f.Id).Concat(t.SharedFocusIds)).ToHashSet(StringComparer.Ordinal);

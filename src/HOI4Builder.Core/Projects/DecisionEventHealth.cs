@@ -48,7 +48,7 @@ internal static class DecisionEventHealth
             issues.Add(new HealthIssue(severity, message, target));
     }
 
-    private static void CheckItem(ScriptItem item, HealthTarget target, string kind, string id,
+    internal static void CheckItem(ScriptItem item, HealthTarget target, string kind, string id,
         IReadOnlyDictionary<string, string> sprites, List<HealthIssue> issues, params string[] spritePrefixes)
     {
         void Warning(string? m) => Report(issues, target, HealthSeverity.Warning, m);

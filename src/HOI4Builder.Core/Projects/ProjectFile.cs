@@ -41,6 +41,9 @@ internal sealed class ProjectDto
     public List<Character>? Characters { get; set; }
     public List<NationalSpirit>? Spirits { get; set; }
     public List<ScriptItemDto>? DecisionCategories { get; set; }
+    public List<ScriptItemDto>? LawCategories { get; set; }
+    public string? LawRowName { get; set; }
+    public bool? LawsInGovernmentRow { get; set; }
     public List<ScriptItemDto>? Events { get; set; }
     public List<Scenario>? Scenarios { get; set; }
     public bool? HideGameScenarios { get; set; }
@@ -184,7 +187,7 @@ internal sealed class FocusTextDto
     public Dictionary<FocusSection, string>? ScriptDrafts { get; set; }
 }
 
-// A decision category, decision, event or event option.
+// A decision category, decision, law group, law, event or event option.
 internal sealed class ScriptItemDto
 {
     public string? Id { get; set; }
@@ -194,7 +197,7 @@ internal sealed class ScriptItemDto
     public string? Image { get; set; }
     public string? Script { get; set; }
     public Dictionary<string, string>? ScriptDrafts { get; set; }
-    public List<ScriptItemDto>? Items { get; set; }   // a category's decisions, an event's options
+    public List<ScriptItemDto>? Items { get; set; }   // a category's decisions, a group's laws, an event's options
 }
 
 public static class ProjectFile
@@ -226,6 +229,10 @@ public static class ProjectFile
             Spirits = project.Spirits.Count == 0 ? null : project.Spirits.ToList(),
             DecisionCategories = project.DecisionCategories.Count == 0 ? null
                 : project.DecisionCategories.Select(c => ToDto(c, c.IsGame ? "game" : null, c.Decisions)).ToList(),
+            LawCategories = project.LawCategories.Count == 0 ? null
+                : project.LawCategories.Select(c => ToDto(c, c.IsGame ? "game" : null, c.Laws)).ToList(),
+            LawRowName = project.LawRowName == "Laws" ? null : project.LawRowName,
+            LawsInGovernmentRow = project.LawsInGovernmentRow ? true : null,
             Events = project.Events.Count == 0 ? null : project.Events.Select(e => ToDto(e, e.Kind, e.Options)).ToList(),
             Scenarios = project.Scenarios.Count == 0 ? null : project.Scenarios.ToList(),
             HideGameScenarios = project.HideGameScenarios ? true : null,
@@ -431,6 +438,15 @@ public static class ProjectFile
             category.Decisions.AddRange((c.Items ?? new()).Select(d => Fill(new Decision(), d)));
             project.DecisionCategories.Add(category);
         }
+
+        foreach (var c in dto.LawCategories ?? new())
+        {
+            var category = Fill(new LawCategory { IsGame = c.Kind == "game" }, c);
+            category.Laws.AddRange((c.Items ?? new()).Select(l => Fill(new Law(), l)));
+            project.LawCategories.Add(category);
+        }
+        project.LawRowName = dto.LawRowName ?? "Laws";
+        project.LawsInGovernmentRow = dto.LawsInGovernmentRow == true;
 
         foreach (var e in dto.Events ?? new())
         {

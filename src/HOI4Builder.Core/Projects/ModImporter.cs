@@ -62,6 +62,7 @@ public static class ModImporter
         ImportFocusFiles(folder, project, warnings);
         project.EnsureCountriesForTrees();
         var scenarioKeys = ScenarioImporter.Import(folder, project, descriptor?.ReplacePaths.Contains(ScenarioExporter.BookmarkFolder) == true, warnings);
+        LawImporter.Import(folder, project, warnings);
         LocalisationImporter.Import(folder, project, warnings);
         ScenarioImporter.MoveTexts(project, scenarioKeys);
 

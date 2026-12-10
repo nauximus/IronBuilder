@@ -38,7 +38,7 @@ public static class SpiritExporter
     // the ids a country starts with that can be written: the project's exported spirits and the game's ideas
     public static List<string> StartingIds(ModProject project, Country country)
     {
-        var own = Exportable(project).Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
+        var own = Exportable(project).Select(s => s.Id).Concat(ProjectLaws.All(project).Select(l => l.Id)).ToHashSet(StringComparer.Ordinal);
         return country.StartingSpirits
             .Where(id => own.Contains(id) || GameSpirits.HasIdea(project.GameInstallFolder, id))
             .Distinct()

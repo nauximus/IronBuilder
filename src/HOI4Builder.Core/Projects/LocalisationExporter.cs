@@ -38,7 +38,7 @@ public static class LocalisationExporter
 
     private static readonly string[] Names =
     {
-        "countries", "ideologies", "characters", "states", "focuses", "ideas", "decisions", "events", "scenarios", CustomName,
+        "countries", "ideologies", "characters", "states", "focuses", "ideas", "decisions", "events", "scenarios", "laws", CustomName,
     };
 
     // custom keys (in both folders) and translations; the English files of the rest are the other exporters'

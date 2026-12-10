@@ -16,15 +16,19 @@ namespace HOI4Builder.App.ViewModels;
 public abstract partial class ScriptItemViewModel : ViewModelBase, IDisposable
 {
     private readonly ScriptItem _item;
+    // the start of the sprites' names that the script leaves out
+    private readonly string _picturePrefix;
+
     private readonly List<ScriptSectionViewModel> _sections = new();
 
-    protected ScriptItemViewModel(ModProject project, ScriptItem item, Func<string, bool> isPicture)
+    protected ScriptItemViewModel(ModProject project, ScriptItem item, Func<string, bool> isPicture, string picturePrefix = "")
     {
         Project = project;
         _item = item;
+        _picturePrefix = picturePrefix;
         Options = new ScriptOptions(project);
         PictureOptions = GameSprites.All(project.GameInstallFolder).Keys.Where(isPicture)
-            .OrderBy(k => k, StringComparer.Ordinal).Select(k => new SuggestOption(k, "")).ToList();
+            .OrderBy(k => k, StringComparer.Ordinal).Select(k => new SuggestOption(k[picturePrefix.Length..], "")).ToList();
         Other = Section(ItemScript.RestSection(item, ItemScript.Rest, Array.Empty<ScriptRowType>()), "Other script",
             "Anything else for its block, kept and exported as written.");
         LoadPicture();
@@ -145,6 +149,8 @@ public abstract partial class ScriptItemViewModel : ViewModelBase, IDisposable
         set
         {
             var picture = value?.Trim();
+            if (_picturePrefix.Length > 0 && picture?.StartsWith(_picturePrefix, StringComparison.Ordinal) == true)
+                picture = picture[_picturePrefix.Length..];
             if (picture is null || picture == Picture)
                 return;
 

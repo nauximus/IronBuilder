@@ -17,12 +17,12 @@ public sealed partial class LawPickViewModel : ViewModelBase
 {
     private readonly CountrySetupViewModel _owner;
 
-    public LawPickViewModel(CountrySetupViewModel owner, LawGroup group, IEnumerable<string> extraLaws)
+    public LawPickViewModel(CountrySetupViewModel owner, LawGroup group)
     {
         _owner = owner;
         Group = group;
-        Options = new[] { new LawOption("", $"Game default ({group.DefaultLaw})") }
-            .Concat(group.Laws.Concat(extraLaws).Distinct().Select(l => new LawOption(l, l)))
+        Options = new[] { new LawOption("", group.DefaultLaw.Length == 0 ? "None" : GameLists.LawGroups.Any(g => g.Id == group.Id) ? $"Game default ({group.DefaultLaw})" : $"Default ({group.DefaultLaw})") }
+            .Concat(group.Laws.Select(l => new LawOption(l, l)))
             .ToList();
     }
 
@@ -90,16 +90,17 @@ public sealed partial class CountrySetupViewModel : CountryTabViewModel
 {
     private static readonly char[] Separators = { ' ', ',', ';', '\n', '\r', '\t' };
 
+    private readonly ModProject _project;
+
     public CountrySetupViewModel(Country country, ModProject project) : base(country, project.History)
     {
-        foreach (var group in GameLists.LawGroups)
-            LawPicks.Add(new LawPickViewModel(this, group, Array.Empty<string>()));
+        _project = project;
         Sync();
     }
 
     public ObservableCollection<LawPickViewModel> LawPicks { get; } = new();
 
-    // ideas other than the three law groups
+    // ideas other than laws
     public ObservableCollection<IdItem> Ideas { get; } = new();
     public bool HasNoIdeas => Ideas.Count == 0;
 
@@ -222,10 +223,19 @@ public sealed partial class CountrySetupViewModel : CountryTabViewModel
 
     private void Sync()
     {
+        // the groups the project's laws are in, or add
+        var groups = ProjectLaws.Groups(_project);
+        static string Contents(LawGroup g) => $"{g.Id}|{g.Title}|{g.DefaultLaw}|{string.Join(" ", g.Laws)}";
+        if (!groups.Select(Contents).SequenceEqual(LawPicks.Select(p => Contents(p.Group))))
+        {
+            LawPicks.Clear();
+            foreach (var group in groups)
+                LawPicks.Add(new LawPickViewModel(this, group));
+        }
         foreach (var pick in LawPicks)
             pick.Refresh();
 
-        var lawIds = GameLists.LawGroups.SelectMany(g => g.Laws).ToHashSet();
+        var lawIds = groups.SelectMany(g => g.Laws).ToHashSet();
 
         Ideas.Clear();
         foreach (var id in Country.StartingLaws.Where(id => !lawIds.Contains(id)))

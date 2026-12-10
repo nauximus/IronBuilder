@@ -25,6 +25,9 @@ public static class GameSprites
         return File.Exists(path) ? path : null;
     }
 
+    // a mod's folder, which can change while the app runs
+    internal static IReadOnlyDictionary<string, string> ReadFresh(string folder) => Read(folder);
+
     private static IReadOnlyDictionary<string, string> Read(string folder)
     {
         var sprites = new Dictionary<string, string>(StringComparer.Ordinal);

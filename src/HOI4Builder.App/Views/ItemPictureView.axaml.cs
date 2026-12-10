@@ -5,7 +5,7 @@ using HOI4Builder.App.ViewModels;
 
 namespace HOI4Builder.App.Views;
 
-// The picture box of a decision, category or event: a game sprite or an image from this computer.
+// The picture box of a decision, category, event or law: a game sprite or an image from this computer.
 public partial class ItemPictureView : UserControl
 {
     public ItemPictureView() => InitializeComponent();

@@ -1,7 +1,7 @@
 namespace HOI4Builder.Core.Projects;
 
 // A group of base-game laws a country holds exactly one of.
-public sealed record LawGroup(string Title, string DefaultLaw, IReadOnlyList<string> Laws);
+public sealed record LawGroup(string Id, string Title, string DefaultLaw, IReadOnlyList<string> Laws);
 
 // Ids from the base game that the editors offer as choices. Mods can add their own,
 // so every field that uses these still accepts any id.
@@ -9,17 +9,17 @@ public static class GameLists
 {
     public static readonly IReadOnlyList<LawGroup> LawGroups = new[]
     {
-        new LawGroup("Conscription", "volunteer_only", new[]
+        new LawGroup("mobilization_laws", "Conscription", "volunteer_only", new[]
         {
             "disarmed_nation", "volunteer_only", "limited_conscription", "extensive_conscription",
             "service_by_requirement", "all_adults_serve", "scraping_the_barrel",
         }),
-        new LawGroup("Economy", "civilian_economy", new[]
+        new LawGroup("economy", "Economy", "civilian_economy", new[]
         {
             "undisturbed_isolation", "isolation", "civilian_economy", "low_economic_mobilisation",
             "partial_economic_mobilisation", "war_economy", "tot_economic_mobilisation",
         }),
-        new LawGroup("Trade", "export_focus", new[]
+        new LawGroup("trade_laws", "Trade", "export_focus", new[]
         {
             "closed_economy", "limited_exports", "export_focus", "free_trade",
         }),

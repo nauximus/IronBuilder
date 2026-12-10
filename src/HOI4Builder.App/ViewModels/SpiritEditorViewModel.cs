@@ -109,6 +109,7 @@ public sealed partial class SpiritEditorViewModel : ViewModelBase, IDisposable
 
             var error = !GameLists.IsScriptId(id) ? "The id may only use letters, digits, underscores, dots and dashes."
                 : _project.FindSpirit(id) != null ? $"{id} is already used by another national spirit."
+                : ProjectLaws.Has(_project, id) ? $"{id} is already used by a law."
                 : GameSpirits.HasIdea(_project.GameInstallFolder, id) ? $"The game already has an idea called {id}."
                 : null;
             if (error != null)
@@ -124,9 +125,6 @@ public sealed partial class SpiritEditorViewModel : ViewModelBase, IDisposable
             {
                 new PropertyChangeCommand<string>($"Rename national spirit {old} to {id}", () => _s.Id, x => _s.Id = x, id),
             };
-            foreach (var country in _project.Countries.Where(c => c.StartingSpirits.Contains(old)))
-                commands.Add(new ListContentsCommand<string>($"Rename {old} in {country.Tag}'s starting spirits",
-                    country.StartingSpirits, country.StartingSpirits.Select(x => x == old ? id : x)));
             commands.AddRange(ScriptReferences.RenameCommands(_project, ScriptFieldKind.Spirit, old, id));
             Error = null;
             _project.History.Execute(new CompositeCommand($"Rename national spirit {old} to {id}", commands));
@@ -298,7 +296,7 @@ public sealed partial class SpiritEditorViewModel : ViewModelBase, IDisposable
         if (!m.HasNumber)
             return m.Value.Length == 0 ? "Type a value." : $"'{m.Value}' is not a number.";
         if (GameSpirits.HasModifierList(_project.GameInstallFolder)
-            && !GameSpirits.IsKnownModifier(_project.GameInstallFolder, m.Key, _project.Ideologies.Select(i => i.Id)))
+            && !ProjectLaws.IsKnownModifier(_project, m.Key))
             return "Not a modifier the game documents.";
         return null;
     }

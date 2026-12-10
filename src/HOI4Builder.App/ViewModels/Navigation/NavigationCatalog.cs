@@ -48,7 +48,9 @@ public static class NavigationCatalog
                         : new NavPage("ideologies", "Ideologies", "Groups & subtypes", new IdeologiesViewModel(project)),
                     Placeholder("factions", "Factions", "Political factions & goals"),
                     Placeholder("balance-of-power", "Balance of power", "Sides, decisions"),
-                    Placeholder("custom-laws", "Custom laws", "Law groups, benefits & costs"),
+                    project is null
+                        ? Placeholder("custom-laws", "Custom laws", "Law groups, benefits & costs")
+                        : new NavPage("custom-laws", "Custom laws", "Law groups, benefits & costs", new LawsViewModel(project)),
                 }),
                 new NavSection("Country", new[]
                 {
