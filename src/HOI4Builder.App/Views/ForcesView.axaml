@@ -1,0 +1,353 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:vm="using:HOI4Builder.App.ViewModels"
+      xmlns:v="using:HOI4Builder.App.Views"
+      x:Class="HOI4Builder.App.Views.ForcesView"
+      x:DataType="vm:ForcesViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="Grid.field">
+            <Setter Property="Margin" Value="0,2" />
+        </Style>
+        <Style Selector="Grid.field > TextBlock.hint">
+            <Setter Property="Margin" Value="8,0,0,0" />
+        </Style>
+        <Style Selector="TextBox.code">
+            <Setter Property="FontFamily" Value="Cascadia Mono,Consolas,DejaVu Sans Mono,monospace" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextWrapping" Value="NoWrap" />
+            <Setter Property="AcceptsReturn" Value="True" />
+            <Setter Property="MinHeight" Value="70" />
+            <Setter Property="VerticalContentAlignment" Value="Top" />
+        </Style>
+        <Style Selector="Button.small">
+            <Setter Property="Padding" Value="4,0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.small.used">
+            <Setter Property="FontWeight" Value="Bold" />
+        </Style>
+        <Style Selector="Button.cell">
+            <Setter Property="Width" Value="92" />
+            <Setter Property="Height" Value="38" />
+            <Setter Property="Margin" Value="1" />
+            <Setter Property="Padding" Value="3,0" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="#60808080" />
+            <Setter Property="Background" Value="#10808080" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.cell.filled">
+            <Setter Property="Background" Value="#506f9f4f" />
+        </Style>
+        <Style Selector="Button.cell.selected">
+            <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColor}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+        <Style Selector="Button.choice">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="4,1" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+        </Style>
+        <Style Selector="Expander">
+            <Setter Property="MinHeight" Value="28" />
+            <Setter Property="Padding" Value="4" />
+        </Style>
+        <Style Selector="Expander /template/ ToggleButton#ExpanderHeader">
+            <Setter Property="MinHeight" Value="28" />
+            <Setter Property="Padding" Value="8,0,0,0" />
+        </Style>
+        <Style Selector="ListBox.rows > ListBoxItem">
+            <Setter Property="Padding" Value="4,1" />
+        </Style>
+    </UserControl.Styles>
+    <UserControl.DataTemplates>
+        <DataTemplate x:DataType="vm:SuggestOption">
+            <Grid ColumnDefinitions="Auto,*">
+                <TextBlock Text="{Binding Key}" />
+                <TextBlock Grid.Column="1" Classes="hint" Margin="8,0,0,0" TextWrapping="NoWrap" Text="{Binding Info}" />
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:DataType="vm:TemplateCell">
+            <Button Classes="cell" Classes.filled="{Binding IsFilled}" Classes.selected="{Binding IsSelected}" ToolTip.Tip="{Binding Tip}"
+                    Command="{Binding $parent[ItemsControl].((vm:TemplateRow)DataContext).SelectCellCommand}" CommandParameter="{Binding}">
+                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" TextAlignment="Center" MaxLines="2" TextTrimming="CharacterEllipsis" />
+            </Button>
+        </DataTemplate>
+    </UserControl.DataTemplates>
+
+    <DockPanel Margin="8">
+        <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,4">
+            <Grid ColumnDefinitions="Auto,260,*">
+                <TextBlock Classes="page-title" Text="Starting forces" VerticalAlignment="Center" Margin="0,0,12,0" />
+                <ComboBox Grid.Column="1" ItemsSource="{Binding Selection.All}" SelectedItem="{Binding Selection.Selected}" HorizontalAlignment="Stretch" PlaceholderText="No countries yet" />
+                <TextBlock Grid.Column="2" Classes="hint" Margin="12,0,0,0" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" />
+            </Grid>
+            <TextBlock Text="{Binding SkippedText}" IsVisible="{Binding IsSkipped}" TextWrapping="Wrap" Foreground="#c07a00" />
+            <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" />
+            <TextBlock Classes="hint" FontSize="13" Text="Add a country on World Setup > Countries first." IsVisible="{Binding HasNoCountry}" />
+        </StackPanel>
+
+        <TabControl SelectedIndex="{Binding Tab}" IsVisible="{Binding HasCountry}">
+            <TabItem Header="Templates">
+                <Grid ColumnDefinitions="220,*">
+                    <DockPanel Margin="0,0,8,0">
+                        <StackPanel DockPanel.Dock="Bottom" Spacing="4" Margin="0,6,0,0">
+                            <TextBox Text="{Binding NewTemplate}" PlaceholderText="Name, e.g. Infantry Division" />
+                            <Grid ColumnDefinitions="*,4,*,4,*">
+                                <Button Grid.Column="0" Content="Add" Command="{Binding AddTemplateCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                                <Button Grid.Column="2" Content="Copy" Command="{Binding DuplicateTemplateCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                                <Button Grid.Column="4" Content="Delete" Command="{Binding DeleteTemplateCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                            </Grid>
+                        </StackPanel>
+                        <ListBox ItemsSource="{Binding Templates}" SelectedItem="{Binding SelectedTemplate}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:TemplateRow">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Classes="hint" Text="{Binding Subtitle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                    <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Auto">
+                        <ContentControl Content="{Binding SelectedTemplate}">
+                            <ContentControl.ContentTemplate>
+                                <DataTemplate x:DataType="vm:TemplateRow">
+                                    <StackPanel Spacing="4" HorizontalAlignment="Left">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <TextBlock Classes="form-label" Text="Name" Margin="0" />
+                                            <TextBox Text="{Binding Name, UpdateSourceTrigger=LostFocus}" Width="200" />
+                                            <TextBlock Classes="form-label" Text="Division names" Margin="0" />
+                                            <v:SuggestBox ItemsSource="{Binding Owner.NameGroupOptions}" Value="{Binding NameGroup}" Width="140" ToolTip.Tip="division_names_group: the historical names its divisions take" />
+                                            <ComboBox ItemsSource="{Binding Priorities}" SelectedIndex="{Binding PriorityIndex}" Width="100" ToolTip.Tip="Reinforcement priority; Normal leaves it to the game" />
+                                            <CheckBox Content="Locked" IsChecked="{Binding IsLocked}" ToolTip.Tip="is_locked: the player can't change it" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,6,0,0">
+                                            <StackPanel>
+                                                <TextBlock Classes="column-header" Text="Support" />
+                                                <ItemsControl ItemsSource="{Binding SupportCells}" />
+                                            </StackPanel>
+                                            <StackPanel>
+                                                <TextBlock Classes="column-header" Text="Regiments" />
+                                                <ItemsControl ItemsSource="{Binding Cells}" Width="470">
+                                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="5" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                                </ItemsControl>
+                                                <TextBlock Classes="column-header" Text="Regimental support" Margin="0,6,0,0" ToolTip.Tip="Needs a regiment of three battalions" />
+                                                <ItemsControl ItemsSource="{Binding RegimentalCells}" Width="470">
+                                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="5" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                            <DockPanel Width="210" Height="290">
+                                                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto">
+                                                    <TextBlock Classes="column-header" Text="{Binding ChoiceTitle}" />
+                                                    <Button Grid.Column="1" Classes="small" Content="Empty this place" Command="{Binding ClearCommand}" />
+                                                </Grid>
+                                                <Border BorderBrush="#60808080" BorderThickness="1">
+                                                    <ScrollViewer>
+                                                        <ItemsControl ItemsSource="{Binding Choices}">
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate x:DataType="vm:UnitChoice">
+                                                                    <Button Classes="choice" Command="{Binding $parent[ItemsControl].((vm:TemplateRow)DataContext).PickCommand}" CommandParameter="{Binding}">
+                                                                        <StackPanel>
+                                                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                                            <TextBlock Classes="hint" Text="{Binding Info}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                                                        </StackPanel>
+                                                                    </Button>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                    </ScrollViewer>
+                                                </Border>
+                                            </DockPanel>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding Totals}" TextWrapping="Wrap" MaxWidth="780" HorizontalAlignment="Left" />
+                                        <Expander Header="Other script">
+                                            <TextBox Classes="code" Width="600" Text="{Binding Script, UpdateSourceTrigger=LostFocus}" PlaceholderText="Other lines of the template, e.g. template_counter = 5" />
+                                        </Expander>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ContentControl.ContentTemplate>
+                        </ContentControl>
+                    </ScrollViewer>
+                </Grid>
+            </TabItem>
+
+            <TabItem Header="Divisions">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,6,0,0">
+                        <Button Content="Add divisions" Command="{Binding AddDivisionCommand}" />
+                        <TextBlock Classes="hint" Text="Without a name, divisions are numbered from the template's name group. From map takes the province selected on the Map Editor." />
+                    </StackPanel>
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="170,80,150,60,150,60,60,60,*" Margin="8,0,0,2">
+                        <TextBlock Classes="column-header" Text="Template" />
+                        <TextBlock Grid.Column="1" Classes="column-header" Text="Province" />
+                        <TextBlock Grid.Column="3" Classes="column-header" Text="Count" />
+                        <TextBlock Grid.Column="4" Classes="column-header" Text="Name" />
+                        <TextBlock Grid.Column="5" Classes="column-header" Text="No." ToolTip.Tip="The first one's number in the name group" />
+                        <TextBlock Grid.Column="6" Classes="column-header" Text="Exp. %" ToolTip.Tip="Starting experience" />
+                        <TextBlock Grid.Column="7" Classes="column-header" Text="Equip. %" ToolTip.Tip="How much of its equipment it starts with" />
+                    </Grid>
+                    <ListBox Classes="rows" ItemsSource="{Binding Divisions}" SelectedItem="{Binding SelectedDivision}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:DivisionRow">
+                                <Grid ColumnDefinitions="170,80,150,60,150,60,60,60,Auto,Auto,Auto,Auto,Auto">
+                                    <v:SuggestBox ItemsSource="{Binding Owner.TemplateOptions}" Value="{Binding Template}" Margin="0,0,4,0" />
+                                    <v:SuggestBox Grid.Column="1" ItemsSource="{Binding Owner.ProvinceOptions}" Value="{Binding Province}" Margin="0,0,4,0" />
+                                    <TextBlock Grid.Column="2" Classes="hint" Text="{Binding PlaceName}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                    <TextBox Grid.Column="3" Text="{Binding Count, UpdateSourceTrigger=LostFocus}" Margin="0,0,4,0" MinWidth="0" />
+                                    <TextBox Grid.Column="4" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" Margin="0,0,4,0" PlaceholderText="automatic" />
+                                    <TextBox Grid.Column="5" Text="{Binding Order, UpdateSourceTrigger=LostFocus}" Margin="0,0,4,0" MinWidth="0" />
+                                    <TextBox Grid.Column="6" Text="{Binding Experience, UpdateSourceTrigger=LostFocus}" Margin="0,0,4,0" MinWidth="0" />
+                                    <TextBox Grid.Column="7" Text="{Binding Equipment, UpdateSourceTrigger=LostFocus}" Margin="0,0,4,0" MinWidth="0" />
+                                    <Button Grid.Column="8" Classes="small" Content="Map" Command="{Binding ShowOnMapCommand}" ToolTip.Tip="Show on the Map Editor" />
+                                    <Button Grid.Column="9" Classes="small" Content="From map" Command="{Binding TakeFromMapCommand}" ToolTip.Tip="Use the province selected on the Map Editor" />
+                                    <Button Grid.Column="10" Classes="small" Content="Copy" Command="{Binding DuplicateCommand}" />
+                                    <Button Grid.Column="11" Classes="small" Classes.used="{Binding HasScript}" Content="Script" ToolTip.Tip="Other lines of its block">
+    <Button.Flyout><Flyout><TextBox Classes="code" Width="420" Text="{Binding Script, UpdateSourceTrigger=LostFocus}" /></Flyout></Button.Flyout>
+</Button>
+<Button Grid.Column="12" Classes="small" Content="✕" Command="{Binding DeleteCommand}" ToolTip.Tip="Delete" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </TabItem>
+
+            <TabItem Header="Navy">
+                <Grid ColumnDefinitions="220,*">
+                    <DockPanel Margin="0,0,8,0">
+                        <StackPanel DockPanel.Dock="Bottom" Spacing="4" Margin="0,6,0,0">
+                            <Grid ColumnDefinitions="*,4,*">
+                                <Button Grid.Column="0" Content="Add fleet" Command="{Binding AddFleetCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                                <Button Grid.Column="2" Content="Add task force" Command="{Binding AddTaskForceCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                            </Grid>
+                            <Button Content="Delete" Command="{Binding DeleteNavyCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                        </StackPanel>
+                        <ListBox ItemsSource="{Binding Navy}" SelectedItem="{Binding SelectedNavy}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:NavyRow">
+                                    <StackPanel Margin="{Binding Indent}">
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Classes="hint" Text="{Binding Subtitle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                    <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Auto">
+                        <ContentControl Content="{Binding SelectedNavy}">
+                            <ContentControl.ContentTemplate>
+                                <DataTemplate x:DataType="vm:NavyRow">
+                                    <StackPanel Spacing="4">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <TextBlock Classes="form-label" Text="Name" Margin="0" />
+                                            <TextBox Text="{Binding Name, UpdateSourceTrigger=LostFocus}" Width="200" />
+                                            <TextBlock Classes="form-label" Text="{Binding PlaceLabel}" Margin="0" />
+                                            <v:SuggestBox ItemsSource="{Binding Owner.BaseOptions}" Value="{Binding Place}" Width="80" />
+                                            <TextBlock Classes="hint" Text="{Binding PlaceName}" />
+                                            <Button Classes="small" Content="Map" Command="{Binding ShowOnMapCommand}" ToolTip.Tip="Show on the Map Editor" />
+                                            <TextBlock Classes="hint" Text="{Binding PlaceHint}" />
+                                        </StackPanel>
+                                        <StackPanel IsVisible="{Binding IsForce}">
+                                            <Grid ColumnDefinitions="160,110,180,150,50,60,50,Auto" Margin="0,6,0,2">
+                                                <TextBlock Classes="column-header" Text="Ship" />
+                                                <TextBlock Grid.Column="1" Classes="column-header" Text="Type" />
+                                                <TextBlock Grid.Column="2" Classes="column-header" Text="Hull" ToolTip.Tip="Players without Man the Guns get the matching ship, e.g. destroyer_1 for ship_hull_light_1" />
+                                                <TextBlock Grid.Column="3" Classes="column-header" Text="Design" ToolTip.Tip="The name of a design the country's history script makes. Automatic: export makes a working one." />
+                                                <TextBlock Grid.Column="4" Classes="column-header" Text="Count" />
+                                                <TextBlock Grid.Column="5" Classes="column-header" Text="Exp. %" />
+                                                <TextBlock Grid.Column="6" Classes="column-header" Text="Pride" ToolTip.Tip="Pride of the fleet" />
+                                            </Grid>
+                                            <ItemsControl ItemsSource="{Binding Rows}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:ShipRow">
+                                                        <Grid ColumnDefinitions="160,110,180,150,50,60,50,Auto,Auto" Margin="0,1">
+                                                            <TextBox Text="{Binding Name, UpdateSourceTrigger=LostFocus}" Margin="0,0,4,0" PlaceholderText="automatic" />
+                                                            <v:SuggestBox Grid.Column="1" ItemsSource="{Binding Owner.ShipTypeOptions}" Value="{Binding Type}" Margin="0,0,4,0" />
+                                                            <v:SuggestBox Grid.Column="2" ItemsSource="{Binding HullOptions}" Value="{Binding Hull}" Margin="0,0,4,0" ToolTip.Tip="{Binding HullName}" />
+                                                            <TextBox Grid.Column="3" Text="{Binding Design, UpdateSourceTrigger=LostFocus}" Margin="0,0,4,0" PlaceholderText="automatic" />
+                                                            <TextBox Grid.Column="4" Text="{Binding Count, UpdateSourceTrigger=LostFocus}" Margin="0,0,4,0" MinWidth="0" />
+                                                            <TextBox Grid.Column="5" Text="{Binding Experience, UpdateSourceTrigger=LostFocus}" Margin="0,0,4,0" MinWidth="0" />
+                                                            <CheckBox Grid.Column="6" IsChecked="{Binding Pride}" MinWidth="0" />
+                                                            <Button Grid.Column="7" Classes="small" Classes.used="{Binding HasScript}" Content="Script" ToolTip.Tip="Other lines of its block">
+    <Button.Flyout><Flyout><TextBox Classes="code" Width="420" Text="{Binding Script, UpdateSourceTrigger=LostFocus}" /></Flyout></Button.Flyout>
+</Button>
+<Button Grid.Column="8" Classes="small" Content="✕" Command="{Binding DeleteCommand}" ToolTip.Tip="Delete" />
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <Button Content="Add ship" Command="{Binding AddShipCommand}" Margin="0,4,0,0" />
+                                        </StackPanel>
+                                        <Expander Header="Other script">
+                                            <TextBox Classes="code" Width="600" Text="{Binding Script, UpdateSourceTrigger=LostFocus}" />
+                                        </Expander>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ContentControl.ContentTemplate>
+                        </ContentControl>
+                    </ScrollViewer>
+                </Grid>
+            </TabItem>
+
+            <TabItem Header="Air">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,6,0,0">
+                        <Button Content="Add air wing" Command="{Binding AddWingCommand}" />
+                        <TextBlock Classes="hint" Text="In a state with an air base, or on a carrier by its name. Players without By Blood Alone get the matching plane." />
+                    </StackPanel>
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="130,150,230,150,70,150,*" Margin="8,0,0,2">
+                        <TextBlock Classes="column-header" Text="State or carrier" />
+                        <TextBlock Grid.Column="2" Classes="column-header" Text="Plane" />
+                        <TextBlock Grid.Column="3" Classes="column-header" Text="Design" ToolTip.Tip="The name of a design the country's history script makes. Automatic: export makes a working one." />
+                        <TextBlock Grid.Column="4" Classes="column-header" Text="Planes" />
+                        <TextBlock Grid.Column="5" Classes="column-header" Text="Name" />
+                    </Grid>
+                    <ListBox Classes="rows" ItemsSource="{Binding Wings}" SelectedItem="{Binding SelectedWing}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:WingRow">
+                                <Grid ColumnDefinitions="130,150,230,150,70,150,Auto,Auto,Auto">
+                                    <v:SuggestBox ItemsSource="{Binding Owner.WingPlaceOptions}" Value="{Binding Location}" Margin="0,0,4,0" />
+                                    <TextBlock Grid.Column="1" Classes="hint" Text="{Binding PlaceName}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                    <v:SuggestBox Grid.Column="2" ItemsSource="{Binding Owner.PlaneOptions}" Value="{Binding Plane}" Margin="0,0,4,0" ToolTip.Tip="{Binding PlaneName}" />
+                                    <TextBox Grid.Column="3" Text="{Binding Design, UpdateSourceTrigger=LostFocus}" Margin="0,0,4,0" PlaceholderText="automatic" />
+                                    <TextBox Grid.Column="4" Text="{Binding Amount, UpdateSourceTrigger=LostFocus}" Margin="0,0,4,0" MinWidth="0" />
+                                    <TextBox Grid.Column="5" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" Margin="0,0,4,0" PlaceholderText="automatic" />
+                                    <Button Grid.Column="6" Classes="small" Content="Map" Command="{Binding ShowOnMapCommand}" ToolTip.Tip="Show on the Map Editor" />
+                                    <Button Grid.Column="7" Classes="small" Classes.used="{Binding HasScript}" Content="Script" ToolTip.Tip="Other lines of its block">
+    <Button.Flyout><Flyout><TextBox Classes="code" Width="420" Text="{Binding Script, UpdateSourceTrigger=LostFocus}" /></Flyout></Button.Flyout>
+</Button>
+<Button Grid.Column="8" Classes="small" Content="✕" Command="{Binding DeleteCommand}" ToolTip.Tip="Delete" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </TabItem>
+
+            <TabItem Header="Script">
+                <ScrollViewer HorizontalScrollBarVisibility="Auto">
+                    <StackPanel Width="760" HorizontalAlignment="Left" Spacing="4">
+                        <TextBlock Classes="section-heading" Text="Extra army script" />
+                        <TextBlock Classes="hint" Text="Added to the country's unit file, e.g. instant_effect = { add_equipment_production = { ... } } for starting production." />
+                        <TextBox Classes="code" Text="{Binding LandScript, UpdateSourceTrigger=LostFocus}" />
+                        <TextBlock Classes="section-heading" Text="Extra navy script" Margin="0,6,0,0" />
+                        <TextBox Classes="code" Text="{Binding NavalScript, UpdateSourceTrigger=LostFocus}" PlaceholderText="Goes into the files with and without Man the Guns" />
+                        <TextBlock Classes="section-heading" Text="Extra air script" Margin="0,6,0,0" />
+                        <TextBox Classes="code" Text="{Binding AirScript, UpdateSourceTrigger=LostFocus}" PlaceholderText="Goes into the files with and without By Blood Alone" />
+                        <TextBlock Classes="section-heading" Text="Preview" Margin="0,6,0,0" />
+                        <TextBox Classes="code" IsReadOnly="True" Text="{Binding Preview, Mode=OneWay}" />
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</UserControl>

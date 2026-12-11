@@ -113,6 +113,12 @@ public partial class MainViewModel : ViewModelBase
             if (FindPage("localisation")?.ViewModel is LocalisationViewModel localisation)
                 localisation.NavigateRequested += NavigateTo;
 
+            if (FindPage("starting-forces")?.ViewModel is ForcesViewModel forces)
+            {
+                forces.NavigateRequested += NavigateTo;
+                forces.MapProvince = () => (FindPage("map-editor")?.ViewModel as MapEditorViewModel)?.SelectedProvince ?? 0;
+            }
+
             SelectedPage = Modes
                 .SelectMany(m => m.Sections)
                 .SelectMany(s => s.Pages)
@@ -201,6 +207,7 @@ public partial class MainViewModel : ViewModelBase
             HealthArea.Balance => "balance-of-power",
             HealthArea.Scenario => "game-setup",
             HealthArea.Localisation => "localisation",
+            HealthArea.Forces => "starting-forces",
             _ => "overview",
         };
 
@@ -237,6 +244,9 @@ public partial class MainViewModel : ViewModelBase
 
         if (target.TextKey is { } textKey && page.ViewModel is LocalisationViewModel texts)
             texts.Select(textKey);
+
+        if (target.ForcesPart is { } part && page.ViewModel is ForcesViewModel forces)
+            forces.Select(part, target.ForcesIndex, target.ForcesGroup);
 
         if (target.Area == HealthArea.Map && page.ViewModel is MapEditorViewModel map)
             map.ShowIssue(target.StateId, target.CountryTag);

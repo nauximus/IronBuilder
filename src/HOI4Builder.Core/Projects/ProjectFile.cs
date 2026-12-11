@@ -144,6 +144,7 @@ internal sealed class CountryDto
     public Dictionary<string, FlagFiles>? Flags { get; set; }
 
     public List<string>? StartingSpirits { get; set; }
+    public StartingForces? Forces { get; set; }
     public string? NamesFrom { get; set; }
     public List<string>? MaleNames { get; set; }
     public List<string>? FemaleNames { get; set; }
@@ -696,6 +697,7 @@ public static class ProjectFile
         MapColor = c.MapColor,
         Flags = c.Flags.ToDictionary(p => p.Key, p => p.Value.Copy()),
         StartingSpirits = c.StartingSpirits.Count == 0 ? null : new List<string>(c.StartingSpirits),
+        Forces = c.Forces.IsEmpty ? null : c.Forces,
         NamesFrom = string.IsNullOrEmpty(c.NamesFrom) ? null : c.NamesFrom,
         MaleNames = c.MaleNames.Count == 0 ? null : new List<string>(c.MaleNames),
         FemaleNames = c.FemaleNames.Count == 0 ? null : new List<string>(c.FemaleNames),
@@ -748,6 +750,7 @@ public static class ProjectFile
             foreach (var pair in flags) c.Flags[pair.Key] = pair.Value;
 
         c.StartingSpirits = dto.StartingSpirits ?? new List<string>();
+        c.Forces = dto.Forces?.Cleaned() ?? new StartingForces();
         c.NamesFrom = dto.NamesFrom ?? "";
         c.MaleNames = dto.MaleNames ?? new List<string>();
         c.FemaleNames = dto.FemaleNames ?? new List<string>();

@@ -13,6 +13,7 @@ public sealed record ExportCopy(string SourcePath, string RelativePath);
 // Builds the game files for the project's own countries:
 //   common/country_tags/<mod>_countries.txt   registers the tags
 //   common/countries/<TAG> - <Name>.txt       graphical culture and map colour
+//   history/units/<TAG>_<mod>*.txt            divisions, fleets and air wings (see ForcesExporter)
 //   history/countries/<TAG> - <Name>.txt      capital, politics, stats, subjects, recruited characters
 //   localisation/english/<mod>_countries_l_english.yml   names, adjectives, parties
 //
@@ -68,6 +69,8 @@ public static class CountryExporter
 
             files.Add(new ExportFile($"common/countries/{fileName}", BuildCommonCountry(country), false));
             files.Add(new ExportFile($"history/countries/{fileName}", BuildHistory(project, country, warnings), false));
+
+            files.AddRange(ForcesExporter.BuildFiles(project, country, warnings));
 
             if (country.CapitalStateId is null)
                 warnings.Add($"{country.Tag} has no capital state; the game needs one for every country.");
@@ -220,6 +223,11 @@ public static class CountryExporter
         if (country.Convoys > 0)
             sb.Append($"set_convoys = {country.Convoys}\n");
 
+        // the unit files from the Starting forces page
+        var forces = ForcesExporter.History(project, country);
+        if (forces.Length > 0)
+            sb.Append('\n').Append(forces);
+
         var techs = country.StartingTechnologies.Where(t => !Blank(t)).Distinct().ToList();
         if (techs.Count > 0)
         {
@@ -345,7 +353,8 @@ public static class CountryExporter
             || !Blank(c.GraphicalCulture) || !Blank(c.GraphicalCulture2d) || c.MapColor != fresh.MapColor
             || c.IdeologyDefiniteNames.Count > 0 || c.IdeologyAdjectives.Count > 0
             || c.StartingTechnologies.Count > 0 || c.StartingLaws.Count > 0 || c.Stockpile.Count > 0
-            || c.CosmeticIdentities.Count > 0 || !Blank(c.StartingCosmeticTag) || c.Flags.Count > 0;
+            || c.CosmeticIdentities.Count > 0 || !Blank(c.StartingCosmeticTag) || c.Flags.Count > 0
+            || !c.Forces.IsEmpty;
     }
 
     // 0-100 percent to the 0-1 value the game expects

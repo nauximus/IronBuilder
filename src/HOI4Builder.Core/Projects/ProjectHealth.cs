@@ -25,12 +25,18 @@ public enum HealthArea
     Law,        // Politics > Custom laws
     Balance,    // Politics > Balance of power
     Localisation, // Project files > Localisation
+    Forces,     // Military & Industry > Starting forces
 }
+
+// the section of the Starting forces page
+public enum ForcesPart { Templates, Divisions, Navy, Air, Script }
 
 // Where an issue can be fixed. CountryTag / TreeId narrow it down when the area has a list.
 public sealed record HealthTarget(HealthArea Area, string? CountryTag = null, string? TreeId = null, string? IdeologyId = null, int? StateId = null, string? CharacterId = null, string? SpiritId = null, string? FocusId = null,
     string? CategoryId = null, string? DecisionId = null, string? EventId = null, string? TextKey = null, string? ScenarioId = null, string? LawId = null,
-    string? BalanceId = null, string? BalancePartId = null);
+    string? BalanceId = null, string? BalancePartId = null,
+    // which template, division, fleet or air wing, and which of a fleet's task forces
+    ForcesPart? ForcesPart = null, int ForcesIndex = -1, int ForcesGroup = -1);
 
 public sealed record HealthIssue(HealthSeverity Severity, string Message, HealthTarget Target);
 
@@ -61,6 +67,7 @@ public static class ProjectHealth
         LawHealth.Check(project, issues);
         BalanceHealth.Check(project, issues);
         ScenarioHealth.Check(project, issues);
+        ForcesHealth.Check(project, issues);
         TextHealth.Check(project, issues);
 
         int authored = project.Countries.Count
@@ -73,7 +80,8 @@ public static class ProjectHealth
             + project.Events.Count
             + project.Scenarios.Count
             + project.LawCategories.Sum(c => c.Laws.Count)
-            + project.Balances.Count;
+            + project.Balances.Count
+            + project.Countries.Sum(c => c.Forces.Templates.Count + c.Forces.Divisions.Count + c.Forces.Fleets.Count + c.Forces.AirWings.Count);
 
         // errors first, otherwise keep the order the checks found them in
         var ordered = issues.OrderBy(i => i.Severity).ToList();

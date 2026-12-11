@@ -325,7 +325,7 @@ public static class ModExporter
             StringComparer.Ordinal);
 
         var candidates = new List<string>();
-        foreach (var dir in new[] { "common/countries", "history/countries" })
+        foreach (var dir in new[] { "common/countries", "history/countries", "history/units" })
         {
             var full = SafeCombine(modFolder, dir);
             if (!Directory.Exists(full))
@@ -347,7 +347,7 @@ public static class ModExporter
         foreach (var file in candidates.Where(f => File.Exists(f) && !keep.Contains(Path.GetFullPath(f))))
         {
             ExportBackup.Move(modFolder, file);
-            warnings.Add($"Retired {Path.GetRelativePath(modFolder, file).Replace('\\', '/')} (its country was renamed or removed); a copy is in the backup folder.");
+            warnings.Add($"Retired {Path.GetRelativePath(modFolder, file).Replace('\\', '/')} (its country was renamed or removed, or no longer needs it); a copy is in the backup folder.");
         }
     }
 

@@ -74,6 +74,7 @@ public sealed class BaseGameIndex
     {
         lock (CacheLock)
             Cache.Clear();
+        Projects.GameForces.ClearCache();
     }
 
     private static BaseGameIndex Load(IReadOnlyList<string> folders)

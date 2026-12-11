@@ -81,7 +81,10 @@ public static class NavigationCatalog
                 }),
                 new NavSection("Military & Industry", new[]
                 {
-                    Placeholder("starting-forces", "Starting forces", "Divisions, air wings & fleets"),
+                    project is null || selection is null
+                        ? Placeholder("starting-forces", "Starting forces", "Divisions, air wings & fleets")
+                        : new NavPage("starting-forces", "Starting forces", "Divisions, air wings & fleets",
+                            new ForcesViewModel(project, selection)),
                     Placeholder("technologies", "Technologies", "Research & doctrines"),
                     Placeholder("equipment", "Equipment", "Archetypes & variants"),
                     Placeholder("resources", "Resources", "Strategic resources & state deposits"),

@@ -8,6 +8,7 @@ namespace HOI4Builder.Core.Projects;
 //   common/countries/<file>      graphical cultures and map colour
 //   history/countries/<TAG>*.txt capital, politics, stats, setup, subjects; anything else
 //                                becomes the country's extra history script, so nothing is lost
+//   history/units                divisions, fleets and air wings the history loads (ForcesImporter)
 //   localisation (english)       names, adjectives, ideology names, parties, identities
 //   gfx/flags                    flag files for the country, its ideologies and identities
 //
@@ -240,6 +241,8 @@ public static class CountryImporter
                 leftover.Entries.Add(entry);
         }
 
+        ForcesImporter.Import(folder, country, leftover, warnings);
+
         // export's own comments would otherwise pile up on every round trip
         foreach (var entry in leftover.Entries)
             entry.LeadingComments.RemoveAll(c => IsExporterComment(c));
@@ -251,7 +254,7 @@ public static class CountryImporter
     private static bool IsExporterComment(string comment)
     {
         var text = comment.Trim();
-        return text == "Extra history script" || ("#" + comment).Trim() == CountryExporter.GeneratedMarker
+        return text == "Extra history script" || text == ForcesExporter.DesignNote.TrimStart('#').Trim() || ("#" + comment).Trim() == CountryExporter.GeneratedMarker
                || text == CountryExporter.GeneratedMarker.TrimStart('#').Trim();
     }
 

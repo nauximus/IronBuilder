@@ -82,6 +82,9 @@ public sealed class Country : INotifyPropertyChanged
     public List<string> FemaleNames { get; set; } = new();
     public List<string> Surnames { get; set; } = new();
 
+    // divisions, fleets and air wings (Military & Industry > Starting forces)
+    public StartingForces Forces { get; set; } = new();
+
     // keyed by the flag's file name without extension: TAG, TAG_<ideology> or a cosmetic id
     public Dictionary<string, FlagFiles> Flags { get; } = new();
 
