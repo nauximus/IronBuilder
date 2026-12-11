@@ -66,6 +66,7 @@ public static class ModImporter
         LawImporter.Import(folder, project, warnings);
         TechnologyImporter.Import(folder, project, gameInstall, warnings);
         BalanceImporter.Import(folder, project, warnings);
+        FactionImporter.Import(folder, project, warnings);
         LocalisationImporter.Import(folder, project, warnings);
         ScenarioImporter.MoveTexts(project, scenarioKeys);
 

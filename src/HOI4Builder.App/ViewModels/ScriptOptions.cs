@@ -30,7 +30,8 @@ public sealed class ScriptOptions
         or ScriptFieldKind.State or ScriptFieldKind.Focus or ScriptFieldKind.Ideology or ScriptFieldKind.Building
         or ScriptFieldKind.TechCategory or ScriptFieldKind.Technology or ScriptFieldKind.WarGoal
         or ScriptFieldKind.Event or ScriptFieldKind.Decision or ScriptFieldKind.DecisionCategory or ScriptFieldKind.Modifier
-        or ScriptFieldKind.Balance or ScriptFieldKind.BalanceSide or ScriptFieldKind.BalanceRange;
+        or ScriptFieldKind.Balance or ScriptFieldKind.BalanceSide or ScriptFieldKind.BalanceRange
+        or ScriptFieldKind.FactionTemplate or ScriptFieldKind.FactionGoal or ScriptFieldKind.FactionRule;
 
     public IReadOnlyList<SuggestOption> For(ScriptFieldKind kind)
     {
@@ -45,7 +46,8 @@ public sealed class ScriptOptions
         foreach (var kind in _lists.Keys.Where(k => k is ScriptFieldKind.Spirit or ScriptFieldKind.Country
                      or ScriptFieldKind.State or ScriptFieldKind.Focus or ScriptFieldKind.Ideology or ScriptFieldKind.Event or ScriptFieldKind.Technology
                      or ScriptFieldKind.Decision or ScriptFieldKind.DecisionCategory
-                     or ScriptFieldKind.Balance or ScriptFieldKind.BalanceSide or ScriptFieldKind.BalanceRange).ToList())
+                     or ScriptFieldKind.Balance or ScriptFieldKind.BalanceSide or ScriptFieldKind.BalanceRange
+                     or ScriptFieldKind.FactionTemplate or ScriptFieldKind.FactionGoal or ScriptFieldKind.FactionRule).ToList())
         {
             var now = Make(kind);
             if (!now.SequenceEqual(_lists[kind]))
@@ -94,6 +96,13 @@ public sealed class ScriptOptions
                 .Concat(game.Balances.Values.SelectMany(b => b.Sides.Select(s => new SuggestOption(s, b.Id)))),
             ScriptFieldKind.BalanceRange => _project.Balances.SelectMany(b => b.Ranges.Select(r => new SuggestOption(r.Id, $"{r.Name} - {b.Id}")))
                 .Concat(game.Balances.Values.SelectMany(b => b.Ranges.Select(r => new SuggestOption(r, b.Id)))),
+            ScriptFieldKind.FactionTemplate => _project.Factions.Select(f => new SuggestOption(f.Id, $"{f.Name} - this project"))
+                .Concat(GameFactions.For(install).Templates.Values.Select(t => new SuggestOption(t.Id, t.Name))),
+            ScriptFieldKind.FactionGoal => _project.FactionGoals.Select(g => new SuggestOption(g.Id, $"{g.Name} - {(g.IsManifest ? "manifest, " : "")}this project"))
+                .Concat(GameFactions.For(install).Goals.Values.OrderBy(g => g.Id, StringComparer.Ordinal)
+                    .Select(g => new SuggestOption(g.Id, g.Name + (g.IsManifest ? " - manifest" : "")))),
+            ScriptFieldKind.FactionRule => ProjectFactions.Rules(_project).Select(r => new SuggestOption(r.Id, $"{r.Name} - this project"))
+                .Concat(GameFactions.For(install).Rules.Values.OrderBy(r => r.Id, StringComparer.Ordinal).Select(r => new SuggestOption(r.Id, r.Name))),
             _ => Array.Empty<SuggestOption>(),
         };
         return options.Where(o => o.Key.Length > 0).DistinctBy(o => o.Key).ToList();

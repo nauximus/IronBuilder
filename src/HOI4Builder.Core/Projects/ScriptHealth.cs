@@ -36,6 +36,10 @@ internal static class ScriptHealth
         var balances = project.Balances.Select(b => b.Id).ToHashSet(StringComparer.Ordinal);
         var sides = project.Balances.SelectMany(b => b.Sides).Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
         var ranges = project.Balances.SelectMany(b => b.Ranges).Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
+        var factions = new Lazy<GameFactions>(() => GameFactions.For(install));
+        var templates = project.Factions.Select(f => f.Id).ToHashSet(StringComparer.Ordinal);
+        var factionGoals = project.FactionGoals.Select(g => g.Id).ToHashSet(StringComparer.Ordinal);
+        var factionRules = ProjectFactions.Rules(project).Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
 
         string? Missing(ScriptFieldKind kind, string value)
         {
@@ -68,6 +72,12 @@ internal static class ScriptHealth
                     return game.Balances.Count == 0 || game.Balances.Values.Any(b => b.Sides.Contains(value)) ? null : $"the side {value}";
                 case ScriptFieldKind.BalanceRange when !ranges.Contains(value):
                     return game.Balances.Count == 0 || game.Balances.Values.Any(b => b.Ranges.Contains(value)) ? null : $"the range {value}";
+                case ScriptFieldKind.FactionTemplate when !templates.Contains(value):
+                    return factions.Value.Templates.Count == 0 || factions.Value.Templates.ContainsKey(value) ? null : $"the faction template {value}";
+                case ScriptFieldKind.FactionGoal when !factionGoals.Contains(value):
+                    return factions.Value.Goals.Count == 0 || factions.Value.Goals.ContainsKey(value) ? null : $"the faction goal {value}";
+                case ScriptFieldKind.FactionRule when !factionRules.Contains(value):
+                    return factions.Value.Rules.Count == 0 || factions.Value.Rules.ContainsKey(value) ? null : $"the faction rule {value}";
                 default:
                     return null;
             }

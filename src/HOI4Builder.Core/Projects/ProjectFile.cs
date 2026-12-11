@@ -46,6 +46,9 @@ internal sealed class ProjectDto
     public bool? LawsInGovernmentRow { get; set; }
     public List<ScriptItemDto>? Technologies { get; set; }
     public List<ScriptItemDto>? Balances { get; set; }
+    public List<ScriptItemDto>? Factions { get; set; }
+    public List<ScriptItemDto>? FactionGoals { get; set; }
+    public List<ScriptItemDto>? FactionRuleGroups { get; set; }
     public List<ScriptItemDto>? Events { get; set; }
     public List<Scenario>? Scenarios { get; set; }
     public bool? HideGameScenarios { get; set; }
@@ -204,6 +207,9 @@ internal sealed class ScriptItemDto
     public List<ScriptItemDto>? Middle { get; set; }  // a balance's ranges that belong to no side
     public string? Country { get; set; }
     public bool? StartsActive { get; set; }
+    public List<string>? Members { get; set; }   // a faction's members besides its leader (Country)
+    public List<string>? Goals { get; set; }     // a faction's starting goals
+    public List<string>? Rules { get; set; }     // a faction's default rules
 }
 
 public static class ProjectFile
@@ -241,6 +247,9 @@ public static class ProjectFile
             LawsInGovernmentRow = project.LawsInGovernmentRow ? true : null,
             Technologies = project.Technologies.Count == 0 ? null : project.Technologies.Select(ToDto).ToList(),
             Balances = project.Balances.Count == 0 ? null : project.Balances.Select(ToDto).ToList(),
+            Factions = project.Factions.Count == 0 ? null : project.Factions.Select(ToDto).ToList(),
+            FactionGoals = project.FactionGoals.Count == 0 ? null : project.FactionGoals.Select(g => ToDto(g, null, null)).ToList(),
+            FactionRuleGroups = project.FactionRuleGroups.Count == 0 ? null : project.FactionRuleGroups.Select(g => ToDto(g, null, g.Rules)).ToList(),
             Events = project.Events.Count == 0 ? null : project.Events.Select(e => ToDto(e, e.Kind, e.Options)).ToList(),
             Scenarios = project.Scenarios.Count == 0 ? null : project.Scenarios.ToList(),
             HideGameScenarios = project.HideGameScenarios ? true : null,
@@ -327,6 +336,18 @@ public static class ProjectFile
         dto.Middle = balance.Middle.Select(r => ToDto(r, null, null)).ToList();
         dto.Country = balance.CountryTag.Length == 0 ? null : balance.CountryTag;
         dto.StartsActive = balance.StartsActive ? true : null;
+        return dto;
+    }
+
+    private static ScriptItemDto ToDto(Faction faction)
+    {
+        static List<string>? List(List<string> ids) => ids.Count == 0 ? null : ids.ToList();
+        var dto = ToDto(faction, null, null);
+        dto.Country = faction.LeaderTag.Length == 0 ? null : faction.LeaderTag;
+        dto.StartsActive = faction.AtStart ? true : null;
+        dto.Members = List(faction.Members);
+        dto.Goals = List(faction.Goals);
+        dto.Rules = List(faction.Rules);
         return dto;
     }
 
@@ -491,6 +512,22 @@ public static class ProjectFile
                 balance.Sides.Add(side);
             }
             project.Balances.Add(balance);
+        }
+
+        foreach (var f in dto.Factions ?? new())
+        {
+            var faction = Fill(new Faction { LeaderTag = f.Country ?? "", AtStart = f.StartsActive == true }, f);
+            faction.Members.AddRange((f.Members ?? new()).Where(m => m != null));
+            faction.Goals.AddRange((f.Goals ?? new()).Where(g => g != null));
+            faction.Rules.AddRange((f.Rules ?? new()).Where(r => r != null));
+            project.Factions.Add(faction);
+        }
+        project.FactionGoals.AddRange((dto.FactionGoals ?? new()).Select(g => Fill(new FactionGoal(), g)));
+        foreach (var g in dto.FactionRuleGroups ?? new())
+        {
+            var group = Fill(new FactionRuleGroup(), g);
+            group.Rules.AddRange((g.Items ?? new()).Select(r => Fill(new FactionRule(), r)));
+            project.FactionRuleGroups.Add(group);
         }
 
         foreach (var e in dto.Events ?? new())

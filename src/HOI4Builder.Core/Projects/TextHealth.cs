@@ -56,5 +56,5 @@ internal static class TextHealth
                 : $"{blankCount} custom text keys have no English text ({blank}, ...).", blank);
     }
 
-    private static string Name(TextKind kind) => kind == TextKind.Spirit ? "national spirit" : kind == TextKind.Balance ? "balance of power" : kind.ToString().ToLowerInvariant();
+    private static string Name(TextKind kind) => kind == TextKind.Spirit ? "national spirit" : kind == TextKind.Balance ? "balance of power" : kind == TextKind.Faction ? "faction item" : kind.ToString().ToLowerInvariant();
 }

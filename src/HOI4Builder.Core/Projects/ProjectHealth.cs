@@ -27,6 +27,7 @@ public enum HealthArea
     Balance,    // Politics > Balance of power
     Localisation, // Project files > Localisation
     Forces,     // Military & Industry > Starting forces
+    Faction,    // Politics > Factions
 }
 
 // the section of the Starting forces page
@@ -37,7 +38,9 @@ public sealed record HealthTarget(HealthArea Area, string? CountryTag = null, st
     string? CategoryId = null, string? DecisionId = null, string? EventId = null, string? TextKey = null, string? ScenarioId = null, string? LawId = null,
     string? BalanceId = null, string? BalancePartId = null, string? TechnologyId = null,
     // which template, division, fleet or air wing, and which of a fleet's task forces
-    ForcesPart? ForcesPart = null, int ForcesIndex = -1, int ForcesGroup = -1);
+    ForcesPart? ForcesPart = null, int ForcesIndex = -1, int ForcesGroup = -1,
+    // a faction, goal, rule group or rule
+    FactionPart? FactionPart = null, string? FactionId = null);
 
 public sealed record HealthIssue(HealthSeverity Severity, string Message, HealthTarget Target);
 
@@ -70,6 +73,7 @@ public static class ProjectHealth
         TechnologyHealth.Check(project, issues);
         ScenarioHealth.Check(project, issues);
         ForcesHealth.Check(project, issues);
+        FactionHealth.Check(project, issues);
         TextHealth.Check(project, issues);
 
         int authored = project.Countries.Count
@@ -84,6 +88,7 @@ public static class ProjectHealth
             + project.LawCategories.Sum(c => c.Laws.Count)
             + project.Balances.Count
             + project.Technologies.Count
+            + project.Factions.Count + project.FactionGoals.Count + project.FactionRuleGroups.Sum(g => g.Rules.Count)
             + project.Countries.Sum(c => c.Forces.Templates.Count + c.Forces.Divisions.Count + c.Forces.Fleets.Count + c.Forces.AirWings.Count);
 
         // errors first, otherwise keep the order the checks found them in

@@ -209,6 +209,7 @@ public partial class MainViewModel : ViewModelBase
             HealthArea.Scenario => "game-setup",
             HealthArea.Localisation => "localisation",
             HealthArea.Forces => "starting-forces",
+            HealthArea.Faction => "factions",
             _ => "overview",
         };
 
@@ -248,6 +249,9 @@ public partial class MainViewModel : ViewModelBase
 
         if (target.TextKey is { } textKey && page.ViewModel is LocalisationViewModel texts)
             texts.Select(textKey);
+
+        if (target.FactionPart is { } factionPart && target.FactionId is { } factionId && page.ViewModel is FactionsViewModel factions)
+            factions.Select(factionPart, factionId);
 
         if (target.ForcesPart is { } part && page.ViewModel is ForcesViewModel forces)
             forces.Select(part, target.ForcesIndex, target.ForcesGroup);

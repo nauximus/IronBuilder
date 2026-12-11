@@ -45,6 +45,9 @@ public abstract class ScriptFieldVm : ObservableObject
         ScriptFieldKind.Balance => "balance of power",
         ScriptFieldKind.BalanceSide => "side",
         ScriptFieldKind.BalanceRange => "range",
+        ScriptFieldKind.FactionTemplate => "faction template",
+        ScriptFieldKind.FactionGoal => "faction goal",
+        ScriptFieldKind.FactionRule => "faction rule",
         _ => "",
     };
 
@@ -58,7 +61,8 @@ public abstract class ScriptFieldVm : ObservableObject
         ScriptFieldKind.Text => 150,
         ScriptFieldKind.Spirit or ScriptFieldKind.Focus or ScriptFieldKind.Decision
             or ScriptFieldKind.DecisionCategory or ScriptFieldKind.Modifier
-            or ScriptFieldKind.Balance or ScriptFieldKind.BalanceSide or ScriptFieldKind.BalanceRange => 200,
+            or ScriptFieldKind.Balance or ScriptFieldKind.BalanceSide or ScriptFieldKind.BalanceRange
+            or ScriptFieldKind.FactionTemplate or ScriptFieldKind.FactionGoal or ScriptFieldKind.FactionRule => 200,
         _ => 150,
     };
 

@@ -1,0 +1,371 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:vm="using:HOI4Builder.App.ViewModels"
+      xmlns:v="using:HOI4Builder.App.Views"
+      x:Class="HOI4Builder.App.Views.FactionsView"
+      x:DataType="vm:FactionsViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="Grid.field">
+            <Setter Property="Margin" Value="0,2" />
+        </Style>
+        <Style Selector="Grid.field > TextBlock.hint">
+            <Setter Property="Margin" Value="8,0,0,0" />
+        </Style>
+        <Style Selector="TextBox.code">
+            <Setter Property="FontFamily" Value="Cascadia Mono,Consolas,DejaVu Sans Mono,monospace" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextWrapping" Value="NoWrap" />
+            <Setter Property="AcceptsReturn" Value="True" />
+        </Style>
+        <Style Selector="Button.small">
+            <Setter Property="Padding" Value="4,0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="FontSize" Value="11" />
+        </Style>
+        <Style Selector="ItemsControl.ids > ContentPresenter">
+            <Setter Property="Margin" Value="0,1" />
+        </Style>
+    </UserControl.Styles>
+    <UserControl.DataTemplates>
+        <DataTemplate x:DataType="vm:SuggestOption">
+            <Grid ColumnDefinitions="Auto,*">
+                <TextBlock Text="{Binding Key}" />
+                <TextBlock Grid.Column="1" Classes="hint" Margin="8,0,0,0" TextWrapping="NoWrap" Text="{Binding Info}" />
+            </Grid>
+        </DataTemplate>
+
+        <!-- ================= Faction ================= -->
+        <DataTemplate x:DataType="vm:FactionEditorViewModel">
+            <TabControl SelectedIndex="{Binding $parent[UserControl].((vm:FactionsViewModel)DataContext).FactionTab, Mode=TwoWay}">
+                <TabItem Header="Faction">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Name" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <TextBox Grid.Column="1" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Id" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <TextBox Grid.Column="1" Text="{Binding Id, UpdateSourceTrigger=LostFocus}" FontWeight="Bold" />
+                                <TextBlock Grid.Column="2" Classes="hint" Text="Used by Create a faction." />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Logo" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <v:ItemPictureView Grid.Column="1" />
+                                <TextBlock Grid.Column="2" Classes="hint" TextWrapping="Wrap" Text="The game's logos are 200 x 100: two 100 x 100 frames side by side." />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Leader" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <v:SuggestBox Grid.Column="1" ItemsSource="{Binding Countries}" Value="{Binding Leader}" Width="90" HorizontalAlignment="Left" PlaceholderText="tag" />
+                            </Grid>
+                            <CheckBox Margin="120,0,0,0" Content="The leader starts the game with it" IsChecked="{Binding AtStart}"
+                                      ToolTip.Tip="Otherwise make it from a focus, decision or event with Create a faction." />
+                            <TextBlock Margin="120,0,0,4" Classes="hint" TextWrapping="Wrap" Text="{Binding LeaderNote}" IsVisible="{Binding HasLeaderNote}" />
+
+                            <Grid Classes="field" ColumnDefinitions="120,*">
+                                <TextBlock Classes="form-label" Text="Members" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <StackPanel Grid.Column="1">
+                                    <ItemsControl Classes="ids" ItemsSource="{Binding Members}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:FactionListEntry">
+                                                <Grid ColumnDefinitions="46,170,*,Auto">
+                                                    <TextBlock Text="{Binding Id}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding Info}" Classes="hint" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Grid.Column="2" Text="{Binding Note}" Classes="error" FontSize="11" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Note}" />
+                                                    <StackPanel Grid.Column="3" Orientation="Horizontal">
+                                                        <Button Classes="small" Content="Up" Command="{Binding $parent[ItemsControl].((vm:FactionEditorViewModel)DataContext).MemberUpCommand}" CommandParameter="{Binding}" ToolTip.Tip="Join earlier" />
+                                                        <Button Classes="small" Content="Lead" Command="{Binding $parent[ItemsControl].((vm:FactionEditorViewModel)DataContext).MakeLeaderCommand}" CommandParameter="{Binding}" ToolTip.Tip="Make it the leader" />
+                                                        <Button Classes="small" Content="Remove" Command="{Binding $parent[ItemsControl].((vm:FactionEditorViewModel)DataContext).RemoveMemberCommand}" CommandParameter="{Binding}" />
+                                                    </StackPanel>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,2,0,0">
+                                        <v:SuggestBox ItemsSource="{Binding Countries}" Value="{Binding NewMember}" Width="90" PlaceholderText="tag" />
+                                        <Button Content="Add member" Command="{Binding AddMemberCommand}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Grid>
+
+                            <TextBlock Classes="section-heading" Text="Goals and rules" Margin="0,8,0,2" />
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Manifest" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <v:SuggestBox Grid.Column="1" ItemsSource="{Binding Manifests}" Value="{Binding Manifest}" HorizontalAlignment="Stretch" PlaceholderText="main goal" />
+                                <TextBlock Grid.Column="2" Classes="hint" Text="Its fulfilment gives bonuses." />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,*">
+                                <TextBlock Classes="form-label" Text="Starting goals" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <StackPanel Grid.Column="1">
+                                    <ItemsControl Classes="ids" ItemsSource="{Binding Goals}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:FactionListEntry">
+                                                <Grid ColumnDefinitions="260,*,Auto">
+                                                    <TextBlock Text="{Binding Id}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Id}" />
+                                                    <TextBlock Grid.Column="1" Classes="hint" Text="{Binding Info}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
+                                                        <TextBlock Classes="error" FontSize="11" Text="{Binding Note}" IsVisible="{Binding HasNote}" VerticalAlignment="Center" />
+                                                        <Button Classes="small" Content="Remove" Command="{Binding $parent[ItemsControl].((vm:FactionEditorViewModel)DataContext).RemoveGoalCommand}" CommandParameter="{Binding}" />
+                                                    </StackPanel>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,2,0,0">
+                                        <v:SuggestBox ItemsSource="{Binding GoalOptions}" Value="{Binding NewGoal}" Width="260" PlaceholderText="faction goal" />
+                                        <Button Content="Add goal" Command="{Binding AddGoalCommand}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,*">
+                                <TextBlock Classes="form-label" Text="Rules" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <StackPanel Grid.Column="1">
+                                    <ItemsControl Classes="ids" ItemsSource="{Binding Rules}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:FactionListEntry">
+                                                <Grid ColumnDefinitions="260,*,Auto">
+                                                    <TextBlock Text="{Binding Id}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Id}" />
+                                                    <TextBlock Grid.Column="1" Classes="hint" Text="{Binding Info}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
+                                                        <TextBlock Classes="error" FontSize="11" Text="{Binding Note}" IsVisible="{Binding HasNote}" VerticalAlignment="Center" />
+                                                        <Button Classes="small" Content="Remove" Command="{Binding $parent[ItemsControl].((vm:FactionEditorViewModel)DataContext).RemoveRuleCommand}" CommandParameter="{Binding}" />
+                                                    </StackPanel>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,2,0,0">
+                                        <v:SuggestBox ItemsSource="{Binding RuleOptions}" Value="{Binding NewRule}" Width="260" PlaceholderText="faction rule" />
+                                        <Button Content="Add rule" Command="{Binding AddRuleCommand}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Grid>
+                            <CheckBox Margin="120,4,0,0" Content="The leader may join another faction" IsChecked="{Binding LeaderMayJoin}"
+                                      ToolTip.Tip="If the leader leaves, the faction breaks up and its members are invited to the new one." />
+                            <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Requirements">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <v:ScriptSectionView DataContext="{Binding Visible}" />
+                            <v:ScriptSectionView DataContext="{Binding Available}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Script">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <v:ScriptSectionView DataContext="{Binding Other}" />
+                            <TextBlock Classes="section-heading" Text="Preview" />
+                            <TextBox Classes="code" IsReadOnly="True" Text="{Binding Preview, Mode=OneWay}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+            </TabControl>
+        </DataTemplate>
+
+        <!-- ================= Goal ================= -->
+        <DataTemplate x:DataType="vm:FactionGoalEditorViewModel">
+            <TabControl SelectedIndex="{Binding $parent[UserControl].((vm:FactionsViewModel)DataContext).GoalTab, Mode=TwoWay}">
+                <TabItem Header="Goal">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Name" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <TextBox Grid.Column="1" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,*">
+                                <TextBlock Classes="form-label" Text="Description" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <TextBox Grid.Column="1" Text="{Binding Description, UpdateSourceTrigger=LostFocus}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="52" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Id" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <TextBox Grid.Column="1" Text="{Binding Id, UpdateSourceTrigger=LostFocus}" FontWeight="Bold" />
+                                <TextBlock Grid.Column="2" Classes="hint" Text="Used by Add faction goal." />
+                            </Grid>
+                            <CheckBox Margin="120,0,0,0" Content="A manifest: the faction's main goal" IsChecked="{Binding IsManifest}"
+                                      ToolTip.Tip="A manifest fills with progress (ratio_progress, on the Script tab) instead of being completed." />
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Term" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding Terms}" SelectedItem="{Binding Term}" />
+                                <TextBlock Grid.Column="2" Classes="hint" Text="Which slots it takes. Manifests have none." />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Group" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <v:SuggestBox Grid.Column="1" ItemsSource="{Binding Groups}" Value="{Binding Group}" HorizontalAlignment="Stretch" PlaceholderText="icon and filter" />
+                                <Image Grid.Column="2" Width="32" Height="32" HorizontalAlignment="Left" Margin="8,0,0,0" Source="{Binding GroupIcon}" />
+                            </Grid>
+                            <CheckBox Margin="120,0,0,0" Content="Completes itself at full progress" IsChecked="{Binding AutoComplete}" />
+                            <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
+                            <v:ScriptSectionView DataContext="{Binding Completed}" />
+                            <v:ScriptSectionView DataContext="{Binding CompleteEffect}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Requirements">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <v:ScriptSectionView DataContext="{Binding Visible}" />
+                            <v:ScriptSectionView DataContext="{Binding Available}" />
+                            <v:ScriptSectionView DataContext="{Binding Cancel}" />
+                            <v:ScriptSectionView DataContext="{Binding AiWillDo}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Effects">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <v:ScriptSectionView DataContext="{Binding SelectEffect}" />
+                            <v:ScriptSectionView DataContext="{Binding CancelEffect}" />
+                            <v:ScriptSectionView DataContext="{Binding RemoveEffect}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Script">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <v:ScriptSectionView DataContext="{Binding Other}" />
+                            <TextBlock Classes="section-heading" Text="Preview" />
+                            <TextBox Classes="code" IsReadOnly="True" Text="{Binding Preview, Mode=OneWay}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+            </TabControl>
+        </DataTemplate>
+
+        <!-- ================= Rule group ================= -->
+        <DataTemplate x:DataType="vm:FactionRuleGroupEditorViewModel">
+            <TabControl SelectedIndex="{Binding $parent[UserControl].((vm:FactionsViewModel)DataContext).RuleTab, Mode=TwoWay}">
+                <TabItem Header="Rule group">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Name" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <TextBox Grid.Column="1" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Id" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <TextBox Grid.Column="1" Text="{Binding Id, UpdateSourceTrigger=LostFocus}" FontWeight="Bold" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Default rule" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding RuleIds}" SelectedItem="{Binding DefaultRule}" />
+                                <TextBlock Grid.Column="2" Classes="hint" Text="A faction's own rules win over it." />
+                            </Grid>
+                            <TextBlock Classes="hint" Margin="120,4,0,0" TextWrapping="Wrap" Text="The faction leader picks one rule of each group. Select the group and use Rule on the left to add one." />
+                            <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Script">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <v:ScriptSectionView DataContext="{Binding Other}" />
+                            <TextBlock Classes="section-heading" Text="Preview" />
+                            <TextBox Classes="code" IsReadOnly="True" Text="{Binding Preview, Mode=OneWay}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+            </TabControl>
+        </DataTemplate>
+
+        <!-- ================= Rule ================= -->
+        <DataTemplate x:DataType="vm:FactionRuleEditorViewModel">
+            <TabControl SelectedIndex="{Binding $parent[UserControl].((vm:FactionsViewModel)DataContext).RuleTab, Mode=TwoWay}">
+                <TabItem Header="Rule">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Name" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <TextBox Grid.Column="1" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Id" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <TextBox Grid.Column="1" Text="{Binding Id, UpdateSourceTrigger=LostFocus}" FontWeight="Bold" />
+                                <TextBlock Grid.Column="2" Classes="hint" Text="Used by Set faction rule." />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Type" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <v:SuggestBox Grid.Column="1" ItemsSource="{Binding Types}" Value="{Binding Type}" HorizontalAlignment="Stretch" />
+                                <TextBlock Grid.Column="2" Classes="hint" Text="When the game applies it." />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Group" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding Groups}" SelectedItem="{Binding Group}" />
+                            </Grid>
+                            <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
+                            <v:ScriptSectionView DataContext="{Binding Trigger}" />
+                            <v:ScriptSectionView DataContext="{Binding Modifier}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Requirements">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <v:ScriptSectionView DataContext="{Binding Visible}" />
+                            <v:ScriptSectionView DataContext="{Binding Available}" />
+                            <v:ScriptSectionView DataContext="{Binding CanRemove}" />
+                            <v:ScriptSectionView DataContext="{Binding AiWillDo}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Script">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <v:ScriptSectionView DataContext="{Binding Other}" />
+                            <TextBlock Classes="section-heading" Text="Preview" />
+                            <TextBox Classes="code" IsReadOnly="True" Text="{Binding Preview, Mode=OneWay}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+            </TabControl>
+        </DataTemplate>
+    </UserControl.DataTemplates>
+
+    <Grid ColumnDefinitions="260,*">
+        <DockPanel Grid.Column="0" Margin="8">
+            <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,6">
+                <TextBlock Classes="page-title" Text="Factions" />
+                <ComboBox ItemsSource="{x:Static vm:FactionsViewModel.ListNames}" SelectedIndex="{Binding List}" HorizontalAlignment="Stretch" />
+                <TextBlock Classes="hint" Text="{Binding CountText}" />
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Bottom" Spacing="4" Margin="0,8,0,0">
+                <Grid ColumnDefinitions="*,4,*">
+                    <Button Grid.Column="0" Content="Duplicate" Command="{Binding DuplicateCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                    <Button Grid.Column="2" Content="Delete" Command="{Binding DeleteCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                </Grid>
+                <TextBlock Classes="section-heading" Text="Add" Margin="0,4,0,0" />
+                <TextBox Text="{Binding NewName}" PlaceholderText="{Binding NamePrompt}" />
+                <Button Content="Faction" Command="{Binding AddFactionCommand}" IsVisible="{Binding IsFactionList}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                        ToolTip.Tip="Led by the country chosen on the Countries page" />
+                <Grid ColumnDefinitions="*,4,*" IsVisible="{Binding IsGoalList}">
+                    <Button Grid.Column="0" Content="Goal" Command="{Binding AddGoalCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                    <Button Grid.Column="2" Content="Manifest" Command="{Binding AddManifestCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                </Grid>
+                <Grid ColumnDefinitions="*,4,*" IsVisible="{Binding IsRuleList}">
+                    <Button Grid.Column="0" Content="Rule" Command="{Binding AddRuleCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" ToolTip.Tip="Into the selected group" />
+                    <Button Grid.Column="2" Content="Rule group" Command="{Binding AddRuleGroupCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                </Grid>
+                <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
+            </StackPanel>
+            <ListBox ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:FactionListRow">
+                        <StackPanel Margin="{Binding Indent}">
+                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding Subtitle}" Classes="hint" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+        <Panel Grid.Column="1" Margin="0,8,8,8">
+            <TextBlock Margin="8" Classes="hint" FontSize="13" TextWrapping="Wrap" IsVisible="{Binding HasNoItem}" VerticalAlignment="Top" Text="{Binding EmptyText}" />
+            <ContentControl Content="{Binding Editor}" IsVisible="{Binding HasItem}" />
+        </Panel>
+    </Grid>
+</UserControl>

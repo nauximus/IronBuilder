@@ -46,7 +46,9 @@ public static class NavigationCatalog
                     project is null
                         ? Placeholder("ideologies", "Ideologies", "Groups & subtypes")
                         : new NavPage("ideologies", "Ideologies", "Groups & subtypes", new IdeologiesViewModel(project)),
-                    Placeholder("factions", "Factions", "Political factions & goals"),
+                    project is null || selection is null
+                        ? Placeholder("factions", "Factions", "Political factions & goals")
+                        : new NavPage("factions", "Factions", "Political factions & goals", new FactionsViewModel(project, selection)),
                     project is null || selection is null
                         ? Placeholder("balance-of-power", "Balance of power", "Sides, decisions")
                         : new NavPage("balance-of-power", "Balance of power", "Sides, decisions",

@@ -74,6 +74,11 @@ public sealed class ModProject
 
     public List<BalanceOfPower> Balances { get; } = new();
 
+    // faction templates, and the goals and rule groups they can use
+    public List<Faction> Factions { get; } = new();
+    public List<FactionGoal> FactionGoals { get; } = new();
+    public List<FactionRuleGroup> FactionRuleGroups { get; } = new();
+
     public List<ModEvent> Events { get; } = new();
 
     public List<Scenario> Scenarios { get; } = new();

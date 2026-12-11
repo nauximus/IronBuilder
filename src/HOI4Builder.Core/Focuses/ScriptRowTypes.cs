@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using HOI4Builder.Core.Projects;
 using HOI4Builder.Core.Script;
 
 namespace HOI4Builder.Core.Focuses;
@@ -29,6 +30,9 @@ public enum ScriptFieldKind
     Balance,      // a balance of power
     BalanceSide,
     BalanceRange,
+    FactionTemplate,
+    FactionGoal,
+    FactionRule,
 }
 
 // Key is the script key inside a block; for a row of the form "key = value" it is the key itself.
@@ -190,7 +194,7 @@ public static class ScriptRowCatalog
 
     private const string Politics = "Politics", Spirits = "National spirits", Economy = "Economy", Research = "Research",
         Military = "Military", Diplomacy = "Diplomacy", Land = "States", Story = "Events and script", Time = "Progress", War = "War",
-        Balance = "Balance of power";
+        Balance = "Balance of power", Factions = "Factions";
 
     public static readonly IReadOnlyList<ScriptRowType> Effects = new[]
     {
@@ -246,7 +250,7 @@ public static class ScriptRowCatalog
         ScriptRowType.Scalar("give_guarantee", "Guarantee a country", Diplomacy, F(ScriptFieldKind.Country)),
         ScriptRowType.Scalar("white_peace", "White peace", Diplomacy, F(ScriptFieldKind.Country)),
         ScriptRowType.Scalar("add_to_faction", "Invite to the faction", Diplomacy, F(ScriptFieldKind.Country)),
-        ScriptRowType.Scalar("create_faction", "Create a faction", Diplomacy, F(ScriptFieldKind.Text)),
+        ScriptRowType.Scalar("create_faction", "Create a faction (old way)", Diplomacy, F(ScriptFieldKind.Text, hint: "name key")),
 
         ScriptRowType.Scalar("activate_mission", "Start a mission", Story, F(ScriptFieldKind.Decision)),
         ScriptRowType.Scalar("remove_mission", "Remove a mission", Story, F(ScriptFieldKind.Decision)),
@@ -280,6 +284,22 @@ public static class ScriptRowCatalog
         ScriptRowType.Block("remove_power_balance_modifier", "Remove modifier from balance", Balance,
             K("id", "", ScriptFieldKind.Balance), K("modifier", "static modifier", ScriptFieldKind.Text)),
         ScriptRowType.Block("remove_all_power_balance_modifiers", "Remove all modifiers from balance", Balance, K("id", "", ScriptFieldKind.Balance)),
+
+        // checked against common/factions/_documentation.md and the effects documentation (1.20)
+        ScriptRowType.Scalar("create_faction_from_template", "Create a faction", Factions, F(ScriptFieldKind.FactionTemplate)),
+        ScriptRowType.Scalar("remove_from_faction", "Remove from the faction", Factions, F(ScriptFieldKind.Country)),
+        ScriptRowType.Scalar("leave_faction", "Leave the faction", Factions, F(ScriptFieldKind.YesNo, def: "yes")),
+        ScriptRowType.Scalar("dismantle_faction", "Dismantle the faction", Factions, F(ScriptFieldKind.YesNo, def: "yes")),
+        ScriptRowType.Scalar("set_faction_leader", "Become faction leader", Factions, F(ScriptFieldKind.YesNo, def: "yes")),
+        ScriptRowType.Scalar("set_faction_name", "Rename the faction", Factions, F(ScriptFieldKind.Text, hint: "name key")),
+        ScriptRowType.Scalar("set_faction_manifest", "Set faction manifest", Factions, F(ScriptFieldKind.FactionGoal)),
+        ScriptRowType.Scalar("add_faction_goal", "Add faction goal", Factions, F(ScriptFieldKind.FactionGoal)),
+        ScriptRowType.Scalar("remove_faction_goal", "Remove faction goal", Factions, F(ScriptFieldKind.FactionGoal)),
+        ScriptRowType.Block("add_faction_goal_slot", "Faction goal slot", Factions,
+            K("category", "", ScriptFieldKind.Text, FactionGoal.MediumTerm), K("value", "slots", ScriptFieldKind.Integer, "1")),
+        ScriptRowType.Scalar("set_faction_rule", "Set faction rule", Factions, F(ScriptFieldKind.FactionRule)),
+        ScriptRowType.Scalar("add_faction_initiative", "Faction initiative", Factions, F(ScriptFieldKind.Decimal, def: "1")),
+        ScriptRowType.Scalar("add_faction_power_projection", "Faction power projection", Factions, F(ScriptFieldKind.Decimal, def: "50")),
     };
 
     public static readonly IReadOnlyList<ScriptRowType> Triggers = new[]
@@ -335,6 +355,12 @@ public static class ScriptRowCatalog
         ScriptRowType.Block("has_power_balance_modifier", "Balance has modifier", Balance,
             K("id", "", ScriptFieldKind.Balance), K("modifier", "static modifier", ScriptFieldKind.Text)),
         ScriptRowType.Scalar("has_any_power_balance", "Has any balance of power", Balance, F(ScriptFieldKind.YesNo, def: "yes")),
+
+        ScriptRowType.Scalar("has_faction_template", "In a faction made from", Factions, F(ScriptFieldKind.FactionTemplate)),
+        ScriptRowType.Scalar("has_faction_goal", "Faction has goal", Factions, F(ScriptFieldKind.FactionGoal)),
+        ScriptRowType.Scalar("has_completed_faction_goal", "Faction completed goal", Factions, F(ScriptFieldKind.FactionGoal)),
+        ScriptRowType.Compare("faction_manifest_fulfillment", "Manifest fulfilled", Factions, F(ScriptFieldKind.Decimal, def: "0.5", hint: "0 to 1")),
+        ScriptRowType.Compare("faction_power_projection", "Faction power projection", Factions, F(ScriptFieldKind.Decimal, def: "100")),
     };
 
     // how likely the AI is to do something: ai_will_do, ai_chance
@@ -377,6 +403,8 @@ public static class ScriptRowCatalog
         .Concat(new[] { "power_balance_value", "power_balance_weekly_change", "power_balance_daily_change" }.Select(t => (Key: (t, "id"), Field: F(ScriptFieldKind.Balance))))
         .Append((Key: ("unlock_decision_tooltip", "decision"), Field: F(ScriptFieldKind.Decision)))
         .Append((Key: ("remove_targeted_decision", "decision"), Field: F(ScriptFieldKind.Decision)))
+        .Append((Key: ("faction_goal_fulfillment", "goal"), Field: F(ScriptFieldKind.FactionGoal)))
+        .Append((Key: ("create_faction_from_template", "template"), Field: F(ScriptFieldKind.FactionTemplate)))
         .ToDictionary(x => x.Key, x => x.Field);
 
     private static Dictionary<string, ScriptField> MakeLines()
@@ -391,6 +419,9 @@ public static class ScriptRowCatalog
         // the lines of a balance of power
         lines["decision_category"] = F(ScriptFieldKind.DecisionCategory);
         lines["left_side"] = lines["right_side"] = F(ScriptFieldKind.BalanceSide);
+        // the lines of a faction template and a rule group
+        lines["manifest"] = F(ScriptFieldKind.FactionGoal);
+        lines["default_rule"] = F(ScriptFieldKind.FactionRule);
         return lines;
     }
 

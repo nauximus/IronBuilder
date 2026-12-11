@@ -148,6 +148,14 @@ public static class CountryExporter
             : $"{country.Tag} - {name}.txt";
     }
 
+    // Export leaves the game's countries (and a submod's base mod's) to their own files. For checks
+    // that run often: the tags are read once per pair of folders.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, HashSet<string>> ExistingTagCache = new();
+
+    public static bool IsExistingTag(ModProject project, string tag) => ExistingTagCache.GetOrAdd(
+        $"{project.GameInstallFolder}|{(project.isSubmod ? project.ImportFromFolder : "")}",
+        _ => LoadExistingTags(project, new List<string>())).Contains(tag);
+
     // Tags already defined by the game, and by the base mod when this project is a submod.
     public static HashSet<string> LoadExistingTags(ModProject project, List<string> warnings)
     {
@@ -317,6 +325,10 @@ public static class CountryExporter
             start.Entries.Add(BalanceExporter.StartEntry(balance));
             sb.Append('\n').Append(PdxWriter.Write(start));
         }
+
+        // the faction it leads from the start, from the Factions page; after its subjects, which the game wants first
+        if (FactionExporter.HistoryLines(project, country.Tag) is { } faction)
+            sb.Append('\n').Append(faction);
 
         // anything the forms don't cover yet, written by hand
         if (!Blank(country.HistoryScript))

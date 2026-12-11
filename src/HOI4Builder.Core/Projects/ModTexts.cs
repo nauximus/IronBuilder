@@ -4,7 +4,7 @@ using HOI4Builder.Core.Map;
 
 namespace HOI4Builder.Core.Projects;
 
-public enum TextKind { Country, Ideology, Character, State, Focus, Spirit, Decision, Event, Scenario, Law, Balance, Technology, Custom }
+public enum TextKind { Country, Ideology, Character, State, Focus, Spirit, Decision, Event, Scenario, Law, Balance, Technology, Faction, Custom }
 
 // One text the mod shows in the game: its localisation key, what it belongs to and how to change it.
 public sealed class ModText
@@ -121,6 +121,10 @@ public static class ModTexts
         foreach (var tech in ProjectTechnologies.Own(project))
             foreach (var t in Of(tech))
                 yield return t;
+
+        foreach (var t in project.Factions.SelectMany(Of).Concat(project.FactionGoals.SelectMany(Of))
+                     .Concat(project.FactionRuleGroups.SelectMany(g => Of(g).Concat(g.Rules.SelectMany(Of)))))
+            yield return t;
 
         foreach (var key in project.CustomTexts.Keys.OrderBy(k => k, StringComparer.Ordinal))
             yield return Custom(project, key);
@@ -338,6 +342,32 @@ public static class ModTexts
     {
         yield return Item(tech, tech.Id, "name", TextKind.Technology, tech.Id, tech.Target, () => tech.Name, v => tech.Name = v, tech.UnlocksEquipment);
         yield return Item(tech, tech.Id + "_desc", "description", TextKind.Technology, tech.Id, tech.Target, () => tech.Description, v => tech.Description = v, true);
+    }
+
+    // a name written in a faction's or goal's script picks the key; the text typed here is written under it
+    public static IEnumerable<ModText> Of(Faction faction)
+    {
+        yield return Item(faction, faction.NameKey, "name", TextKind.Faction, faction.Id, ProjectFactions.TargetOf(faction),
+            () => faction.Name, v => faction.Name = v, false);
+    }
+
+    public static IEnumerable<ModText> Of(FactionGoal goal)
+    {
+        var target = ProjectFactions.TargetOf(FactionPart.Goal, goal.Id);
+        yield return Item(goal, goal.NameKey, "name", TextKind.Faction, goal.Id, target, () => goal.Name, v => goal.Name = v, false);
+        yield return Item(goal, goal.DescriptionKey, "description", TextKind.Faction, goal.Id, target, () => goal.Description, v => goal.Description = v, true);
+    }
+
+    public static IEnumerable<ModText> Of(FactionRuleGroup group)
+    {
+        yield return Item(group, group.Id, "name", TextKind.Faction, group.Id, ProjectFactions.TargetOf(FactionPart.RuleGroup, group.Id),
+            () => group.Name, v => group.Name = v, false);
+    }
+
+    public static IEnumerable<ModText> Of(FactionRule rule)
+    {
+        yield return Item(rule, rule.Id, "name", TextKind.Faction, rule.Id, ProjectFactions.TargetOf(FactionPart.Rule, rule.Id),
+            () => rule.Name, v => rule.Name = v, false);
     }
 
     private static ModText Item(object owner, string key, string slot, TextKind kind, string ownerName, HealthTarget target,

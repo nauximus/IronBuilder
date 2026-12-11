@@ -140,6 +140,9 @@ public abstract partial class ScriptItemViewModel : ViewModelBase, IDisposable
     public IReadOnlyList<SuggestOption> PictureOptions { get; }
     protected abstract IReadOnlyList<string> SpritePrefixes { get; }
 
+    // the picture is a strip of this many frames; the first is shown
+    protected virtual int PictureFrames => 1;
+
     public string PictureLabel => _item.PictureKey == "icon" ? "Icon" : "Picture";
 
     // a game sprite, or an image file on this computer
@@ -202,7 +205,7 @@ public abstract partial class ScriptItemViewModel : ViewModelBase, IDisposable
         }
         else
             PictureHint = "";
-        PictureImage = file is null ? null : SpiritEditorViewModel.ReadImage(file);
+        PictureImage = file is null ? null : SpiritEditorViewModel.ReadImage(file, PictureFrames);
     }
 
     private void OnHistoryChanged()

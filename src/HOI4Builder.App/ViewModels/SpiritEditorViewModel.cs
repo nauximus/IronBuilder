@@ -241,27 +241,41 @@ public sealed partial class SpiritEditorViewModel : ViewModelBase, IDisposable
             PictureHint += " (No preview for this image format.)";
     }
 
-    internal static Bitmap? ReadImage(string file)
+    // frames: the image is that many frames side by side, and only the first is shown
+    internal static Bitmap? ReadImage(string file, int frames = 1)
     {
         try
         {
             var ext = Path.GetExtension(file).ToLowerInvariant();
             if (ext == ".png")
-                return new Bitmap(file);
+                return frames <= 1 ? new Bitmap(file) : FirstFrame(new Bitmap(file), frames);
             if (ext != ".dds" || !DdsReader.TryRead(file, out var width, out var height, out var bgra))
                 return null;
 
-            var bitmap = new WriteableBitmap(new PixelSize(width, height), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Unpremul);
+            var shown = Math.Max(1, width / Math.Max(1, frames));
+            var bitmap = new WriteableBitmap(new PixelSize(shown, height), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Unpremul);
             using (var fb = bitmap.Lock())
             {
                 for (int y = 0; y < height; y++)
-                    System.Runtime.InteropServices.Marshal.Copy(bgra, y * width * 4, fb.Address + y * fb.RowBytes, width * 4);
+                    System.Runtime.InteropServices.Marshal.Copy(bgra, y * width * 4, fb.Address + y * fb.RowBytes, shown * 4);
             }
             return bitmap;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
         {
             return null;
+        }
+    }
+
+    private static Bitmap FirstFrame(Bitmap image, int frames)
+    {
+        using (image)
+        {
+            var size = new PixelSize(Math.Max(1, image.PixelSize.Width / frames), image.PixelSize.Height);
+            var frame = new WriteableBitmap(size, image.Dpi, image.Format ?? PixelFormat.Bgra8888, image.AlphaFormat ?? AlphaFormat.Premul);
+            using var fb = frame.Lock();
+            image.CopyPixels(new PixelRect(size), fb.Address, fb.RowBytes * size.Height, fb.RowBytes);
+            return frame;
         }
     }
 

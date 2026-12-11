@@ -78,13 +78,7 @@ public static class ForcesHealth
             new Checker(project, country, places, game, issues).Run(IsSkipped(project, country));
     }
 
-    // Export leaves the game's countries (and a submod's base mod's) to their own files. The tags are
-    // read once per pair of folders.
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, HashSet<string>> ExistingTags = new();
-
-    public static bool IsSkipped(ModProject project, Country country) => ExistingTags.GetOrAdd(
-        $"{project.GameInstallFolder}|{(project.isSubmod ? project.ImportFromFolder : "")}",
-        _ => CountryExporter.LoadExistingTags(project, new List<string>())).Contains(country.Tag);
+    public static bool IsSkipped(ModProject project, Country country) => CountryExporter.IsExistingTag(project, country.Tag);
 
     private sealed class Checker
     {
