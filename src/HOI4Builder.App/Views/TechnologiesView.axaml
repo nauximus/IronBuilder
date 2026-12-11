@@ -1,0 +1,217 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+          xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+          xmlns:vm="using:HOI4Builder.App.ViewModels"
+          xmlns:v="using:HOI4Builder.App.Views"
+          x:Class="HOI4Builder.App.Views.TechnologiesView"
+          x:DataType="vm:TechnologiesViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="Grid.field">
+            <Setter Property="Margin" Value="0,2" />
+        </Style>
+        <Style Selector="Grid.field > TextBlock.hint">
+            <Setter Property="Margin" Value="8,0,0,0" />
+        </Style>
+        <Style Selector="TextBox.code">
+            <Setter Property="FontFamily" Value="Cascadia Mono,Consolas,DejaVu Sans Mono,monospace" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextWrapping" Value="NoWrap" />
+            <Setter Property="AcceptsReturn" Value="True" />
+        </Style>
+        <Style Selector="Button.small">
+            <Setter Property="Padding" Value="4,0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="FontSize" Value="11" />
+        </Style>
+    </UserControl.Styles>
+    <UserControl.DataTemplates>
+        <DataTemplate x:DataType="vm:SuggestOption">
+            <Grid ColumnDefinitions="Auto,*">
+                <TextBlock Text="{Binding Key}" />
+                <TextBlock Grid.Column="1" Classes="hint" Margin="8,0,0,0" TextWrapping="NoWrap" Text="{Binding Info}" />
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:DataType="vm:TechListViewModel">
+            <StackPanel Margin="0,8,0,0">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Classes="section-heading" Text="{Binding Title}" />
+                    <TextBlock Classes="hint" Text="{Binding Hint}" VerticalAlignment="Center" />
+                </StackPanel>
+                <ItemsControl ItemsSource="{Binding Lines}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:TechLineViewModel">
+                            <Grid ColumnDefinitions="330,Auto,Auto,Auto" Margin="0,1">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <TextBlock Text="{Binding Id}" VerticalAlignment="Center" />
+                                    <TextBlock Classes="hint" Text="{Binding Info}" VerticalAlignment="Center" TextWrapping="NoWrap" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="1" Classes="hint" Text="{Binding ValueLabel}" Margin="0,0,4,0" VerticalAlignment="Center" IsVisible="{Binding HasValue}" />
+                                <TextBox Grid.Column="2" Text="{Binding Value, UpdateSourceTrigger=LostFocus}" Width="56" IsVisible="{Binding HasValue}" />
+                                <Button Grid.Column="3" Classes="small" Content="Remove" Margin="6,0,0,0" Command="{Binding RemoveCommand}" VerticalAlignment="Center" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <v:SuggestBox ItemsSource="{Binding Options}" Value="{Binding NewId}" Width="300" HorizontalAlignment="Left" Margin="0,2,0,0" PlaceholderText="Add" />
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:DataType="vm:TechnologyEditorViewModel">
+            <TabControl SelectedIndex="{Binding $parent[UserControl].((vm:TechnologiesViewModel)DataContext).EditorTab, Mode=TwoWay}">
+                <TabItem Header="Technology">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <TextBlock IsVisible="{Binding IsGame}" Text="{Binding GameNote}" TextWrapping="Wrap" MaxWidth="640" HorizontalAlignment="Left" Margin="0,0,0,6" />
+                            <Grid Classes="field" ColumnDefinitions="120,300,*" IsVisible="{Binding IsOwn}">
+                                <TextBlock Classes="form-label" Text="Name" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <TextBox Grid.Column="1" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" PlaceholderText="{Binding NamePlaceholder}" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Id" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <TextBox Grid.Column="1" Text="{Binding Id, UpdateSourceTrigger=LostFocus}" FontWeight="Bold" IsEnabled="{Binding IsOwn}" />
+                                <TextBlock Grid.Column="2" Classes="hint" Text="Used by has_tech and set_technology." />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*" IsVisible="{Binding IsOwn}">
+                                <TextBlock Classes="form-label" Text="Icon" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <v:ItemPictureView Grid.Column="1" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*" IsVisible="{Binding IsOwn}">
+                                <TextBlock Classes="form-label" Text="Description" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <TextBox Grid.Column="1" Grid.ColumnSpan="2" MinHeight="54" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" Text="{Binding Description, UpdateSourceTrigger=LostFocus}" PlaceholderText="Shown in the tooltip; exported as &lt;id&gt;_desc." />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Year" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <TextBox Grid.Column="1" Text="{Binding Year, UpdateSourceTrigger=LostFocus}" Width="90" HorizontalAlignment="Left" PlaceholderText="1936" />
+                                <TextBlock Grid.Column="2" Classes="hint" Text="Researching it earlier takes longer." />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Research cost" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <TextBox Grid.Column="1" Text="{Binding Cost, UpdateSourceTrigger=LostFocus}" Width="90" HorizontalAlignment="Left" PlaceholderText="1" />
+                                <TextBlock Grid.Column="2" Classes="hint" Text="1 is an ordinary technology; 2 takes twice as long." />
+                            </Grid>
+                            <TextBlock Classes="section-heading" Text="On the research screen" Margin="0,8,0,2" />
+                            <ItemsControl ItemsSource="{Binding Places}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:TechPlaceViewModel">
+                                        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2">
+                                            <TextBlock Classes="form-label" Text="Folder" Width="112" VerticalAlignment="Center" />
+                                            <ComboBox ItemsSource="{Binding Folders}" SelectedItem="{Binding Folder}" Width="200" PlaceholderText="not the game's" />
+                                            <TextBlock Classes="form-label" Text="x" VerticalAlignment="Center" />
+                                            <TextBox Text="{Binding X, UpdateSourceTrigger=LostFocus}" Width="50" />
+                                            <TextBlock Classes="form-label" Text="y" VerticalAlignment="Center" />
+                                            <TextBox Text="{Binding Y, UpdateSourceTrigger=LostFocus}" Width="50" />
+                                            <Button Classes="small" Content="Remove" Command="{Binding RemoveCommand}" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Button Content="Add to another folder" Command="{Binding AddPlaceCommand}" Margin="120,2,0,0" />
+                            <TextBlock Classes="hint" Text="{Binding PlaceHint}" TextWrapping="Wrap" Margin="120,4,0,0" IsVisible="{Binding PlaceHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            <StackPanel Orientation="Horizontal" Spacing="16" Margin="120,2,0,0">
+                                <CheckBox Content="Small box" IsChecked="{Binding SmallBox}" ToolTip.Tip="force_use_small_tech_layout: a square box even though it unlocks equipment" />
+                                <CheckBox Content="Show the equipment's icon" IsChecked="{Binding ShowsEquipmentIcon}" ToolTip.Tip="show_equipment_icon" />
+                            </StackPanel>
+                            <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
+                            <ContentControl Content="{Binding Categories}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Paths">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
+                            <ContentControl Content="{Binding Parents}" />
+                            <ContentControl Content="{Binding Children}" />
+                            <ContentControl Content="{Binding Requires}" />
+                            <ContentControl Content="{Binding Exclusives}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Unlocks">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <ContentControl Content="{Binding Equipment}" />
+                            <ContentControl Content="{Binding Modules}" />
+                            <ContentControl Content="{Binding Units}" />
+                            <ContentControl Content="{Binding Buildings}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Bonuses">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <v:ScriptSectionView DataContext="{Binding Other}" />
+                            <v:ScriptSectionView DataContext="{Binding OnComplete}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="AI and script">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <v:ScriptSectionView DataContext="{Binding Allow}" />
+                            <v:ScriptSectionView DataContext="{Binding AllowBranch}" />
+                            <v:ScriptSectionView DataContext="{Binding Ai}" />
+                            <TextBlock Classes="section-heading" Text="Preview" />
+                            <TextBox Classes="code" IsReadOnly="True" Text="{Binding Preview, Mode=OneWay}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+            </TabControl>
+        </DataTemplate>
+    </UserControl.DataTemplates>
+
+    <Grid ColumnDefinitions="260,*">
+        <DockPanel Grid.Column="0" Margin="8">
+            <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,6">
+                <TextBlock Classes="page-title" Text="Technologies" />
+                <TextBlock Classes="hint" Text="{Binding CountText}" />
+                <TextBox Text="{Binding Search}" PlaceholderText="Search" />
+                <ComboBox ItemsSource="{Binding ListFolders}" SelectedItem="{Binding ListFolder}" HorizontalAlignment="Stretch" />
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Bottom" Spacing="4" Margin="0,8,0,0">
+                <Grid ColumnDefinitions="*,4,*">
+                    <Button Grid.Column="0" Content="Duplicate" Command="{Binding DuplicateCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" ToolTip.Tip="A copy of one of the game's is a new technology of the mod's" />
+                    <Button Grid.Column="2" Content="Delete" Command="{Binding DeleteCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                </Grid>
+                <TextBlock Classes="section-heading" Text="Add" Margin="0,4,0,0" />
+                <TextBox Text="{Binding NewName}" PlaceholderText="Name, e.g. Field radios" />
+                <Button Content="Technology" Command="{Binding AddCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" ToolTip.Tip="In the folder the tree shows, with nothing before it" />
+                <Button Content="After the one picked in the tree" Command="{Binding AddAfterCommand}" IsEnabled="{Binding HasPicked}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" ToolTip.Tip="{Binding AfterText}" />
+                <v:SuggestBox ItemsSource="{Binding GameTechs}" Value="{Binding GameTech}" HorizontalAlignment="Stretch" PlaceholderText="Change one of the game's" />
+                <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
+            </StackPanel>
+            <ListBox ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:TechnologyRow">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding Subtitle}" Classes="hint" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+        <TabControl Grid.Column="1" Margin="0,8,8,8" SelectedIndex="{Binding PageTab}">
+            <TabItem Header="Research tree">
+                <DockPanel Margin="0,4,0,0">
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,6">
+                        <ComboBox ItemsSource="{Binding Folders}" SelectedItem="{Binding TreeFolder}" Width="200" />
+                        <TextBlock Classes="hint" Text="{Binding PickedText}" VerticalAlignment="Center" />
+                        <Button Content="Edit" Command="{Binding OpenPickedCommand}" IsVisible="{Binding PickedIsProject}" />
+                        <Button Content="Change it" Command="{Binding ChangePickedCommand}" IsVisible="{Binding PickedIsGame}" ToolTip.Tip="Puts the game's technology in the project to change it" />
+                    </StackPanel>
+                    <TextBlock DockPanel.Dock="Top" Classes="hint" Text="Set the game's folder on the Overview page to see its research tree." IsVisible="{Binding HasNoGame}" />
+                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                        <v:TechTreeCanvas Name="Tree" Layout="{Binding Layout}" Selected="{Binding PickedId}" Command="{Binding PickCommand}" HorizontalAlignment="Left" VerticalAlignment="Top" />
+                    </ScrollViewer>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="Technology">
+                <Panel>
+                    <TextBlock Margin="8" Classes="hint" FontSize="13" TextWrapping="Wrap" IsVisible="{Binding HasNoItem}" Text="Add a technology with the form on the left, or pick one of the game's to change." />
+                    <ContentControl Content="{Binding Editor}" IsVisible="{Binding HasItem}" />
+                </Panel>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</UserControl>

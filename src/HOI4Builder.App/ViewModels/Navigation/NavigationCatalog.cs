@@ -85,7 +85,10 @@ public static class NavigationCatalog
                         ? Placeholder("starting-forces", "Starting forces", "Divisions, air wings & fleets")
                         : new NavPage("starting-forces", "Starting forces", "Divisions, air wings & fleets",
                             new ForcesViewModel(project, selection)),
-                    Placeholder("technologies", "Technologies", "Research & doctrines"),
+                    project is null
+                        ? Placeholder("technologies", "Technologies", "Research tree")
+                        : new NavPage("technologies", "Technologies", "Research tree",
+                            new TechnologiesViewModel(project)),
                     Placeholder("equipment", "Equipment", "Archetypes & variants"),
                     Placeholder("resources", "Resources", "Strategic resources & state deposits"),
                     Placeholder("intelligence", "Intelligence", "Agencies, operatives & operations"),

@@ -632,7 +632,7 @@ public sealed partial class TemplateRow : ForcesRow
         {
             _choiceKind = _selected.Kind;
             Choices = Owner.Game.Units.Values.Where(u => u.Kind == _selected.Kind && !u.IsHq)
-                .OrderBy(u => u.NeedsTechnology && Owner.Game.TechnologiesFor(u.Id).Count == 0 ? 1 : 0).ThenBy(u => u.Name, StringComparer.Ordinal)
+                .OrderBy(u => u.NeedsTechnology && ProjectTechnologies.Unlocking(Owner.Project, u.Id).Count == 0 ? 1 : 0).ThenBy(u => u.Name, StringComparer.Ordinal)
                 .Select(u => new UnitChoice(u.Id, u.Name.Length > 0 ? u.Name : u.Id,
                     $"{u.Id} - {(u.Width > 0 ? $"width {u.Width.ToString("0.##", CultureInfo.InvariantCulture)}, " : "")}{ForcesViewModel.N(u.Manpower)} men")).ToList();
         }

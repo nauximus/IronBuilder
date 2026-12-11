@@ -45,6 +45,10 @@ public static class ScriptReferences
                 yield return Source(law.Id, ProjectLaws.TargetOf(category, law), law);
         }
 
+        // the game's own script is fine as it is
+        foreach (var tech in ProjectTechnologies.Own(project))
+            yield return Source(tech.Id, tech.Target, tech);
+
         foreach (var balance in project.Balances)
             foreach (var item in balance.Items)
                 yield return Source(item.Id, ProjectBalances.TargetOf(balance, item == balance ? null : item), item);
@@ -70,6 +74,7 @@ public static class ScriptReferences
         var commands = FocusScript.RenameCommands(project.FocusTrees, kind, from, to);
         var items = project.DecisionCategories.SelectMany(c => c.Decisions.Prepend<ScriptItem>(c))
             .Concat(project.LawCategories.SelectMany(c => c.Laws.Prepend<ScriptItem>(c)))
+            .Concat(project.Technologies)
             .Concat(ProjectBalances.Items(project))
             .Concat(project.Events.SelectMany(e => e.Options.Prepend<ScriptItem>(e)));
         foreach (var item in items)
@@ -79,6 +84,8 @@ public static class ScriptReferences
             foreach (var c in project.Countries)
                 foreach (var ids in new[] { c.StartingSpirits, c.StartingLaws }.Where(ids => ids.Contains(from)))
                     commands.Add(new ListContentsCommand<string>($"Rename {from} to {to} in {c.Tag}", ids, ids.Select(x => x == from ? to : x)));
+        if (kind == ScriptFieldKind.Technology)
+            commands.AddRange(ProjectTechnologies.RenameCommands(project, from, to));
         if (kind is ScriptFieldKind.Spirit or ScriptFieldKind.Focus)
             foreach (var s in project.Scenarios)
                 foreach (var c in s.Countries)

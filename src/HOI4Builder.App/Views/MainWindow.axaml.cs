@@ -139,7 +139,7 @@ public partial class MainWindow : Window
 
         try
         {
-            var result = ModImporter.ImportFolder(path);
+            var result = ModImporter.ImportFolder(path, GameFolders.DetectInstall());
             vm.Project = result.Project;
 
             int trees = result.Project.FocusTrees.Count;

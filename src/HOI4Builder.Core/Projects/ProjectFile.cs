@@ -44,6 +44,7 @@ internal sealed class ProjectDto
     public List<ScriptItemDto>? LawCategories { get; set; }
     public string? LawRowName { get; set; }
     public bool? LawsInGovernmentRow { get; set; }
+    public List<ScriptItemDto>? Technologies { get; set; }
     public List<ScriptItemDto>? Balances { get; set; }
     public List<ScriptItemDto>? Events { get; set; }
     public List<Scenario>? Scenarios { get; set; }
@@ -189,11 +190,11 @@ internal sealed class FocusTextDto
     public Dictionary<FocusSection, string>? ScriptDrafts { get; set; }
 }
 
-// A decision category, decision, law group, law, event, event option, or balance of power, side or range of one.
+// A decision category, decision, law group, law, technology, event, event option, or balance of power, side or range of one.
 internal sealed class ScriptItemDto
 {
     public string? Id { get; set; }
-    public string? Kind { get; set; }   // "game" for a category the game defines; the script key of an event
+    public string? Kind { get; set; }   // "game" for a category or technology the game defines; the script key of an event
     public string? Name { get; set; }
     public string? Description { get; set; }
     public string? Image { get; set; }
@@ -238,6 +239,7 @@ public static class ProjectFile
                 : project.LawCategories.Select(c => ToDto(c, c.IsGame ? "game" : null, c.Laws)).ToList(),
             LawRowName = project.LawRowName == "Laws" ? null : project.LawRowName,
             LawsInGovernmentRow = project.LawsInGovernmentRow ? true : null,
+            Technologies = project.Technologies.Count == 0 ? null : project.Technologies.Select(ToDto).ToList(),
             Balances = project.Balances.Count == 0 ? null : project.Balances.Select(ToDto).ToList(),
             Events = project.Events.Count == 0 ? null : project.Events.Select(e => ToDto(e, e.Kind, e.Options)).ToList(),
             Scenarios = project.Scenarios.Count == 0 ? null : project.Scenarios.ToList(),
@@ -309,6 +311,13 @@ public static class ProjectFile
             ScriptDrafts = item.ScriptDrafts.Count == 0 ? null : new(item.ScriptDrafts),
             Items = items?.Select(i => ToDto(i, null, null)).ToList(),
         };
+    }
+
+    private static ScriptItemDto ToDto(Technology tech)
+    {
+        var dto = ToDto(tech, tech.IsGame ? "game" : null, null);
+        dto.Script = PdxWriter.Write(tech.Build());
+        return dto;
     }
 
     private static ScriptItemDto ToDto(BalanceOfPower balance)
@@ -463,6 +472,13 @@ public static class ProjectFile
         }
         project.LawRowName = dto.LawRowName ?? "Laws";
         project.LawsInGovernmentRow = dto.LawsInGovernmentRow == true;
+
+        foreach (var t in dto.Technologies ?? new())
+        {
+            var tech = Fill(new Technology { IsGame = t.Kind == "game" }, t);
+            tech.Take(tech.Body);
+            project.Technologies.Add(tech);
+        }
 
         foreach (var b in dto.Balances ?? new())
         {

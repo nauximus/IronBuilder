@@ -58,6 +58,15 @@
         </Style>
     </UserControl.Styles>
 
+    <UserControl.DataTemplates>
+        <DataTemplate x:DataType="vm:SuggestOption">
+            <Grid ColumnDefinitions="Auto,*">
+                <TextBlock Text="{Binding Key}" />
+                <TextBlock Grid.Column="1" Classes="hint" Margin="8,0,0,0" TextWrapping="NoWrap" Text="{Binding Info}" />
+            </Grid>
+        </DataTemplate>
+    </UserControl.DataTemplates>
+
     <Grid ColumnDefinitions="220,*">
 
         <!-- Country list, add form and remove -->
@@ -421,14 +430,8 @@
                                         <TextBlock Classes="section-heading" Text="Starting technologies" />
                                         <TextBlock Classes="hint" Text="Researched at game start" />
                                     </StackPanel>
-                                    <Grid ColumnDefinitions="*,4,Auto">
-                                        <TextBox Text="{Binding NewTechnologies}" PlaceholderText="e.g. infantry_weapons (space-separate several)">
-                                            <TextBox.KeyBindings>
-                                                <KeyBinding Gesture="Enter" Command="{Binding AddTechnologiesCommand}" />
-                                            </TextBox.KeyBindings>
-                                        </TextBox>
-                                        <Button Grid.Column="2" Content="Add" Command="{Binding AddTechnologiesCommand}" />
-                                    </Grid>
+                                    <views:SuggestBox ItemsSource="{Binding TechnologyOptions}" Value="{Binding PickedTechnology}" HorizontalAlignment="Stretch"
+                                                  PlaceholderText="Pick one, or type several ids with spaces between" />
                                     <TextBlock Classes="hint" Text="None yet." IsVisible="{Binding HasNoTechnologies}" />
                                     <ItemsControl Classes="chips" ItemsSource="{Binding Technologies}">
                                         <ItemsControl.ItemsPanel>

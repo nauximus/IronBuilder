@@ -201,7 +201,7 @@ public static class ForcesHealth
 
         // the technologies that would unlock it, when the country has none of them
         private string? Missing(HashSet<string> techs, string id) =>
-            _game.TechnologiesFor(id) is { Count: > 0 } needed && !needed.Any(techs.Contains) ? string.Join(" or ", needed.Take(3)) : null;
+            ProjectTechnologies.Unlocking(_project, id) is { Count: > 0 } needed && !needed.Any(techs.Contains) ? string.Join(" or ", needed.Take(3)) : null;
 
         private void Divisions()
         {

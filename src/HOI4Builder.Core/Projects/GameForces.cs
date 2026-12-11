@@ -51,7 +51,11 @@ public sealed class GameForces
         return Cache.GetOrAdd(string.Join("|", folders), _ => new GameForces(folders));
     }
 
-    public static void ClearCache() => Cache.Clear();
+    public static void ClearCache()
+    {
+        Cache.Clear();
+        GameTechnologies.ClearCache();
+    }
 
     // common/units by id; empty without an install
     public IReadOnlyDictionary<string, UnitType> Units => _units.Value;
@@ -87,6 +91,13 @@ public sealed class GameForces
             : Hulls;
 
     public string? ArchetypeOf(string equipment) => _equipment.Value.Blocks.GetValueOrDefault(equipment)?.Archetype;
+
+    public bool IsEquipment(string id) => _equipment.Value.Blocks.ContainsKey(id);
+
+    public IEnumerable<string> EquipmentIds => _equipment.Value.Blocks.Keys;
+
+    public IReadOnlyCollection<string> ModuleIds => _moduleIds ??= _moduleCategories.Value.Keys.ToHashSet(StringComparer.Ordinal);
+    private HashSet<string>? _moduleIds;
 
     public bool HasEquipment => _equipment.Value.Blocks.Count > 0;
 

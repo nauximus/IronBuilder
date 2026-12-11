@@ -204,6 +204,7 @@ public partial class MainViewModel : ViewModelBase
             HealthArea.Decision => "decisions",
             HealthArea.Event => "events",
             HealthArea.Law => "custom-laws",
+            HealthArea.Technology => "technologies",
             HealthArea.Balance => "balance-of-power",
             HealthArea.Scenario => "game-setup",
             HealthArea.Localisation => "localisation",
@@ -235,6 +236,9 @@ public partial class MainViewModel : ViewModelBase
 
         if (target.BalanceId is { } balanceId && page.ViewModel is BalancesViewModel balances)
             balances.Select(balanceId, target.BalancePartId);
+
+        if (target.TechnologyId is { } technologyId && page.ViewModel is TechnologiesViewModel technologies)
+            technologies.Select(technologyId);
 
         if (target.EventId is { } eventId && page.ViewModel is EventsViewModel events)
             events.Select(eventId);

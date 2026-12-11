@@ -21,7 +21,8 @@ public abstract partial class ScriptItemViewModel : ViewModelBase, IDisposable
 
     private readonly List<ScriptSectionViewModel> _sections = new();
 
-    protected ScriptItemViewModel(ModProject project, ScriptItem item, Func<string, bool> isPicture, string picturePrefix = "")
+    protected ScriptItemViewModel(ModProject project, ScriptItem item, Func<string, bool> isPicture, string picturePrefix = "",
+        IReadOnlyList<ScriptRowType>? otherTypes = null, string otherTitle = "Other script", string otherHint = "Anything else for its block, kept and exported as written.")
     {
         Project = project;
         _item = item;
@@ -29,8 +30,7 @@ public abstract partial class ScriptItemViewModel : ViewModelBase, IDisposable
         Options = new ScriptOptions(project);
         PictureOptions = GameSprites.All(project.GameInstallFolder).Keys.Where(isPicture)
             .OrderBy(k => k, StringComparer.Ordinal).Select(k => new SuggestOption(k[picturePrefix.Length..], "")).ToList();
-        Other = Section(ItemScript.RestSection(item, ItemScript.Rest, Array.Empty<ScriptRowType>()), "Other script",
-            "Anything else for its block, kept and exported as written.");
+        Other = Section(ItemScript.RestSection(item, ItemScript.Rest, otherTypes ?? Array.Empty<ScriptRowType>()), otherTitle, otherHint);
         LoadPicture();
         project.History.Changed += OnHistoryChanged;
     }

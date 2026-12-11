@@ -4,7 +4,7 @@ using HOI4Builder.Core.Map;
 
 namespace HOI4Builder.Core.Projects;
 
-public enum TextKind { Country, Ideology, Character, State, Focus, Spirit, Decision, Event, Scenario, Law, Balance, Custom }
+public enum TextKind { Country, Ideology, Character, State, Focus, Spirit, Decision, Event, Scenario, Law, Balance, Technology, Custom }
 
 // One text the mod shows in the game: its localisation key, what it belongs to and how to change it.
 public sealed class ModText
@@ -116,6 +116,10 @@ public static class ModTexts
 
         foreach (var balance in project.Balances)
             foreach (var t in Of(balance))
+                yield return t;
+
+        foreach (var tech in ProjectTechnologies.Own(project))
+            foreach (var t in Of(tech))
                 yield return t;
 
         foreach (var key in project.CustomTexts.Keys.OrderBy(k => k, StringComparer.Ordinal))
@@ -328,6 +332,13 @@ public static class ModTexts
 
     public static IEnumerable<ModText> Of(BalanceOfPower balance) => balance.Items.Select(i =>
         Item(i, i.Id, "name", TextKind.Balance, i.Id, ProjectBalances.TargetOf(balance, i == balance ? null : i), () => i.Name, v => i.Name = v, false));
+
+    // the game shows the equipment's name for a technology that unlocks some
+    public static IEnumerable<ModText> Of(Technology tech)
+    {
+        yield return Item(tech, tech.Id, "name", TextKind.Technology, tech.Id, tech.Target, () => tech.Name, v => tech.Name = v, tech.UnlocksEquipment);
+        yield return Item(tech, tech.Id + "_desc", "description", TextKind.Technology, tech.Id, tech.Target, () => tech.Description, v => tech.Description = v, true);
+    }
 
     private static ModText Item(object owner, string key, string slot, TextKind kind, string ownerName, HealthTarget target,
         Func<string> get, Action<string> set, bool optional) => new()

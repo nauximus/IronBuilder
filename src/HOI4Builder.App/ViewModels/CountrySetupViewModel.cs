@@ -111,7 +111,6 @@ public sealed partial class CountrySetupViewModel : CountryTabViewModel
     public bool HasNoStockpile => Stockpile.Count == 0;
 
     [ObservableProperty] private string _newIdeas = "";
-    [ObservableProperty] private string _newTechnologies = "";
     [ObservableProperty] private string _newEquipment = "";
     [ObservableProperty] private string _newAmount = "";
 
@@ -143,11 +142,19 @@ public sealed partial class CountrySetupViewModel : CountryTabViewModel
             NewIdeas = "";
     }
 
-    [RelayCommand]
-    private void AddTechnologies()
+    // the list under the box, the project's technologies first
+    public IReadOnlyList<SuggestOption> TechnologyOptions => TechnologiesViewModel.Options(_project);
+
+    // picking one from the list adds it and empties the box again
+    public string? PickedTechnology
     {
-        if (AddIds(NewTechnologies, Country.StartingTechnologies, "technology"))
-            NewTechnologies = "";
+        get => "";
+        set
+        {
+            if (value?.Trim() is { Length: > 0 } ids)
+                AddIds(ids, Country.StartingTechnologies, "technology");
+            OnPropertyChanged();
+        }
     }
 
     [RelayCommand]

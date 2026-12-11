@@ -43,7 +43,7 @@ public sealed class ScriptOptions
     public void Refresh()
     {
         foreach (var kind in _lists.Keys.Where(k => k is ScriptFieldKind.Spirit or ScriptFieldKind.Country
-                     or ScriptFieldKind.State or ScriptFieldKind.Focus or ScriptFieldKind.Ideology or ScriptFieldKind.Event
+                     or ScriptFieldKind.State or ScriptFieldKind.Focus or ScriptFieldKind.Ideology or ScriptFieldKind.Event or ScriptFieldKind.Technology
                      or ScriptFieldKind.Decision or ScriptFieldKind.DecisionCategory
                      or ScriptFieldKind.Balance or ScriptFieldKind.BalanceSide or ScriptFieldKind.BalanceRange).ToList())
         {
@@ -77,7 +77,8 @@ public sealed class ScriptOptions
             ScriptFieldKind.Ideology => _project.Ideologies.Select(i => new SuggestOption(i.Id, i.Name ?? "")),
             ScriptFieldKind.Building => Plain(BaseGameIndex.For(_project).StateBuildingTypes),
             ScriptFieldKind.TechCategory => Plain(game.TechCategories),
-            ScriptFieldKind.Technology => Plain(game.Technologies),
+            ScriptFieldKind.Technology => ProjectTechnologies.Own(_project).Select(t => new SuggestOption(t.Id, $"{t.Name} - this project"))
+                .Concat(Plain(game.Technologies)),
             ScriptFieldKind.WarGoal => Plain(game.WarGoals),
             ScriptFieldKind.Event => _project.Events.Select(e => new SuggestOption(e.Id, $"{e.Name} - this project"))
                 .Concat(game.Events.Select(e => new SuggestOption(e.Key, e.Value))),

@@ -7,7 +7,8 @@ public sealed record ImportResult(ModProject Project, IReadOnlyList<string> Warn
 
 public static class ModImporter
 {
-    public static ImportResult ImportFolder(string folder)
+    // gameInstall: the game's folder, to tell what the mod changes of it
+    public static ImportResult ImportFolder(string folder, string? gameInstall = null)
     {
         if (!Directory.Exists(folder))
             throw new DirectoryNotFoundException($"The folder '{folder}' does not exist." );
@@ -63,6 +64,7 @@ public static class ModImporter
         project.EnsureCountriesForTrees();
         var scenarioKeys = ScenarioImporter.Import(folder, project, descriptor?.ReplacePaths.Contains(ScenarioExporter.BookmarkFolder) == true, warnings);
         LawImporter.Import(folder, project, warnings);
+        TechnologyImporter.Import(folder, project, gameInstall, warnings);
         BalanceImporter.Import(folder, project, warnings);
         LocalisationImporter.Import(folder, project, warnings);
         ScenarioImporter.MoveTexts(project, scenarioKeys);

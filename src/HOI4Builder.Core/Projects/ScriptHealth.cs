@@ -32,6 +32,7 @@ internal static class ScriptHealth
         var decisions = project.DecisionCategories.SelectMany(c => c.Decisions).GroupBy(d => d.Id)
             .ToDictionary(g => g.Key, g => g.First().IsMission, StringComparer.Ordinal);
 
+        var technologies = project.Technologies.Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
         var balances = project.Balances.Select(b => b.Id).ToHashSet(StringComparer.Ordinal);
         var sides = project.Balances.SelectMany(b => b.Sides).Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
         var ranges = project.Balances.SelectMany(b => b.Ranges).Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
@@ -59,6 +60,8 @@ internal static class ScriptHealth
                     return game.Decisions.Count == 0 || game.Decisions.ContainsKey(value) ? null : $"the decision {value}";
                 case ScriptFieldKind.DecisionCategory when !categories.Contains(value):
                     return game.DecisionCategories.Count == 0 || game.DecisionCategories.Contains(value) ? null : $"the decision category {value}";
+                case ScriptFieldKind.Technology when !technologies.Contains(value):
+                    return game.Technologies.Count == 0 || game.Technologies.Contains(value) ? null : $"the technology {value}";
                 case ScriptFieldKind.Balance when !balances.Contains(value):
                     return game.Balances.Count == 0 || game.Balances.ContainsKey(value) ? null : $"the balance of power {value}";
                 case ScriptFieldKind.BalanceSide when !sides.Contains(value):
