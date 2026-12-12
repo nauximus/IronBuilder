@@ -33,6 +33,7 @@ internal static class ScriptHealth
             .ToDictionary(g => g.Key, g => g.First().IsMission, StringComparer.Ordinal);
 
         var technologies = project.Technologies.Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
+        var equipment = new Lazy<GameForces>(() => GameForces.For(project));
         var balances = project.Balances.Select(b => b.Id).ToHashSet(StringComparer.Ordinal);
         var sides = project.Balances.SelectMany(b => b.Sides).Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
         var ranges = project.Balances.SelectMany(b => b.Ranges).Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
@@ -72,6 +73,8 @@ internal static class ScriptHealth
                     return game.Balances.Count == 0 || game.Balances.Values.Any(b => b.Sides.Contains(value)) ? null : $"the side {value}";
                 case ScriptFieldKind.BalanceRange when !ranges.Contains(value):
                     return game.Balances.Count == 0 || game.Balances.Values.Any(b => b.Ranges.Contains(value)) ? null : $"the range {value}";
+                case ScriptFieldKind.Equipment when project.Equipment.All(e => e.Id != value):
+                    return !equipment.Value.HasEquipment || equipment.Value.IsEquipment(value) ? null : $"the equipment {value}";
                 case ScriptFieldKind.FactionTemplate when !templates.Contains(value):
                     return factions.Value.Templates.Count == 0 || factions.Value.Templates.ContainsKey(value) ? null : $"the faction template {value}";
                 case ScriptFieldKind.FactionGoal when !factionGoals.Contains(value):

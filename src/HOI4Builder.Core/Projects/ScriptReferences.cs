@@ -58,6 +58,9 @@ public static class ScriptReferences
 
         foreach (var (part, item) in ProjectFactions.Items(project))
             yield return Source(item.Id, ProjectFactions.TargetOf(part, item.Id), item);
+
+        foreach (var item in ProjectEquipment.Own(project))
+            yield return Source(item.Id, item.Target, item);
     }
 
     private static ScriptSource Source(string name, HealthTarget target, params ScriptItem[] items) => new(name, target,
@@ -80,7 +83,8 @@ public static class ScriptReferences
             .Concat(project.Technologies)
             .Concat(ProjectBalances.Items(project))
             .Concat(project.Events.SelectMany(e => e.Options.Prepend<ScriptItem>(e)))
-            .Concat(ProjectFactions.Items(project).Select(x => x.Item));
+            .Concat(ProjectFactions.Items(project).Select(x => x.Item))
+            .Concat(project.Equipment);
         foreach (var item in items)
             if (FocusScript.Renamed(item.Body, null, kind, from, to) is { } changed)
                 commands.Add(ItemScript.SetBody(item, changed, $"Rename {from} to {to} in {item.Id}"));
@@ -92,6 +96,8 @@ public static class ScriptReferences
             commands.AddRange(ProjectTechnologies.RenameCommands(project, from, to));
         if (kind is ScriptFieldKind.FactionGoal or ScriptFieldKind.FactionRule)
             commands.AddRange(ProjectFactions.RenameCommands(project, kind, from, to));
+        if (kind == ScriptFieldKind.Equipment)
+            commands.AddRange(ProjectEquipment.RenameCommands(project, from, to));
         if (kind is ScriptFieldKind.Spirit or ScriptFieldKind.Focus)
             foreach (var s in project.Scenarios)
                 foreach (var c in s.Countries)

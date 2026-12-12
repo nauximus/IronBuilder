@@ -29,7 +29,7 @@ public abstract partial class ScriptItemViewModel : ViewModelBase, IDisposable
         _picturePrefix = picturePrefix;
         Options = new ScriptOptions(project);
         PictureOptions = GameSprites.All(project.GameInstallFolder).Keys.Where(isPicture)
-            .OrderBy(k => k, StringComparer.Ordinal).Select(k => new SuggestOption(k[picturePrefix.Length..], "")).ToList();
+            .OrderBy(k => k, StringComparer.Ordinal).Select(k => new SuggestOption(Bare(k[picturePrefix.Length..]), "")).ToList();
         Other = Section(ItemScript.RestSection(item, ItemScript.Rest, otherTypes ?? Array.Empty<ScriptRowType>()), otherTitle, otherHint);
         LoadPicture();
         project.History.Changed += OnHistoryChanged;
@@ -140,6 +140,12 @@ public abstract partial class ScriptItemViewModel : ViewModelBase, IDisposable
     public IReadOnlyList<SuggestOption> PictureOptions { get; }
     protected abstract IReadOnlyList<string> SpritePrefixes { get; }
 
+    // the end of the sprites' names that the script leaves out (_medium for equipment)
+    protected virtual string PictureSuffix => "";
+
+    private string Bare(string sprite) =>
+        PictureSuffix.Length > 0 && sprite.EndsWith(PictureSuffix, StringComparison.Ordinal) ? sprite[..^PictureSuffix.Length] : sprite;
+
     // the picture is a strip of this many frames; the first is shown
     protected virtual int PictureFrames => 1;
 
@@ -153,7 +159,7 @@ public abstract partial class ScriptItemViewModel : ViewModelBase, IDisposable
         {
             var picture = value?.Trim();
             if (_picturePrefix.Length > 0 && picture?.StartsWith(_picturePrefix, StringComparison.Ordinal) == true)
-                picture = picture[_picturePrefix.Length..];
+                picture = Bare(picture[_picturePrefix.Length..]);
             if (picture is null || picture == Picture)
                 return;
 
@@ -200,7 +206,7 @@ public abstract partial class ScriptItemViewModel : ViewModelBase, IDisposable
         else if (picture.Length > 0)
         {
             var install = Project.GameInstallFolder;
-            file = SpritePrefixes.Select(p => GameSprites.FileOf(install, p + picture)).FirstOrDefault(f => f != null);
+            file = SpritePrefixes.Select(p => GameSprites.FileOf(install, p + picture + PictureSuffix)).FirstOrDefault(f => f != null);
             PictureHint = file is null && GameSprites.All(install).Count > 0 ? "The game has no picture of that name." : "";
         }
         else

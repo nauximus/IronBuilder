@@ -242,6 +242,7 @@ public static class CountryImporter
         }
 
         ForcesImporter.Import(folder, country, leftover, warnings);
+        EquipmentImporter.ReadVariants(country, leftover);
 
         // export's own comments would otherwise pile up on every round trip
         foreach (var entry in leftover.Entries)

@@ -120,8 +120,22 @@ public sealed partial class ForcesViewModel : ViewModelBase
     public IReadOnlyList<SuggestOption> ShipTypeOptions { get; private set; } = Array.Empty<SuggestOption>();
     public IReadOnlyList<SuggestOption> PlaneOptions { get; private set; } = Array.Empty<SuggestOption>();
 
-    internal IReadOnlyList<SuggestOption> HullOptions(string type) =>
-        Game.HullsFor(type).Select(h => new SuggestOption(h, Game.NameOf(h))).ToList();
+    // the game's hulls for the type, then the mod's own of the same archetypes
+    internal IReadOnlyList<SuggestOption> HullOptions(string type)
+    {
+        var hulls = Game.HullsFor(type);
+        var archetypes = hulls.Select(Game.ArchetypeOf).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        return hulls.Select(h => new SuggestOption(h, Game.NameOf(h)))
+            .Concat(ProjectEquipment.Own(_project).Where(e => archetypes.Contains(e.Archetype))
+                .Select(e => new SuggestOption(e.Id, $"{ProjectEquipment.NameOf(_project, e.Id)} - this project")))
+            .DistinctBy(o => o.Key).ToList();
+    }
+
+    // the designs the country starts with (Equipment page): those of the equipment first
+    internal IReadOnlyList<SuggestOption> DesignOptions(string equipment) =>
+        (Country?.Variants ?? new()).Where(v => v.Name.Length > 0)
+            .OrderBy(v => v.Type == equipment || v.Type == Game.WithDlc(equipment) ? 0 : 1)
+            .Select(v => new SuggestOption(v.Name, v.Type)).DistinctBy(o => o.Key).ToList();
 
     internal string ProvinceName(int province)
     {
@@ -150,7 +164,9 @@ public sealed partial class ForcesViewModel : ViewModelBase
             .Select(g => new SuggestOption(g.Id, g.Name + (g.Countries.Count == 0 || g.Countries.Contains(tag) ? "" : $" - for {string.Join(", ", g.Countries.Take(3))}"))));
         ShipTypeOptions = Keep(ShipTypeOptions, Game.Units.Values.Where(u => u.Kind == UnitKind.Ship && Game.HullsFor(u.Id).Count > 0)
             .Select(u => new SuggestOption(u.Id, u.Name)));
-        PlaneOptions = Keep(PlaneOptions, Game.PlaneChoices.Select(p => new SuggestOption(p, Game.NameOf(p))));
+        PlaneOptions = Keep(PlaneOptions, Game.PlaneChoices.Select(p => new SuggestOption(p, Game.NameOf(p)))
+            .Concat(ProjectEquipment.Own(_project).Where(e => !e.IsArchetype && ProjectEquipment.CategoryOf(_project, e.Id) == EquipmentCategory.Air)
+                .Select(e => new SuggestOption(e.Id, $"{ProjectEquipment.NameOf(_project, e.Id)} - this project"))));
     }
 
     // ---------------- The map ----------------
@@ -824,6 +840,7 @@ public sealed partial class ShipRow : ForcesRow
     public string Hull { get => Item.Hull; set => SetText("hull", () => Item.Hull, x => Item.Hull = x, value); }
     public string HullName => Owner.Game.NameOf(Item.Hull);
     public string Design { get => Item.Design; set => SetText("ship design", () => Item.Design, x => Item.Design = x, value); }
+    public IReadOnlyList<SuggestOption> DesignOptions => Owner.DesignOptions(Item.Hull);
     public string Script { get => Item.Script; set => SetText("ship script", () => Item.Script, x => Item.Script = x, value); }
     public bool HasScript => Item.Script.Length > 0;
     public string Count { get => Item.Count.ToString(); set => SetNumber("count", () => Item.Count, x => Item.Count = x, value, 1, 500); }
@@ -863,6 +880,7 @@ public sealed partial class WingRow : ForcesRow
     public string Plane { get => Item.Plane; set => SetText("plane", () => Item.Plane, x => Item.Plane = x, value); }
     public string PlaneName => Owner.Game.NameOf(Item.Plane);
     public string Design { get => Item.Design; set => SetText("plane design", () => Item.Design, x => Item.Design = x, value); }
+    public IReadOnlyList<SuggestOption> DesignOptions => Owner.DesignOptions(Item.Plane);
     public string Script { get => Item.Script; set => SetText("air wing script", () => Item.Script, x => Item.Script = x, value); }
     public bool HasScript => Item.Script.Length > 0;
     public string Amount { get => Item.Amount.ToString(); set => SetNumber("amount", () => Item.Amount, x => Item.Amount = x, value, 1, 10000); }

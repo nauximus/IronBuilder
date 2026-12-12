@@ -210,6 +210,7 @@ public partial class MainViewModel : ViewModelBase
             HealthArea.Localisation => "localisation",
             HealthArea.Forces => "starting-forces",
             HealthArea.Faction => "factions",
+            HealthArea.Equipment => "equipment",
             _ => "overview",
         };
 
@@ -252,6 +253,14 @@ public partial class MainViewModel : ViewModelBase
 
         if (target.FactionPart is { } factionPart && target.FactionId is { } factionId && page.ViewModel is FactionsViewModel factions)
             factions.Select(factionPart, factionId);
+
+        if (target.Area == HealthArea.Equipment && page.ViewModel is EquipmentViewModel equipment)
+        {
+            if (target.EquipmentId is { } equipmentId)
+                equipment.Select(equipmentId);
+            else if (target.VariantIndex >= 0)
+                equipment.SelectVariant(target.CountryTag, target.VariantIndex);
+        }
 
         if (target.ForcesPart is { } part && page.ViewModel is ForcesViewModel forces)
             forces.Select(part, target.ForcesIndex, target.ForcesGroup);

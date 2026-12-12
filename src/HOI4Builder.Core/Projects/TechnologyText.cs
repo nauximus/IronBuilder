@@ -81,13 +81,14 @@ public static class TechnologyText
 
     // ---------------- Technology files ----------------
 
-    private static IEnumerable<Block> Technologies(string text) =>
-        Blocks(text).Where(b => b.Key == "technologies").SelectMany(b => Inside(text, b));
+    private static IEnumerable<Block> Children(string text, string root) =>
+        Blocks(text).Where(b => b.Key == root).SelectMany(b => Inside(text, b));
 
-    // The file with these technologies in place of its own ones; null takes one out.
-    public static string Replace(string text, IReadOnlyDictionary<string, PdxBlock?> technologies)
+    // The file with these technologies (or the blocks of another root, such as equipments) in place
+    // of its own ones; null takes one out.
+    public static string Replace(string text, IReadOnlyDictionary<string, PdxBlock?> technologies, string rootKey = "technologies")
     {
-        foreach (var block in Technologies(text).OrderByDescending(b => b.Start).ToList())
+        foreach (var block in Children(text, rootKey).OrderByDescending(b => b.Start).ToList())
         {
             if (!technologies.TryGetValue(block.Key, out var now))
                 continue;

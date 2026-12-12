@@ -85,6 +85,9 @@ public sealed class Country : INotifyPropertyChanged
     // divisions, fleets and air wings (Military & Industry > Starting forces)
     public StartingForces Forces { get; set; } = new();
 
+    // the designs it starts with (Military & Industry > Equipment)
+    public List<EquipmentVariant> Variants { get; set; } = new();
+
     // keyed by the flag's file name without extension: TAG, TAG_<ideology> or a cosmetic id
     public Dictionary<string, FlagFiles> Flags { get; } = new();
 

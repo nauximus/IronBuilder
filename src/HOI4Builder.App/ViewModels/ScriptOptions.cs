@@ -31,7 +31,7 @@ public sealed class ScriptOptions
         or ScriptFieldKind.TechCategory or ScriptFieldKind.Technology or ScriptFieldKind.WarGoal
         or ScriptFieldKind.Event or ScriptFieldKind.Decision or ScriptFieldKind.DecisionCategory or ScriptFieldKind.Modifier
         or ScriptFieldKind.Balance or ScriptFieldKind.BalanceSide or ScriptFieldKind.BalanceRange
-        or ScriptFieldKind.FactionTemplate or ScriptFieldKind.FactionGoal or ScriptFieldKind.FactionRule;
+        or ScriptFieldKind.FactionTemplate or ScriptFieldKind.FactionGoal or ScriptFieldKind.FactionRule or ScriptFieldKind.Equipment;
 
     public IReadOnlyList<SuggestOption> For(ScriptFieldKind kind)
     {
@@ -47,7 +47,7 @@ public sealed class ScriptOptions
                      or ScriptFieldKind.State or ScriptFieldKind.Focus or ScriptFieldKind.Ideology or ScriptFieldKind.Event or ScriptFieldKind.Technology
                      or ScriptFieldKind.Decision or ScriptFieldKind.DecisionCategory
                      or ScriptFieldKind.Balance or ScriptFieldKind.BalanceSide or ScriptFieldKind.BalanceRange
-                     or ScriptFieldKind.FactionTemplate or ScriptFieldKind.FactionGoal or ScriptFieldKind.FactionRule).ToList())
+                     or ScriptFieldKind.FactionTemplate or ScriptFieldKind.FactionGoal or ScriptFieldKind.FactionRule or ScriptFieldKind.Equipment).ToList())
         {
             var now = Make(kind);
             if (!now.SequenceEqual(_lists[kind]))
@@ -103,6 +103,10 @@ public sealed class ScriptOptions
                     .Select(g => new SuggestOption(g.Id, g.Name + (g.IsManifest ? " - manifest" : "")))),
             ScriptFieldKind.FactionRule => ProjectFactions.Rules(_project).Select(r => new SuggestOption(r.Id, $"{r.Name} - this project"))
                 .Concat(GameFactions.For(install).Rules.Values.OrderBy(r => r.Id, StringComparer.Ordinal).Select(r => new SuggestOption(r.Id, r.Name))),
+            ScriptFieldKind.Equipment => ProjectEquipment.Own(_project).Select(e => new SuggestOption(e.Id, $"{ProjectEquipment.NameOf(_project, e.Id)} - this project"))
+                .Concat(GameForces.For(_project) is var forces
+                    ? forces.EquipmentIds.OrderBy(x => x, StringComparer.Ordinal).Select(x => new SuggestOption(x, forces.NameOf(x)))
+                    : Array.Empty<SuggestOption>()),
             _ => Array.Empty<SuggestOption>(),
         };
         return options.Where(o => o.Key.Length > 0).DistinctBy(o => o.Key).ToList();

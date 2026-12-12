@@ -165,6 +165,10 @@ public static class ItemScript
     public static PdxBlock? GetBlock(ScriptItem item, string key) =>
         item.Body.Entries.FirstOrDefault(e => IsBlock(e, key))?.Value as PdxBlock;
 
+    // null takes the block out
+    public static IEditCommand SetBlock(ScriptItem item, string key, PdxBlock? block, string description) =>
+        SetEntry(item, e => IsBlock(e, key), key, block, description);
+
     public static ScriptSection Section(ScriptItem item, string key, IReadOnlyList<ScriptRowType> types, Func<string>? owner = null) =>
         Make(item, key, types, owner,
             () => GetBlock(item, key),

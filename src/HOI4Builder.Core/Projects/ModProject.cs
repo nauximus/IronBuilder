@@ -74,6 +74,9 @@ public sealed class ModProject
 
     public List<BalanceOfPower> Balances { get; } = new();
 
+    // equipment types and archetypes: the mod's own, and the game's it changes
+    public List<EquipmentType> Equipment { get; } = new();
+
     // faction templates, and the goals and rule groups they can use
     public List<Faction> Factions { get; } = new();
     public List<FactionGoal> FactionGoals { get; } = new();

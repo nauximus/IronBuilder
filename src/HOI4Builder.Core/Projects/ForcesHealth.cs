@@ -253,10 +253,15 @@ public static class ForcesHealth
             if (!_game.HasEquipment)
                 return;
             var hull = _game.WithDlc(ship.Hull);
+            var own = IsOwnEquipment(hull);
             if (_game.Unit(ship.Type) is not { Kind: UnitKind.Ship })
                 Error($"{Tag} has ships of the type {ship.Type}, which the game doesn't have.", ForcesPart.Navy, fleet, force);
             if (ship.Hull.Length == 0)
                 Error($"{Tag} has ships without a hull; they are not exported.", ForcesPart.Navy, fleet, force);
+            else if (own)
+            {
+                // the mod's own hull, from the Equipment page, which checks it there
+            }
             else if (!_game.IsHull(hull))
                 Error($"{Tag} has ships with the hull {ship.Hull}, which the game doesn't have.", ForcesPart.Navy, fleet, force);
             else if (_game.Unit(ship.Type)?.Needs is { Count: > 0 } needs && _game.ArchetypeOf(hull) is { } archetype && !needs.ContainsKey(archetype))
@@ -269,7 +274,11 @@ public static class ForcesHealth
                 Warn($"{Tag} has ships of {hull}, which the game's files have no design for. Make one in its extra history script and name it here.", ForcesPart.Navy, fleet, force);
         }
 
-        private bool HasDesign(string name) => _country.HistoryScript.Contains($"\"{name}\"", StringComparison.Ordinal)
+        private bool IsOwnEquipment(string id) => _project.Equipment.Any(e => e.Id == id && !e.IsGame);
+
+        // made in the extra history script, or on the Equipment page
+        private bool HasDesign(string name) => _country.Variants.Any(v => v.Name == name)
+            || _country.HistoryScript.Contains($"\"{name}\"", StringComparison.Ordinal)
             || _country.HistoryScript.Contains($"name = {name}", StringComparison.Ordinal);
 
         private void Tech(HashSet<string> techs, string id, string? old, string dlc, string what, ForcesPart part, int index, int group = -1)
@@ -316,7 +325,11 @@ public static class ForcesHealth
                     Warn($"{Tag} has air wings without planes.", ForcesPart.Air, i);
                 if (!_game.HasEquipment)
                     continue;
-                if (!_game.Planes.Contains(wing.Plane))
+                if (IsOwnEquipment(wing.Plane))
+                {
+                    // the mod's own plane, from the Equipment page, which checks it there
+                }
+                else if (!_game.Planes.Contains(wing.Plane))
                     Error(wing.Plane.Length == 0 ? $"{Tag} has air wings without a plane." : $"{Tag} has air wings of {wing.Plane}, which the game doesn't have.", ForcesPart.Air, i);
                 else
                     Tech(techs, _game.WithDlc(wing.Plane), _game.OldPlane(wing.Plane), GameForces.AirDlc, "planes", ForcesPart.Air, i);

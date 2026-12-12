@@ -91,7 +91,10 @@ public static class NavigationCatalog
                         ? Placeholder("technologies", "Technologies", "Research tree")
                         : new NavPage("technologies", "Technologies", "Research tree",
                             new TechnologiesViewModel(project)),
-                    Placeholder("equipment", "Equipment", "Archetypes & variants"),
+                    project is null || selection is null
+                        ? Placeholder("equipment", "Equipment", "Archetypes & variants")
+                        : new NavPage("equipment", "Equipment", "Archetypes & variants",
+                            new EquipmentViewModel(project, selection)),
                     Placeholder("resources", "Resources", "Strategic resources & state deposits"),
                     Placeholder("intelligence", "Intelligence", "Agencies, operatives & operations"),
                 }),

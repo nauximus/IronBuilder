@@ -177,8 +177,10 @@ public sealed partial class TechnologyEditorViewModel : ScriptItemViewModel
         Exclusives = new TechListViewModel("Excludes", "Only one of them can be researched. Both get a line.",
             Technologies, () => tech.Exclusives.Select(x => new TechEntry(x)), AddExclusive, RemoveExclusive);
         Categories = Words("Categories", "What research bonuses it counts for.", () => Plain(GameScriptLists.For(project.GameInstallFolder).TechCategories), tech.Categories);
-        Equipment = Words("Equipment", "With equipment, the game shows the equipment's name and picture.",
-            () => forces.EquipmentIds.OrderBy(x => x, StringComparer.Ordinal).Select(x => new SuggestOption(x, forces.NameOf(x))).ToList(), tech.Equipment);
+        Equipment = Words("Equipment", "With equipment, the game shows the equipment's name and picture. The mod's own is first.",
+            () => ProjectEquipment.Own(project).Select(e => new SuggestOption(e.Id, $"{ProjectEquipment.NameOf(project, e.Id)} - this project"))
+                .Concat(forces.EquipmentIds.OrderBy(x => x, StringComparer.Ordinal).Select(x => new SuggestOption(x, forces.NameOf(x))))
+                .DistinctBy(o => o.Key).ToList(), tech.Equipment);
         Modules = Words("Modules", "Parts for the tank, ship and plane designers.",
             () => forces.ModuleIds.OrderBy(x => x, StringComparer.Ordinal).Select(x => new SuggestOption(x, forces.NameOf(x))).ToList(), tech.Modules);
         Units = Words("Units", "Battalions, companies, ships and planes.",

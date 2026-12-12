@@ -33,6 +33,7 @@ public enum ScriptFieldKind
     FactionTemplate,
     FactionGoal,
     FactionRule,
+    Equipment,    // an equipment type or archetype
 }
 
 // Key is the script key inside a block; for a row of the form "key = value" it is the key itself.
@@ -219,8 +220,11 @@ public static class ScriptRowCatalog
             K("type", "", ScriptFieldKind.Building, "industrial_complex"), K("level", "level", ScriptFieldKind.Integer, "1")),
         ScriptRowType.Scalar("add_manpower", "Manpower", Economy, F(ScriptFieldKind.Integer, def: "10000")),
         ScriptRowType.Block("add_equipment_to_stockpile", "Equipment", Economy,
-            K("type", "", ScriptFieldKind.Text, "infantry_equipment"), K("amount", "amount", ScriptFieldKind.Integer, "500"),
+            K("type", "", ScriptFieldKind.Equipment, "infantry_equipment"), K("amount", "amount", ScriptFieldKind.Integer, "500"),
             K("producer", "made by", ScriptFieldKind.Country, "", true)),
+        ScriptRowType.Block("send_equipment", "Send equipment", Economy,
+            K("equipment", "", ScriptFieldKind.Equipment, "infantry_equipment"), K("amount", "amount", ScriptFieldKind.Integer, "500"),
+            K("target", "to", ScriptFieldKind.Country)),
 
         ScriptRowType.Scalar("add_research_slot", "Research slot", Research, F(ScriptFieldKind.Integer, def: "1")),
         ScriptRowType.Block("add_tech_bonus", "Research bonus", Research,
@@ -343,6 +347,8 @@ public static class ScriptRowCatalog
         ScriptRowType.Compare("num_of_military_factories", "Military factories", Economy, F(ScriptFieldKind.Integer, def: "15")),
         ScriptRowType.Compare("num_of_naval_factories", "Dockyards", Economy, F(ScriptFieldKind.Integer, def: "5")),
         ScriptRowType.Compare("has_manpower", "Manpower", Economy, F(ScriptFieldKind.Integer, def: "10000")),
+        HasEquipmentRow(),
+        ScriptRowType.Scalar("has_design_based_on", "Has a design of", Military, F(ScriptFieldKind.Equipment, def: "light_tank_chassis")),
 
         ScriptRowType.Block("has_power_balance", "Has balance of power", Balance, K("id", "", ScriptFieldKind.Balance)),
         BalanceRow("power_balance_value", "Balance of power is", "0.5"),
@@ -435,6 +441,20 @@ public static class ScriptRowCatalog
                 : e.Value is PdxBlock b ? ScriptRowType.ReadFields(b, fields) : null,
             v => v[1].Length == 0 ? new PdxEntry(key, new PdxScalar(v[0])) : new PdxEntry(key, ScriptRowType.BuildFields(fields, v)));
     }
+
+    // has_equipment = { infantry_equipment > 1000 }
+    private static ScriptRowType HasEquipmentRow() =>
+        ScriptRowType.Custom("has_equipment", "Has equipment", Economy,
+            new[] { K("type", "", ScriptFieldKind.Equipment, "infantry_equipment"), K("compare", "", ScriptFieldKind.Compare, ">"), K("amount", "", ScriptFieldKind.Integer, "1000") },
+            e => e.Key == "has_equipment" && e.Operator == PdxOperator.Equal && e.Value is PdxBlock { Entries.Count: 1 } b && ScriptRowType.IsPlain(b)
+                 && b.Entries[0] is { Key: { } type, Operator: PdxOperator.Greater or PdxOperator.Less, Value: PdxScalar { Quoted: false } amount } line
+                ? new[] { type, line.Operator.ToText(), amount.Text } : null,
+            v =>
+            {
+                var block = new PdxBlock();
+                block.Add(v[0], v[2], v[1] == "<" ? PdxOperator.Less : PdxOperator.Greater);
+                return new PdxEntry("has_equipment", block);
+            });
 
     // key = { id = x value > n }
     private static ScriptRowType BalanceRow(string key, string label, string def) =>

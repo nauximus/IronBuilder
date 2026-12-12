@@ -14,6 +14,7 @@ public sealed record ExportCopy(string SourcePath, string RelativePath);
 //   common/country_tags/<mod>_countries.txt   registers the tags
 //   common/countries/<TAG> - <Name>.txt       graphical culture and map colour
 //   history/units/<TAG>_<mod>*.txt            divisions, fleets and air wings (see ForcesExporter)
+//   (in the history file)                     the designs it starts with (see EquipmentExporter)
 //   history/countries/<TAG> - <Name>.txt      capital, politics, stats, subjects, recruited characters
 //   localisation/english/<mod>_countries_l_english.yml   names, adjectives, parties
 //
@@ -245,6 +246,11 @@ public static class CountryExporter
             sb.Append("}\n");
         }
 
+        // the designs from the Equipment page, after the technologies they need
+        var variants = EquipmentExporter.History(project, country, warnings);
+        if (variants.Length > 0)
+            sb.Append('\n').Append(variants);
+
         // laws are ideas too, so both go into one add_ideas block
         var ideas = country.StartingLaws.Where(i => !Blank(i)).Distinct().ToList();
         if (ideas.Count > 0)
@@ -366,7 +372,7 @@ public static class CountryExporter
             || c.IdeologyDefiniteNames.Count > 0 || c.IdeologyAdjectives.Count > 0
             || c.StartingTechnologies.Count > 0 || c.StartingLaws.Count > 0 || c.Stockpile.Count > 0
             || c.CosmeticIdentities.Count > 0 || !Blank(c.StartingCosmeticTag) || c.Flags.Count > 0
-            || !c.Forces.IsEmpty;
+            || !c.Forces.IsEmpty || c.Variants.Count > 0;
     }
 
     // 0-100 percent to the 0-1 value the game expects

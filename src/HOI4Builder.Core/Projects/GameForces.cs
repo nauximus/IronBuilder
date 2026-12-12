@@ -15,6 +15,10 @@ public sealed record NameGroup(string Id, string Name, IReadOnlyList<string> Cou
 // A working set of modules for a hull or airframe.
 public sealed record EquipmentDesign(string Name, IReadOnlyList<KeyValuePair<string, string>> Modules);
 
+// One equipment block of the game's files. File is null for the copies the game makes of an
+// airframe's tiers for its other roles (duplicate_archetypes), which no file holds.
+public sealed record GameEquipmentBlock(string Id, PdxBlock Body, string? Archetype, string? Parent, bool IsArchetype, string? File);
+
 // What the game's files (and an imported mod's) say about units: types, hulls, airframes, designs,
 // name groups and the technologies they need. Read once per set of folders, each part when needed.
 public sealed class GameForces
@@ -49,6 +53,17 @@ public sealed class GameForces
     {
         var folders = MapData.SourceFolders(project).Where(Directory.Exists).ToList();
         return Cache.GetOrAdd(string.Join("|", folders), _ => new GameForces(folders));
+    }
+
+    // What the game has before this mod: the install, and the mod a submod builds on. An imported
+    // mod's own equipment is the project's, not the game's.
+    public static GameForces Base(ModProject project) =>
+        Of((project.isSubmod ? MapData.SourceFolders(project) : new[] { project.GameInstallFolder ?? "" }).ToArray());
+
+    public static GameForces Of(params string[] folders)
+    {
+        var there = folders.Where(f => f.Length > 0 && Directory.Exists(f)).ToList();
+        return Cache.GetOrAdd(string.Join("|", there), _ => new GameForces(there));
     }
 
     public static void ClearCache()
@@ -95,6 +110,24 @@ public sealed class GameForces
     public bool IsEquipment(string id) => _equipment.Value.Blocks.ContainsKey(id);
 
     public IEnumerable<string> EquipmentIds => _equipment.Value.Blocks.Keys;
+
+    // ---------------- Equipment, for the Equipment page ----------------
+
+    public GameEquipmentBlock? Equipment(string id) =>
+        _equipment.Value.Blocks.TryGetValue(id, out var b)
+            ? new GameEquipmentBlock(id, b.Body, b.Archetype, b.Parent, b.IsArchetype, b.File) : null;
+
+    // module -> its category (tank_engine_type...)
+    public IReadOnlyDictionary<string, string> ModuleCategories => _moduleCategories.Value;
+
+    private IReadOnlyDictionary<string, int>? _upgrades;
+
+    // common/units/equipment/upgrades: id -> highest level
+    public IReadOnlyDictionary<string, int> Upgrades => _upgrades ??= ReadUpgrades();
+
+    // the files of common/units/equipment, by relative path
+    public IEnumerable<string> EquipmentFilePaths => Files("common/units/equipment")
+        .Select(f => "common/units/equipment/" + Path.GetFileName(f)).ToList();
 
     public IReadOnlyCollection<string> ModuleIds => _moduleIds ??= _moduleCategories.Value.Keys.ToHashSet(StringComparer.Ordinal);
     private HashSet<string>? _moduleIds;
@@ -270,7 +303,7 @@ public sealed class GameForces
     {
         var found = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         foreach (var (tech, block) in Blocks("common/technologies", "technologies").SelectMany(Children))
-            foreach (var key in new[] { "enable_equipments", "enable_subunits" })
+            foreach (var key in new[] { "enable_equipments", "enable_subunits", "enable_equipment_modules" })
                 foreach (var id in block.FindAll(key).Select(e => e.Value).OfType<PdxBlock>().SelectMany(b => b.BareScalars()))
                 {
                     if (!found.TryGetValue(id, out var techs))
@@ -291,7 +324,8 @@ public sealed class GameForces
     {
         var found = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (id, b) in Blocks("common/units/equipment/modules", "equipment_modules").SelectMany(Children))
-            found[id] = b.GetString("category") ?? "";
+            if (id != "limit")
+                found[id] = b.GetString("category") ?? "";
         return found;
     }
 
@@ -303,6 +337,7 @@ public sealed class GameForces
         public required string? Archetype { get; init; }
         public required string? Parent { get; init; }
         public required bool IsArchetype { get; init; }
+        public string? File { get; init; }
         public IReadOnlyList<KeyValuePair<string, string>> DefaultModules => ReadModules(Body.GetBlock("default_modules"));
     }
 
@@ -341,10 +376,19 @@ public sealed class GameForces
     private EquipmentFiles ReadEquipment()
     {
         var result = new EquipmentFiles();
-        foreach (var (id, b) in Blocks("common/units/equipment", "equipments").SelectMany(Children))
+        foreach (var file in Files("common/units/equipment"))
         {
-            var isArchetype = b.Find("is_archetype")?.Value is PdxScalar { IsYes: true };
-            result.Blocks[id] = new EquipmentBlock { Body = b, Archetype = isArchetype ? id : b.GetString("archetype"), Parent = b.GetString("parent"), IsArchetype = isArchetype };
+            if (TryRead(file) is not { } root)
+                continue;
+            var relative = "common/units/equipment/" + Path.GetFileName(file);
+            foreach (var (id, b) in root.FindAll("equipments").Select(e => e.Value).OfType<PdxBlock>().SelectMany(Children))
+            {
+                var isArchetype = b.Find("is_archetype")?.Value is PdxScalar { IsYes: true };
+                result.Blocks[id] = new EquipmentBlock
+                {
+                    Body = b, Archetype = isArchetype ? id : b.GetString("archetype"), Parent = b.GetString("parent"), IsArchetype = isArchetype, File = relative,
+                };
+            }
         }
 
         // the roles of an airframe (CAS, naval bomber...) are copies the game makes of all its tiers
@@ -365,6 +409,14 @@ public sealed class GameForces
             }
         }
         return result;
+    }
+
+    private IReadOnlyDictionary<string, int> ReadUpgrades()
+    {
+        var found = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var (id, b) in Blocks("common/units/equipment/upgrades", "upgrades").SelectMany(Children))
+            found[id] = (int)Number(b, "max_level");
+        return found;
     }
 
     private IReadOnlyDictionary<string, string> ReadOldPlanes()

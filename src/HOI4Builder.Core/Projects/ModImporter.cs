@@ -65,6 +65,7 @@ public static class ModImporter
         var scenarioKeys = ScenarioImporter.Import(folder, project, descriptor?.ReplacePaths.Contains(ScenarioExporter.BookmarkFolder) == true, warnings);
         LawImporter.Import(folder, project, warnings);
         TechnologyImporter.Import(folder, project, gameInstall, warnings);
+        EquipmentImporter.Import(folder, project, gameInstall, warnings);
         BalanceImporter.Import(folder, project, warnings);
         FactionImporter.Import(folder, project, warnings);
         LocalisationImporter.Import(folder, project, warnings);

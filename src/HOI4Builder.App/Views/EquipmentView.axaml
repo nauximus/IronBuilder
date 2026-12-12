@@ -1,0 +1,317 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+          xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+          xmlns:vm="using:HOI4Builder.App.ViewModels"
+          xmlns:v="using:HOI4Builder.App.Views"
+          x:Class="HOI4Builder.App.Views.EquipmentView"
+          x:DataType="vm:EquipmentViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="Grid.field">
+            <Setter Property="Margin" Value="0,2" />
+        </Style>
+        <Style Selector="Grid.field > TextBlock.hint">
+            <Setter Property="Margin" Value="8,0,0,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="TextBox.code">
+            <Setter Property="FontFamily" Value="Cascadia Mono,Consolas,DejaVu Sans Mono,monospace" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextWrapping" Value="NoWrap" />
+            <Setter Property="AcceptsReturn" Value="True" />
+        </Style>
+        <Style Selector="Button.small">
+            <Setter Property="Padding" Value="4,0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="FontSize" Value="11" />
+        </Style>
+    </UserControl.Styles>
+    <UserControl.DataTemplates>
+        <DataTemplate x:DataType="vm:SuggestOption">
+            <Grid ColumnDefinitions="Auto,*">
+                <TextBlock Text="{Binding Key}" />
+                <TextBlock Grid.Column="1" Classes="hint" Margin="8,0,0,0" TextWrapping="NoWrap" Text="{Binding Info}" />
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:DataType="vm:TechListViewModel">
+            <StackPanel Margin="0,8,0,0">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Classes="section-heading" Text="{Binding Title}" />
+                    <TextBlock Classes="hint" Text="{Binding Hint}" VerticalAlignment="Center" />
+                </StackPanel>
+                <ItemsControl ItemsSource="{Binding Lines}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:TechLineViewModel">
+                            <Grid ColumnDefinitions="330,Auto" Margin="0,1">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <TextBlock Text="{Binding Id}" VerticalAlignment="Center" />
+                                    <TextBlock Classes="hint" Text="{Binding Info}" VerticalAlignment="Center" TextWrapping="NoWrap" />
+                                </StackPanel>
+                                <Button Grid.Column="1" Classes="small" Content="Remove" Margin="6,0,0,0" Command="{Binding RemoveCommand}" VerticalAlignment="Center" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <v:SuggestBox ItemsSource="{Binding Options}" Value="{Binding NewId}" Width="300" HorizontalAlignment="Left" Margin="0,2,0,0" PlaceholderText="Add" />
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:DataType="vm:EquipmentEditorViewModel">
+            <TabControl SelectedIndex="{Binding $parent[UserControl].((vm:EquipmentViewModel)DataContext).EditorTab, Mode=TwoWay}">
+                <TabItem Header="Equipment">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <TextBlock IsVisible="{Binding IsGame}" Text="{Binding GameNote}" TextWrapping="Wrap" MaxWidth="640" HorizontalAlignment="Left" Margin="0,0,0,6" />
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Name" VerticalAlignment="Center" />
+                                <TextBox Grid.Column="1" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" PlaceholderText="{Binding NamePlaceholder}" />
+                                <TextBlock Grid.Column="2" Classes="hint" Text="&lt;id&gt;" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Short name" VerticalAlignment="Center" />
+                                <TextBox Grid.Column="1" Text="{Binding ShortName, UpdateSourceTrigger=LostFocus}" PlaceholderText="the name" />
+                                <TextBlock Grid.Column="2" Classes="hint" Text="&lt;id&gt;_short, where room is short" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Id" VerticalAlignment="Center" />
+                                <TextBox Grid.Column="1" Text="{Binding Id, UpdateSourceTrigger=LostFocus}" FontWeight="Bold" IsEnabled="{Binding IsOwn}" />
+                                <TextBlock Grid.Column="2" Classes="hint" Text="{Binding CategoryText}" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Picture" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <StackPanel Grid.Column="1">
+                                    <v:ItemPictureView />
+                                    <TextBlock Classes="hint" Text="{Binding InheritedPictureText}" TextWrapping="Wrap"
+                                               IsVisible="{Binding InheritedPictureText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                    <Image Source="{Binding InheritedImage}" MaxHeight="64" HorizontalAlignment="Left" Stretch="Uniform" StretchDirection="DownOnly" Opacity="0.7" />
+                                </StackPanel>
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Description" VerticalAlignment="Top" Margin="0,4,8,0" />
+                                <TextBox Grid.Column="1" Grid.ColumnSpan="2" MinHeight="44" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" Text="{Binding Description, UpdateSourceTrigger=LostFocus}" PlaceholderText="Shown in the tooltip; exported as &lt;id&gt;_desc." />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Kind" VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="16">
+                                    <CheckBox Content="Archetype" IsChecked="{Binding IsArchetype}" ToolTip.Tip="is_archetype: what its tiers share; the production screen groups by it" />
+                                    <CheckBox Content="Can be built" IsChecked="{Binding CanBeBuilt}" ToolTip.Tip="is_buildable" />
+                                </StackPanel>
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*" IsVisible="{Binding IsNotArchetype}">
+                                <TextBlock Classes="form-label" Text="Of archetype" VerticalAlignment="Center" />
+                                <v:SuggestBox Grid.Column="1" ItemsSource="{Binding ArchetypeOptions}" Value="{Binding Archetype}" />
+                                <TextBlock Grid.Column="2" Classes="hint" Text="Numbers left empty are the archetype's." />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Improves on" VerticalAlignment="Center" />
+                                <v:SuggestBox Grid.Column="1" ItemsSource="{Binding EquipmentOptions}" Value="{Binding Parent}" PlaceholderText="nothing" />
+                                <TextBlock Grid.Column="2" Classes="hint" Text="parent: the older tier it replaces" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,90,90,90,*">
+                                <TextBlock Classes="form-label" Text="Year, cost" VerticalAlignment="Center" />
+                                <TextBox Grid.Column="1" Text="{Binding Year, UpdateSourceTrigger=LostFocus}" PlaceholderText="{Binding YearHint}" ToolTip.Tip="year" Margin="0,0,4,0" />
+                                <TextBox Grid.Column="2" Text="{Binding Cost, UpdateSourceTrigger=LostFocus}" PlaceholderText="{Binding CostHint}" ToolTip.Tip="build_cost_ic: production cost" Margin="0,0,4,0" />
+                                <TextBox Grid.Column="3" Text="{Binding Manpower, UpdateSourceTrigger=LostFocus}" PlaceholderText="manpower" ToolTip.Tip="manpower: ships only" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,140,160,*">
+                                <TextBlock Classes="form-label" Text="Type, tab" VerticalAlignment="Center" />
+                                <TextBox Grid.Column="1" Text="{Binding Type, UpdateSourceTrigger=LostFocus}" PlaceholderText="{Binding TypeHint}" ToolTip.Tip="type: infantry, armor, screen_ship, fighter... what AI and doctrines see" Margin="0,0,4,0" />
+                                <AutoCompleteBox Grid.Column="2" ItemsSource="{x:Static vm:EquipmentEditorViewModel.ProductionTabs}" Text="{Binding ProductionTab}" FilterMode="Contains" MinimumPrefixLength="0" ToolTip.Tip="interface_category: the production screen's tab" PlaceholderText="production tab" />
+                            </Grid>
+                            <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
+
+                            <TextBlock Classes="section-heading" Text="Stats" Margin="0,8,0,2" />
+                            <TextBlock Classes="hint" Text="Empty boxes take the archetype's number, shown greyed." />
+                            <ItemsControl ItemsSource="{Binding Stats}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:EquipmentStatViewModel">
+                                        <Grid ColumnDefinitions="120,96" Width="230" Margin="0,1">
+                                            <TextBlock Classes="form-label" Text="{Binding Label}" VerticalAlignment="Center" ToolTip.Tip="{Binding Key}" />
+                                            <TextBox Grid.Column="1" Text="{Binding Value, UpdateSourceTrigger=LostFocus}" PlaceholderText="{Binding Inherited}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <TextBlock Classes="section-heading" Text="Resources" Margin="0,8,0,2" />
+                            <TextBlock Classes="hint" Text="{Binding InheritedResources}" TextWrapping="Wrap" IsVisible="{Binding InheritedResources, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            <ItemsControl ItemsSource="{Binding Resources}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:EquipmentResourceViewModel">
+                                        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,1">
+                                            <TextBlock Text="{Binding Id}" Width="114" VerticalAlignment="Center" />
+                                            <TextBox Text="{Binding Amount, UpdateSourceTrigger=LostFocus}" Width="60" />
+                                            <Button Classes="small" Content="Remove" Command="{Binding RemoveCommand}" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <v:SuggestBox ItemsSource="{Binding ResourceOptions}" Value="{Binding NewResource}" Width="180" HorizontalAlignment="Left" Margin="0,2,0,0" PlaceholderText="Add a resource" />
+
+                            <ContentControl Content="{Binding UnlockedBy}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Upgrades and script">
+                    <ScrollViewer>
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <ContentControl Content="{Binding Upgrades}" />
+                            <v:ScriptSectionView DataContext="{Binding CanBeProduced}" />
+                            <v:ScriptSectionView DataContext="{Binding Other}" />
+                            <TextBlock Classes="section-heading" Text="Preview" />
+                            <TextBox Classes="code" IsReadOnly="True" Text="{Binding Preview, Mode=OneWay}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+            </TabControl>
+        </DataTemplate>
+    </UserControl.DataTemplates>
+
+    <TabControl Margin="8,4,8,8" SelectedIndex="{Binding PageTab}">
+        <TabItem Header="Equipment types">
+            <Grid ColumnDefinitions="260,*">
+                <DockPanel Grid.Column="0" Margin="0,4,8,0">
+                    <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,6">
+                        <TextBlock Classes="hint" Text="{Binding CountText}" />
+                        <TextBlock Classes="hint" Text="Set the game's folder on the Overview page to list its equipment." TextWrapping="Wrap" IsVisible="{Binding HasNoGame}" />
+                        <TextBox Text="{Binding Search}" PlaceholderText="Search" />
+                        <ComboBox ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}" HorizontalAlignment="Stretch" />
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Spacing="4" Margin="0,8,0,0">
+                        <Grid ColumnDefinitions="*,4,*">
+                            <Button Grid.Column="0" Content="Duplicate" Command="{Binding DuplicateCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" ToolTip.Tip="A copy, even of one of the game's, is new equipment of the mod's" />
+                            <Button Grid.Column="2" Content="Delete" Command="{Binding DeleteCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                        </Grid>
+                        <TextBlock Classes="section-heading" Text="Add" Margin="0,4,0,0" />
+                        <TextBox Text="{Binding NewName}" PlaceholderText="Name, e.g. Model 38 rifle" />
+                        <v:SuggestBox ItemsSource="{Binding Archetypes}" Value="{Binding NewArchetype}" HorizontalAlignment="Stretch" PlaceholderText="of archetype, e.g. infantry_equipment" />
+                        <Grid ColumnDefinitions="*,4,*">
+                            <Button Grid.Column="0" Content="Equipment" Command="{Binding AddEquipmentCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" ToolTip.Tip="A new tier or type of the archetype" />
+                            <Button Grid.Column="2" Content="Archetype" Command="{Binding AddArchetypeCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" ToolTip.Tip="A new kind of equipment" />
+                        </Grid>
+                        <v:SuggestBox ItemsSource="{Binding GameItems}" Value="{Binding CopyGame}" HorizontalAlignment="Stretch" PlaceholderText="Start from one of the game's" />
+                        <v:SuggestBox ItemsSource="{Binding GameItems}" Value="{Binding ChangeGame}" HorizontalAlignment="Stretch" PlaceholderText="Change one of the game's" />
+                        <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ListBox ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:EquipmentRow">
+                                <Grid ColumnDefinitions="44,*">
+                                    <Image Source="{Binding Icon}" Width="40" Height="28" Stretch="Uniform" VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="1" Margin="4,0,0,0">
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Subtitle}" Classes="hint" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+                <Panel Grid.Column="1">
+                    <TextBlock Margin="8" Classes="hint" FontSize="13" TextWrapping="Wrap" IsVisible="{Binding HasNoItem}"
+                               Text="Add equipment with the form on the left, start from one of the game's, or pick one of the game's to change." />
+                    <ContentControl Content="{Binding Editor}" IsVisible="{Binding HasItem}" />
+                </Panel>
+            </Grid>
+        </TabItem>
+        <TabItem Header="Starting designs">
+            <Grid ColumnDefinitions="260,*" DataContext="{Binding Designer}" x:DataType="vm:VariantDesignerViewModel">
+                <DockPanel Grid.Column="0" Margin="0,4,8,0">
+                    <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,6">
+                        <Grid ColumnDefinitions="Auto,*">
+                            <TextBlock Classes="form-label" Text="Country" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding Selection.All}" SelectedItem="{Binding Selection.Selected}" HorizontalAlignment="Stretch" PlaceholderText="No countries yet" />
+                        </Grid>
+                        <TextBlock Classes="hint" Text="{Binding GameCountryText}" TextWrapping="Wrap" IsVisible="{Binding IsGameCountry}" />
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Spacing="4" Margin="0,8,0,0" IsEnabled="{Binding HasCountry}">
+                        <Grid ColumnDefinitions="*,4,*">
+                            <Button Grid.Column="0" Content="Duplicate" Command="{Binding DuplicateCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                            <Button Grid.Column="2" Content="Delete" Command="{Binding DeleteCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                        </Grid>
+                        <TextBlock Classes="section-heading" Text="Add a design" Margin="0,4,0,0" />
+                        <v:SuggestBox ItemsSource="{Binding TypeOptions}" Value="{Binding NewType}" HorizontalAlignment="Stretch" PlaceholderText="of hull, chassis, airframe..." />
+                        <TextBox Text="{Binding NewName}" PlaceholderText="Name, e.g. Type 34" />
+                        <Button Content="Add" Command="{Binding AddCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" ToolTip.Tip="Starts with the default modules of the equipment" />
+                        <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ListBox ItemsSource="{Binding Rows}" SelectedIndex="{Binding SelectedIndex}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:VariantRow">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Subtitle}" Classes="hint" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+                <Panel Grid.Column="1">
+                    <TextBlock Margin="8" Classes="hint" FontSize="13" TextWrapping="Wrap" IsVisible="{Binding HasNoVariant}"
+                               Text="The designs a country starts with: create_equipment_variant in its history. Ships and planes of Starting forces can use them. Pick the equipment and a name on the left to add one." />
+                    <ScrollViewer IsVisible="{Binding HasVariant}">
+                        <StackPanel Margin="8" Width="700" HorizontalAlignment="Left">
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Name" VerticalAlignment="Center" />
+                                <TextBox Grid.Column="1" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" FontWeight="Bold" />
+                                <TextBlock Grid.Column="2" Classes="hint" Text="version_name of ships and wings" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Equipment" VerticalAlignment="Center" />
+                                <v:SuggestBox Grid.Column="1" ItemsSource="{Binding TypeOptions}" Value="{Binding Type}" />
+                                <TextBlock Grid.Column="2" Classes="hint" Text="{Binding TypeName}" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="120,300,*">
+                                <TextBlock Classes="form-label" Text="Icon" VerticalAlignment="Center" />
+                                <v:SuggestBox Grid.Column="1" ItemsSource="{Binding IconOptions}" Value="{Binding Icon}" PlaceholderText="the equipment's" />
+                            </Grid>
+                            <StackPanel Orientation="Horizontal" Spacing="16" Margin="120,2,0,0">
+                                <CheckBox Content="Obsolete" IsChecked="{Binding Obsolete}" ToolTip.Tip="obsolete: hidden from the production list" />
+                                <CheckBox Content="Without the technology" IsChecked="{Binding WithoutTech}" ToolTip.Tip="allow_without_tech: made even if the country hasn't researched it" />
+                            </StackPanel>
+                            <TextBlock Classes="hint" Text="{Binding TechText}" TextWrapping="Wrap" Margin="120,4,0,0" />
+                            <TextBlock Classes="hint" Text="{Binding ConditionText}" TextWrapping="Wrap" Margin="120,2,0,0" />
+
+                            <TextBlock Classes="section-heading" Text="Modules" Margin="0,8,0,2" IsVisible="{Binding HasSlots}" />
+                            <ItemsControl ItemsSource="{Binding Slots}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:VariantSlotViewModel">
+                                        <Grid ColumnDefinitions="160,300,*" Margin="0,1">
+                                            <TextBlock Classes="form-label" Text="{Binding Label}" ToolTip.Tip="{Binding Tip}" VerticalAlignment="Center" />
+                                            <ComboBox Grid.Column="1" ItemsSource="{Binding Options}" SelectedItem="{Binding Selected}" HorizontalAlignment="Stretch" PlaceholderText="choose" />
+                                            <TextBlock Grid.Column="2" Classes="error" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <TextBlock Classes="section-heading" Text="Upgrades" Margin="0,8,0,2" IsVisible="{Binding HasUpgrades}" />
+                            <ItemsControl ItemsSource="{Binding Upgrades}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:VariantUpgradeViewModel">
+                                        <Grid ColumnDefinitions="160,60,*" Margin="0,1">
+                                            <TextBlock Classes="form-label" Text="{Binding Name}" ToolTip.Tip="{Binding Id}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                            <TextBox Grid.Column="1" Text="{Binding Level, UpdateSourceTrigger=LostFocus}" PlaceholderText="0" />
+                                            <TextBlock Grid.Column="2" Classes="hint" Text="{Binding MaxText}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <TextBlock Classes="error" Text="{Binding Problems}" IsVisible="{Binding HasProblems}" TextWrapping="Wrap" Margin="0,6,0,0" />
+
+                            <TextBlock Classes="section-heading" Text="More script" Margin="0,8,0,2" />
+                            <TextBox Classes="code" MinHeight="44" Text="{Binding Script, UpdateSourceTrigger=LostFocus}" PlaceholderText="Other lines of the block, such as design_team = mio:..." />
+                            <TextBlock Classes="section-heading" Text="Preview" Margin="0,8,0,2" />
+                            <TextBox Classes="code" IsReadOnly="True" Text="{Binding Preview, Mode=OneWay}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </Panel>
+            </Grid>
+        </TabItem>
+    </TabControl>
+</UserControl>

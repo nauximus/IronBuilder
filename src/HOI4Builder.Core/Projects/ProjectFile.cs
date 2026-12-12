@@ -45,6 +45,7 @@ internal sealed class ProjectDto
     public string? LawRowName { get; set; }
     public bool? LawsInGovernmentRow { get; set; }
     public List<ScriptItemDto>? Technologies { get; set; }
+    public List<ScriptItemDto>? Equipment { get; set; }
     public List<ScriptItemDto>? Balances { get; set; }
     public List<ScriptItemDto>? Factions { get; set; }
     public List<ScriptItemDto>? FactionGoals { get; set; }
@@ -149,6 +150,7 @@ internal sealed class CountryDto
 
     public List<string>? StartingSpirits { get; set; }
     public StartingForces? Forces { get; set; }
+    public List<EquipmentVariant>? Variants { get; set; }
     public string? NamesFrom { get; set; }
     public List<string>? MaleNames { get; set; }
     public List<string>? FemaleNames { get; set; }
@@ -210,6 +212,7 @@ internal sealed class ScriptItemDto
     public List<string>? Members { get; set; }   // a faction's members besides its leader (Country)
     public List<string>? Goals { get; set; }     // a faction's starting goals
     public List<string>? Rules { get; set; }     // a faction's default rules
+    public string? ShortName { get; set; }       // an equipment type's
 }
 
 public static class ProjectFile
@@ -246,6 +249,12 @@ public static class ProjectFile
             LawRowName = project.LawRowName == "Laws" ? null : project.LawRowName,
             LawsInGovernmentRow = project.LawsInGovernmentRow ? true : null,
             Technologies = project.Technologies.Count == 0 ? null : project.Technologies.Select(ToDto).ToList(),
+            Equipment = project.Equipment.Count == 0 ? null : project.Equipment.Select(e =>
+            {
+                var item = ToDto(e, e.IsGame ? "game" : null, null);
+                item.ShortName = e.ShortName.Length == 0 ? null : e.ShortName;
+                return item;
+            }).ToList(),
             Balances = project.Balances.Count == 0 ? null : project.Balances.Select(ToDto).ToList(),
             Factions = project.Factions.Count == 0 ? null : project.Factions.Select(ToDto).ToList(),
             FactionGoals = project.FactionGoals.Count == 0 ? null : project.FactionGoals.Select(g => ToDto(g, null, null)).ToList(),
@@ -501,6 +510,9 @@ public static class ProjectFile
             project.Technologies.Add(tech);
         }
 
+        foreach (var e in dto.Equipment ?? new())
+            project.Equipment.Add(Fill(new EquipmentType { IsGame = e.Kind == "game", ShortName = e.ShortName ?? "" }, e));
+
         foreach (var b in dto.Balances ?? new())
         {
             var balance = Fill(new BalanceOfPower { CountryTag = b.Country ?? "", StartsActive = b.StartsActive == true }, b);
@@ -751,6 +763,7 @@ public static class ProjectFile
         Flags = c.Flags.ToDictionary(p => p.Key, p => p.Value.Copy()),
         StartingSpirits = c.StartingSpirits.Count == 0 ? null : new List<string>(c.StartingSpirits),
         Forces = c.Forces.IsEmpty ? null : c.Forces,
+        Variants = c.Variants.Count == 0 ? null : c.Variants,
         NamesFrom = string.IsNullOrEmpty(c.NamesFrom) ? null : c.NamesFrom,
         MaleNames = c.MaleNames.Count == 0 ? null : new List<string>(c.MaleNames),
         FemaleNames = c.FemaleNames.Count == 0 ? null : new List<string>(c.FemaleNames),
@@ -804,6 +817,7 @@ public static class ProjectFile
 
         c.StartingSpirits = dto.StartingSpirits ?? new List<string>();
         c.Forces = dto.Forces?.Cleaned() ?? new StartingForces();
+        c.Variants = (dto.Variants ?? new()).Where(v => v != null).Select(v => v.Cleaned()).ToList();
         c.NamesFrom = dto.NamesFrom ?? "";
         c.MaleNames = dto.MaleNames ?? new List<string>();
         c.FemaleNames = dto.FemaleNames ?? new List<string>();

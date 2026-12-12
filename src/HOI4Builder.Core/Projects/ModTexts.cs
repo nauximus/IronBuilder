@@ -4,7 +4,7 @@ using HOI4Builder.Core.Map;
 
 namespace HOI4Builder.Core.Projects;
 
-public enum TextKind { Country, Ideology, Character, State, Focus, Spirit, Decision, Event, Scenario, Law, Balance, Technology, Faction, Custom }
+public enum TextKind { Country, Ideology, Character, State, Focus, Spirit, Decision, Event, Scenario, Law, Balance, Technology, Faction, Equipment, Custom }
 
 // One text the mod shows in the game: its localisation key, what it belongs to and how to change it.
 public sealed class ModText
@@ -121,6 +121,14 @@ public static class ModTexts
         foreach (var tech in ProjectTechnologies.Own(project))
             foreach (var t in Of(tech))
                 yield return t;
+
+        if (project.Equipment.Count > 0)
+        {
+            var forces = GameForces.For(project);
+            foreach (var item in project.Equipment)
+                foreach (var t in Of(item, item.IsGame ? forces.NameOf : null))
+                    yield return t;
+        }
 
         foreach (var t in project.Factions.SelectMany(Of).Concat(project.FactionGoals.SelectMany(Of))
                      .Concat(project.FactionRuleGroups.SelectMany(g => Of(g).Concat(g.Rules.SelectMany(Of)))))
@@ -342,6 +350,23 @@ public static class ModTexts
     {
         yield return Item(tech, tech.Id, "name", TextKind.Technology, tech.Id, tech.Target, () => tech.Name, v => tech.Name = v, tech.UnlocksEquipment);
         yield return Item(tech, tech.Id + "_desc", "description", TextKind.Technology, tech.Id, tech.Target, () => tech.Description, v => tech.Description = v, true);
+    }
+
+    // <id>, <id>_short and <id>_desc; gameName gives the game's texts of one of its equipment types,
+    // whose keys are only written when they are changed
+    public static IEnumerable<ModText> Of(EquipmentType item, Func<string, string>? gameName = null)
+    {
+        var game = gameName != null;
+        string? Game(string key) => gameName?.Invoke(key) is { Length: > 0 } text ? text : null;
+        ModText Text(string key, string slot, Func<string> get, Action<string> set, bool optional, string? fallback = null) => new()
+        {
+            Key = key, Kind = TextKind.Equipment, Owner = item, Slot = slot, OwnerName = item.Id, Target = item.Target,
+            Get = get, Set = set, Optional = optional || game, Fallback = game ? null : fallback,
+            IsGame = game, GameText = game ? Game(key) : null,
+        };
+        yield return Text(item.Id, "name", () => item.Name, v => item.Name = v, false);
+        yield return Text(item.Id + "_short", "short name", () => item.ShortName, v => item.ShortName = v, true, item.Name.Length > 0 ? item.Name : null);
+        yield return Text(item.Id + "_desc", "description", () => item.Description, v => item.Description = v, true);
     }
 
     // a name written in a faction's or goal's script picks the key; the text typed here is written under it

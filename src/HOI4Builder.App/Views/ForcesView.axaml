@@ -261,7 +261,7 @@
                                                 <TextBlock Classes="column-header" Text="Ship" />
                                                 <TextBlock Grid.Column="1" Classes="column-header" Text="Type" />
                                                 <TextBlock Grid.Column="2" Classes="column-header" Text="Hull" ToolTip.Tip="Players without Man the Guns get the matching ship, e.g. destroyer_1 for ship_hull_light_1" />
-                                                <TextBlock Grid.Column="3" Classes="column-header" Text="Design" ToolTip.Tip="The name of a design the country's history script makes. Automatic: export makes a working one." />
+                                                <TextBlock Grid.Column="3" Classes="column-header" Text="Design" ToolTip.Tip="A design the country starts with (Equipment page), or one its history script makes. Automatic: export makes a working one." />
                                                 <TextBlock Grid.Column="4" Classes="column-header" Text="Count" />
                                                 <TextBlock Grid.Column="5" Classes="column-header" Text="Exp. %" />
                                                 <TextBlock Grid.Column="6" Classes="column-header" Text="Pride" ToolTip.Tip="Pride of the fleet" />
@@ -273,7 +273,7 @@
                                                             <TextBox Text="{Binding Name, UpdateSourceTrigger=LostFocus}" Margin="0,0,4,0" PlaceholderText="automatic" />
                                                             <v:SuggestBox Grid.Column="1" ItemsSource="{Binding Owner.ShipTypeOptions}" Value="{Binding Type}" Margin="0,0,4,0" />
                                                             <v:SuggestBox Grid.Column="2" ItemsSource="{Binding HullOptions}" Value="{Binding Hull}" Margin="0,0,4,0" ToolTip.Tip="{Binding HullName}" />
-                                                            <TextBox Grid.Column="3" Text="{Binding Design, UpdateSourceTrigger=LostFocus}" Margin="0,0,4,0" PlaceholderText="automatic" />
+                                                            <v:SuggestBox Grid.Column="3" ItemsSource="{Binding DesignOptions}" Value="{Binding Design}" Margin="0,0,4,0" PlaceholderText="automatic" ToolTip.Tip="A design the country starts with (Equipment page), or one its history script makes. Automatic: export makes a working one." />
                                                             <TextBox Grid.Column="4" Text="{Binding Count, UpdateSourceTrigger=LostFocus}" Margin="0,0,4,0" MinWidth="0" />
                                                             <TextBox Grid.Column="5" Text="{Binding Experience, UpdateSourceTrigger=LostFocus}" Margin="0,0,4,0" MinWidth="0" />
                                                             <CheckBox Grid.Column="6" IsChecked="{Binding Pride}" MinWidth="0" />
@@ -307,7 +307,7 @@
                     <Grid DockPanel.Dock="Top" ColumnDefinitions="130,150,230,150,70,150,*" Margin="8,0,0,2">
                         <TextBlock Classes="column-header" Text="State or carrier" />
                         <TextBlock Grid.Column="2" Classes="column-header" Text="Plane" />
-                        <TextBlock Grid.Column="3" Classes="column-header" Text="Design" ToolTip.Tip="The name of a design the country's history script makes. Automatic: export makes a working one." />
+                        <TextBlock Grid.Column="3" Classes="column-header" Text="Design" ToolTip.Tip="A design the country starts with (Equipment page), or one its history script makes. Automatic: export makes a working one." />
                         <TextBlock Grid.Column="4" Classes="column-header" Text="Planes" />
                         <TextBlock Grid.Column="5" Classes="column-header" Text="Name" />
                     </Grid>
@@ -318,7 +318,7 @@
                                     <v:SuggestBox ItemsSource="{Binding Owner.WingPlaceOptions}" Value="{Binding Location}" Margin="0,0,4,0" />
                                     <TextBlock Grid.Column="1" Classes="hint" Text="{Binding PlaceName}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                                     <v:SuggestBox Grid.Column="2" ItemsSource="{Binding Owner.PlaneOptions}" Value="{Binding Plane}" Margin="0,0,4,0" ToolTip.Tip="{Binding PlaneName}" />
-                                    <TextBox Grid.Column="3" Text="{Binding Design, UpdateSourceTrigger=LostFocus}" Margin="0,0,4,0" PlaceholderText="automatic" />
+                                    <v:SuggestBox Grid.Column="3" ItemsSource="{Binding DesignOptions}" Value="{Binding Design}" Margin="0,0,4,0" PlaceholderText="automatic" ToolTip.Tip="A design the country starts with (Equipment page), or one its history script makes. Automatic: export makes a working one." />
                                     <TextBox Grid.Column="4" Text="{Binding Amount, UpdateSourceTrigger=LostFocus}" Margin="0,0,4,0" MinWidth="0" />
                                     <TextBox Grid.Column="5" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" Margin="0,0,4,0" PlaceholderText="automatic" />
                                     <Button Grid.Column="6" Classes="small" Content="Map" Command="{Binding ShowOnMapCommand}" ToolTip.Tip="Show on the Map Editor" />
