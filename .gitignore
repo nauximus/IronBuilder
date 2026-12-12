@@ -6,3 +6,7 @@
 # local tools
 /graphify-out/
 /.continue/
+
+# build output
+bin/
+obj/
